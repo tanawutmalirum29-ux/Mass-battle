@@ -149,3 +149,19 @@ body.capture-clean #ui, body.studio-hosted #ui { display: none !important; }
 
 body:not(.collapsed) #coach { display: none; }
 @media (max-width: 760px) and (orientation: portrait) { #coach { top: 16px; bottom: auto; } }
+
+/* v2.1.0: compact six-action bar on phones, camera controls remain inside Settings. */
+#tools { grid-template-columns: minmax(100px,1.35fr) minmax(70px,1fr) minmax(60px,.74fr) minmax(76px,.9fr) minmax(60px,.78fr) minmax(66px,.78fr); }
+#quickView { border-color:#8ba9a65c; color:#f1dc9e; font-weight:800; }
+#quickView:hover,#quickView:focus-visible { border-color:#f1dc9e; }
+#cameraHelp { grid-column:1/-1; }
+#followNext,#followBlue,#followRed { font-size:11px; }
+@media(max-width:760px){
+  #tools { grid-template-columns: 1.2fr .94fr .66fr .76fr .69fr .75fr;gap:4px; }
+  #tools button,#tools select { min-height:40px;padding:6px 2px;font-size:10px; }
+  #quickView { letter-spacing:-.3px; }
+}
+@media(max-width:360px){
+  #tools { grid-template-columns: 1.1fr .83fr .64fr .72fr .68fr .76fr; }
+  #tools button,#tools select { font-size:9px; }
+}
