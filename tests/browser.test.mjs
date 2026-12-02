@@ -213,3 +213,33 @@ test('3D optional renderer shares simulation state, selects camera and returns t
   }
   assert.equal(await page.evaluate(() => canvas.getContext('2d')!==null),true);
 });
+
+
+test('3D auto camera survives manual orbit/zoom/pan and reframes after idle', {timeout:45000},async t=>{
+  const page=await open(t,{width:870,height:1100});
+  const result=await page.evaluate(()=>{
+    setIntro(false);setDisplayMode('3d');
+    if(displayMode!=='3d')return {fallback:true};
+    setView3D('director');setAutoCamera(true);
+    battle3D.updateCamera(performance.now());
+    battle3D.orbit(150,24);battle3D.zoom(1.28);battle3D.panBy(18,-10);
+    const held={view:battle3D.view,auto:auto&&battle3D.auto,manualUntil:battle3D.manualUntil,
+      yaw:battle3D.aimYaw};
+    battle3D.manualUntil=performance.now()-1;
+    battle3D.updateCamera(performance.now()+100);
+    const resumed={view:battle3D.view,auto:auto&&battle3D.auto,yaw:battle3D.aimYaw,shot:battle3D.shot};
+    setDisplayMode('2d');
+    return {held,resumed,mode:displayMode,fallback:false};
+  });
+  if(result.fallback){
+    const support=await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
+    assert.equal(support,false,'3D must be available if WebGL2 is supported');
+    return;
+  }
+  assert.equal(result.held.view,'director');
+  assert.equal(result.held.auto,true);
+  assert.equal(result.resumed.auto,true);
+  assert.equal(result.resumed.view,'director');
+  assert.notEqual(result.held.yaw,result.resumed.yaw,'auto re-acquires its shot after gesture');
+  assert.equal(result.mode,'2d');
+});

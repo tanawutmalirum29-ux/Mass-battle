@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+const source=await readFile(fileURLToPath(new URL('../game/js/camera-director.js',import.meta.url)),'utf8');
+const context=vm.createContext({});
+vm.runInContext(source,context);
+const {battleFilmBounds,battleFilmDistance,battleFilmShot,battleFilmPlan}
+ =vm.runInContext('({battleFilmBounds,battleFilmDistance,battleFilmShot,battleFilmPlan})',context);
+function battle(){
+ return {n:4,alive:Uint8Array.from([1,1,1,1]),team:Uint8Array.from([0,0,1,1]),
+  x:Float32Array.from([900,1000,3000,3100]),y:Float32Array.from([1240,1320,1300,1340]),
+  type:Uint8Array.from([1,2,1,4]),angle:Float32Array.from([0,0,3.14,3.14]),
+  initial:[2,2],count:[2,2],shots:{n:0},lastHit:-1,winner:null,time:0,hotX:2010,hotY:1320};
+}
+test('director bounds and horizontal vs portrait lens contain live armies',()=>{
+ const b=battle(),bounds=battleFilmBounds(b);
+ assert.ok(bounds.width>=2200&&bounds.height>=100);
+ assert.equal(bounds.remaining,4);
+ const landscape=battleFilmDistance(bounds,16/9);
+ const portrait=battleFilmDistance(bounds,9/16);
+ assert.ok(portrait>landscape,'portrait FOV is narrower: must move camera back');
+ for(const aspect of [9/16,1,4/5,16/9]){
+  for(const shot of ['establish','side','projectile','impact','ground','hero','aftermath']){
+   const plan=battleFilmPlan(bounds,aspect,shot,b,0);
+   for(const v of [...plan.target,plan.yaw,plan.pitch,plan.distance])assert.ok(Number.isFinite(v));
+   assert.ok(plan.distance>=80&&plan.distance<=9800);
+   assert.ok(plan.target[0]>=0&&plan.target[0]<=4000);
+   assert.ok(plan.target[1]>=0&&plan.target[1]<=2600);
+  }
+ }
+});
+test('director chooses shot from the actual battle phase, with an eight-second shot hold',()=>{
+ const b=battle();
+ assert.equal(battleFilmBounds(b).phase,'opening');
+ b.time=5;assert.equal(battleFilmBounds(b).phase,'approach');
+ b.shots.n=8;assert.equal(battleFilmBounds(b).phase,'ranged');
+ b.lastHit=6;b.time=7;assert.equal(battleFilmBounds(b).phase,'clash');
+ assert.equal(battleFilmShot('clash',0),'impact');
+ assert.equal(battleFilmShot('clash',7.99),'impact');
+ assert.equal(battleFilmShot('clash',8),'side');
+ assert.equal(battleFilmShot('clash',16),'ground');
+ assert.equal(battleFilmShot('clash',24),'hero');
+ b.alive[1]=0;b.alive[2]=0;b.alive[3]=0;
+ assert.equal(battleFilmBounds(b).phase,'finale');
+ b.winner=0;assert.equal(battleFilmBounds(b).phase,'aftermath');
+ assert.equal(battleFilmShot('aftermath',100),'aftermath');
+});
+test('tracked soldier shot follows real position and yaw',()=>{
+ const b=battle(),bounds=battleFilmBounds(b);
+ const plan=battleFilmPlan(bounds,1,'hero',b,1);
+ assert.equal(plan.target[0],1000);
+ assert.equal(plan.target[1],1320);
+ assert.ok(Math.abs(plan.yaw-Math.PI)<.001);
+});

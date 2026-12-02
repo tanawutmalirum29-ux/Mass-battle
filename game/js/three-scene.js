@@ -321,43 +321,80 @@ function createBattle3D() {
     return o;
   }
   const state={
-    ready:true,canvas:screen,view:'orbit',selected:-1,auto:true,
-    yaw:-.85,pitch:.73,distance:3400,
+    ready:true,canvas:screen,view:'director',selected:-1,auto:true,
+    yaw:-.85,pitch:.75,distance:3400,
     target:[2000,1300,20],desired:[2000,1300,20],
-    aimYaw:-.85,aimPitch:.73,aimDistance:3400,
-    last:0,lastPose:null,vp:null,shot:'',
-    get status(){return this.view+' · '+(this.selected<0?'ไม่มีเป้าหมาย':'กำลังติดตาม #'+(this.selected+1));},
-    resetFollow(){this.selected=-1;if(this.view==='follow')this.view='orbit';},
+    aimYaw:-.85,aimPitch:.75,aimDistance:3400,
+    last:0,lastPose:null,vp:null,shot:'establish',shotLabel:'เปิดสนาม · เห็นสองทัพ',
+    scenePhase:'opening',phaseAt:0,hero:-1,
+    bounds:null,boundsAt:-Infinity,manualUntil:0,
+    get status(){return (this.auto?'อัตโนมัติ':'กำหนดเอง')+' · '+this.shotLabel;},
+    setAuto(enabled){
+      this.auto=!!enabled;
+      if(this.auto&&this.view==='orbit'){this.view='director';this.scenePhase='';}
+      this.manualUntil=0;
+    },
+    resetShot(){
+      this.selected=-1;this.hero=-1;this.scenePhase='opening';this.phaseAt=0;
+      this.bounds=null;this.boundsAt=-Infinity;this.last=0;this.manualUntil=0;
+      this.shot='establish';this.shotLabel='เปิดสนาม · เห็นสองทัพ';
+    },
+    resetFollow(){this.selected=-1;if(this.view==='follow')this.view=this.auto?'director':'orbit';},
     selectNext(team=null) {
       const start=this.selected;
+      if(!sim.n)return -1;
       for(let d=1;d<=sim.n;d++){
         const i=(start+d+sim.n)%sim.n;
-        if(sim.alive[i]&&(team===null||sim.team[i]===team)){this.selected=i;this.view='follow';this.auto=true;return i;}
+        if(sim.alive[i]&&(team===null||sim.team[i]===team)){
+          this.selected=i;this.view='follow';this.auto=true;this.manualUntil=0;return i;
+        }
       }
       this.selected=-1;return -1;
     },
+    selectHero(point){
+      if(this.hero>=0&&sim.alive[this.hero])return this.hero;
+      let best=-1,score=Infinity;
+      for(let i=0;i<sim.n;i++){
+        if(!sim.alive[i])continue;
+        const dx=sim.x[i]-point.x,dy=sim.y[i]-point.y;
+        const type=sim.type[i];
+        const priority=type===4?0.75:type===1?0.85:1;
+        const value=(dx*dx+dy*dy)*priority;
+        if(value<score){score=value;best=i;}
+      }
+      this.hero=best;return best;
+    },
     fit(){
-      const f=armyFrame();
-      this.desired=[f.x,f.y,17];
-      const span=Math.min(4500,Math.max(380,Math.min(viewW(),viewH())/Math.max(.05,f.z)));
-      this.aimDistance=Math.max(500,Math.min(7200,span*.83));
+      const b=this.bounds||battleFilmBounds(sim);
+      const d=battleFilmDistance(b,screen.width/screen.height);
+      this.desired=[b.center.x,b.center.y,17];
+      this.aimDistance=Math.max(380,Math.min(9400,d));
+      if(this.auto)this.manualUntil=performance.now()+1250;
     },
     setView(name){
       if(!['director','orbit','overhead','side','ground','follow'].includes(name))return;
-      this.view=name;this.auto=true;
+      this.view=name;this.auto=true;this.manualUntil=0;this.boundsAt=-Infinity;
+      if(name==='director'){this.scenePhase='';this.phaseAt=sim.time;}
       if(name==='follow'&&!(this.selected>=0&&sim.alive[this.selected]))this.selectNext();
-      if(name==='orbit'||name==='overhead'||name==='side')this.fit();
+      if(name==='orbit'){this.auto=false;this.fit();}
+    },
+    manualInput(){
+      // When Auto is checked, manual motion is a temporary inspection only.
+      // Once the gesture ends, the camera softly returns to the chosen shot.
+      if(this.auto)this.manualUntil=performance.now()+1850;
+      else this.view='orbit';
     },
     orbit(dx,dy){
-      this.view='orbit';this.auto=false;
+      this.manualInput();
       this.aimYaw+=dx*.005;
-      this.aimPitch=Math.max(.075,Math.min(1.51,this.aimPitch+dy*.004));
+      this.aimPitch=Math.max(.085,Math.min(1.50,this.aimPitch+dy*.004));
     },
     zoom(factor){
-      this.aimDistance=Math.max(55,Math.min(8500,this.aimDistance/Math.max(.2,Math.min(5,factor))));
+      this.manualInput();
+      this.aimDistance=Math.max(70,Math.min(9600,this.aimDistance/Math.max(.2,Math.min(5,factor))));
     },
     panBy(dx,dy){
-      this.view='orbit';this.auto=false;
+      this.manualInput();
       const scale=this.distance*.00145;
       const right=[-Math.sin(this.yaw),Math.cos(this.yaw)];
       const ahead=[Math.cos(this.yaw),Math.sin(this.yaw)];
@@ -376,7 +413,7 @@ function createBattle3D() {
     groundPoint(px,py){
       if(!this.lastPose)return null;
       const {eye,forward,right,up}=this.lastPose;
-      const aspect=canvas.width/canvas.height, t=Math.tan(Math.PI/6);
+      const aspect=canvas.width/canvas.height,t=Math.tan(Math.PI/6);
       const nx=px/canvas.width*2-1,ny=1-py/canvas.height*2;
       const ray=normalize(forward.map((v,i)=>v+right[i]*nx*t*aspect+up[i]*ny*t));
       if(ray[2]>-.0001)return null;
@@ -393,61 +430,60 @@ function createBattle3D() {
         const dx=q.x-px,dy=q.y-py,d=dx*dx+dy*dy;
         if(d<d2){d2=d;best=i;}
       }
-      if(best>=0){this.selected=best;this.view='follow';this.auto=true;}
+      if(best>=0){this.selected=best;this.view='follow';this.auto=true;this.manualUntil=0;}
       return best;
     },
     updateCamera(now){
-      let dt=this.last?Math.min(.08,(now-this.last)/1000):.016;this.last=now;
-      let view=this.view;
-      if(view==='director'){
-        const sequence=['overhead','side','ground','follow'];
-        view=sequence[Math.floor(sim.time/9)%sequence.length];
+      const dt=this.last?Math.min(.08,(now-this.last)/1000):.016;this.last=now;
+      if(now-this.boundsAt>220||!this.bounds){
+        this.bounds=battleFilmBounds(sim);this.boundsAt=now;
       }
-      if(view==='follow'){
-        if(this.selected<0||!sim.alive[this.selected])this.selectNext();
-        if(this.selected>=0){
-          const i=this.selected;
-          this.desired=[sim.x[i],sim.y[i],TYPES[sim.type[i]].r*1.9];
-          const aim=sim.angle[i]||0;
-          this.aimYaw=aim+Math.PI;
-          this.aimPitch=.24;this.aimDistance=TYPES[sim.type[i]].r*11+100;
+      const bounds=this.bounds;
+      let shot=this.view;
+      if(this.view==='director'){
+        const nextPhase=sim.winner!==null?'aftermath':intro||!started?'opening':bounds.phase;
+        const elapsed=Math.max(0,sim.time-this.phaseAt);
+        if(this.scenePhase!==nextPhase&&(elapsed>=3.0||nextPhase==='aftermath'||!this.scenePhase)){
+          this.scenePhase=nextPhase;this.phaseAt=sim.time;this.hero=-1;
         }
-      }else if(view==='ground'){
-        this.desired=[sim.hotN>0?sim.hotX:sim.cx[0]||2000,sim.hotN>0?sim.hotY:sim.cy[0]||1300,18];
-        this.aimYaw=sim.count[1]&&sim.count[0]?Math.PI/2:-Math.PI/2;
-        this.aimPitch=.16;this.aimDistance=265;
-      }else if(view==='side'){
-        const f=armyFrame();this.desired=[f.x,f.y,12];
-        this.aimYaw=-Math.PI/2;this.aimPitch=.22;
-        this.aimDistance=Math.max(760,Math.min(5600,1700/Math.max(.25,f.z)));
-      }else if(view==='overhead'){
-        const f=armyFrame();this.desired=[f.x,f.y,0];
-        this.aimYaw=-.65;this.aimPitch=1.40;
-        this.aimDistance=Math.max(900,Math.min(6500,1600/Math.max(.25,f.z)));
-      }else if(this.auto){
-        const f=armyFrame();this.desired=[f.x,f.y,15];
-        this.aimYaw=-.85;this.aimPitch=.76;
-        this.aimDistance=Math.max(750,Math.min(6500,1750/Math.max(.25,f.z)));
+        shot=battleFilmShot(this.scenePhase,Math.max(0,sim.time-this.phaseAt),this.shot);
+        // Keep the camera's chosen character only during its hero shot.
+        if(shot!=='hero')this.hero=-1;
+      } else if(this.view==='overhead')shot='establish';
+      else if(this.view==='ground')shot='ground';
+      else if(this.view==='side')shot='side';
+      else if(this.view==='follow')shot='hero';
+      else shot='flank';
+
+      if(this.view==='director'&&shot==='hero'){
+        this.selectHero(bounds.hot);
       }
-      const smooth=1-Math.exp(-dt*3.4);
-      for(let i=0;i<3;i++)this.target[i]+=(this.desired[i]-this.target[i])*smooth;
-      this.yaw+=Math.atan2(Math.sin(this.aimYaw-this.yaw),Math.cos(this.aimYaw-this.yaw))*smooth;
-      this.pitch+=(this.aimPitch-this.pitch)*smooth;
-      this.distance+=(this.aimDistance-this.distance)*(1-Math.exp(-dt*2.9));
+      const hero=this.view==='follow'?this.selected:this.hero;
+      let plan=battleFilmPlan(bounds,screen.width/screen.height,shot,sim,hero);
+      if(this.view==='orbit')plan={...plan,target:[bounds.center.x,bounds.center.y,17],yaw:-.85,pitch:.75,distance:battleFilmDistance(bounds,screen.width/screen.height)};
+      this.shot=shot;this.shotLabel=plan.label;
+      if(this.auto&&now>=this.manualUntil) {
+        this.desired=plan.target;this.aimYaw=plan.yaw;this.aimPitch=plan.pitch;this.aimDistance=plan.distance;
+      }
+      // Damping is frame-rate independent, so portrait/desktop capture has similar motion.
+      const k=1-Math.exp(-dt*2.05),turn=1-Math.exp(-dt*1.65);
+      for(let i=0;i<3;i++)this.target[i]+=(this.desired[i]-this.target[i])*k;
+      this.yaw+=Math.atan2(Math.sin(this.aimYaw-this.yaw),Math.cos(this.aimYaw-this.yaw))*turn;
+      this.pitch+=(this.aimPitch-this.pitch)*turn;
+      this.distance+=(this.aimDistance-this.distance)*(1-Math.exp(-dt*1.85));
       const yaw=this.yaw,pitch=this.pitch,d=this.distance;
       const dir=[Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)];
       const eye=this.target.map((v,i)=>v+dir[i]*d);
       if(running&&sim.shake>0){
         const intensity=Math.min(5,sim.shake)*Math.min(1,d/220);
-        eye[0]+=Math.sin(sim.tick*2.37)*intensity;eye[2]+=Math.sin(sim.tick*1.82)*intensity*.38;
+        eye[0]+=Math.sin(sim.tick*2.37)*intensity;
+        eye[2]+=Math.sin(sim.tick*1.82)*intensity*.38;
       }
       const forward=normalize(this.target.map((v,i)=>v-eye[i]));
-      let right=normalize(cross(forward,[0,0,1]));
-      if(Math.hypot(...right)<.1)right=[1,0,0];
+      const right=normalize(cross(forward,[0,0,1]));
       const up=cross(right,forward);
       this.lastPose={eye,forward,right,up};
       this.vp=multiply(perspective(screen.width/screen.height),lookAt(eye,this.target));
-      this.shot=view;
     },
     frame(alpha, themeName, lowDetail) {
       if(lost)return false;
