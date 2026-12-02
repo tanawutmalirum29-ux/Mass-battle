@@ -749,6 +749,11 @@ function world(p) {
     y: cam.y + (p.y - viewH() / 2) / cam.z
   };
 }
+function cameraDragDelta(dx,dy) {
+  // 2D portrait coordinates are rotated for battlefield placement; the WebGL
+  // camera uses actual screen axes, so convert drags back before orbit/pan.
+  return portrait()?{x:-dy,y:dx}:{x:dx,y:dy};
+}
 function zoom(f, p = {
   x: viewW() / 2,
   y: viewH() / 2
@@ -818,7 +823,7 @@ canvas.addEventListener('pointermove', e => {
       d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y),
       x = (a[0].x + a[1].x) / 2,
       y = (a[0].y + a[1].y) / 2;
-    if(displayMode==='3d'&&battle3D)battle3D.panBy(x-gesture.x,y-gesture.y);
+    if(displayMode==='3d'&&battle3D){const move=cameraDragDelta(x-gesture.x,y-gesture.y);battle3D.panBy(move.x,move.y);}
     else {cam.x -= (x - gesture.x) / cam.z;cam.y -= (y - gesture.y) / cam.z;}
     zoom(d / Math.max(1, gesture.dist), {
       x,
@@ -835,8 +840,9 @@ canvas.addEventListener('pointermove', e => {
   if (brush.mode === 'pan') {
     if(Math.hypot(p.x-brush.start.x,p.y-brush.start.y)>9)brush.moved=true;
     if(displayMode==='3d'&&battle3D) {
-      if(e.shiftKey||pointers.size>=2)battle3D.panBy(p.x-brush.p.x,p.y-brush.p.y);
-      else battle3D.orbit(p.x-brush.p.x,p.y-brush.p.y);
+      const move=cameraDragDelta(p.x-brush.p.x,p.y-brush.p.y);
+      if(e.shiftKey||pointers.size>=2)battle3D.panBy(move.x,move.y);
+      else battle3D.orbit(move.x,move.y);
     }else{
       if(auto){auto2DHoldUntil=performance.now()+1850;auto2DReturnPending=true;}
       cam.x -= (p.x - brush.p.x) / cam.z;

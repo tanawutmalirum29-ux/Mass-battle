@@ -252,6 +252,8 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
    if(displayMode!=='3d')return {fallback:true};
    const base={n:sim.n,seed:sim.seed,counts:[...sim.count]};
    const binary=$('displayMode').tagName;
+   // A rightward phone drag must turn yaw, not tilt pitch, in portrait.
+   const drag=cameraDragDelta(0,-65);
    setView3D('walk');battle3D.updateCamera(performance.now());
    const eye=[...battle3D.freeEye],initial=battle3D.vp[12];
    battle3D.moveFree(1,.4,0,.6);
@@ -273,7 +275,7 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
    setAutoCamera(true);
    battle3D.updateCamera(performance.now()+220);
    const returned={view:battle3D.view,auto:auto&&battle3D.auto};
-   return {fallback:false,binary,base,strafeRightY,after:{n:sim.n,seed:sim.seed,counts:[...sim.count]},
+   return {fallback:false,binary,drag,base,strafeRightY,after:{n:sim.n,seed:sim.seed,counts:[...sim.count]},
       eye,initial,moved,padVisible,flying,height,returned};
  });
  if(result.fallback){
@@ -281,6 +283,8 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
   return;
  }
  assert.equal(result.binary,'BUTTON','exactly two view choices must use one direct button');
+ assert.equal(result.drag.x,65);
+ assert.equal(result.drag.y,0);
  assert.ok(result.strafeRightY<55,'D must move toward camera screen-right');
  assert.equal(result.moved.view,'walk');
  assert.equal(result.moved.auto,false);
