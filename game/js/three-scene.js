@@ -432,7 +432,7 @@ function createBattle3D() {
     },
     orbit(dx,dy){
       if(this.roaming){
-        this.freeYaw+=dx*.005;
+        this.freeYaw-=dx*.005;
         this.freePitch=Math.max(-1.27,Math.min(1.27,this.freePitch-dy*.004));
         return;
       }
@@ -456,8 +456,8 @@ function createBattle3D() {
       const speed=(this.view==='fly'?470:200)*(sprint?2.1:1);
       const move= Math.min(.25,Math.max(0,dt))*speed;
       const yaw=this.freeYaw;
-      const dx=Math.cos(yaw)*forward-Math.sin(yaw)*strafe;
-      const dy=Math.sin(yaw)*forward+Math.cos(yaw)*strafe;
+      const dx=Math.cos(yaw)*forward+Math.sin(yaw)*strafe;
+      const dy=Math.sin(yaw)*forward-Math.cos(yaw)*strafe;
       this.freeEye[0]=Math.max(-250,Math.min(W+250,this.freeEye[0]+dx*move));
       this.freeEye[1]=Math.max(-250,Math.min(H+250,this.freeEye[1]+dy*move));
       if(this.view==='fly')this.freeEye[2]=Math.max(26,Math.min(1250,this.freeEye[2]+vertical*move));

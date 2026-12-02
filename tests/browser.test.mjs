@@ -257,6 +257,11 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
    battle3D.moveFree(1,.4,0,.6);
    battle3D.orbit(155,-25);
    battle3D.updateCamera(performance.now()+100);
+   // For a camera looking toward +X, the right-hand strafe is -Y.
+   battle3D.freeYaw=0;
+   const yBefore=55; battle3D.freeEye[1]=yBefore;
+   battle3D.moveFree(0,1,0,.3);
+   const strafeRightY=battle3D.freeEye[1];
    const moved={eye:[...battle3D.freeEye],yaw:battle3D.freeYaw,view:battle3D.view,
      auto:battle3D.auto,vp:battle3D.vp[12],pose:[...battle3D.lastPose.eye]};
    const padVisible=!$('cameraPad').hidden;
@@ -268,7 +273,7 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
    setAutoCamera(true);
    battle3D.updateCamera(performance.now()+220);
    const returned={view:battle3D.view,auto:auto&&battle3D.auto};
-   return {fallback:false,binary,base,after:{n:sim.n,seed:sim.seed,counts:[...sim.count]},
+   return {fallback:false,binary,base,strafeRightY,after:{n:sim.n,seed:sim.seed,counts:[...sim.count]},
       eye,initial,moved,padVisible,flying,height,returned};
  });
  if(result.fallback){
@@ -276,6 +281,7 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
   return;
  }
  assert.equal(result.binary,'BUTTON','exactly two view choices must use one direct button');
+ assert.ok(result.strafeRightY<55,'D must move toward camera screen-right');
  assert.equal(result.moved.view,'walk');
  assert.equal(result.moved.auto,false);
  assert.ok(Math.hypot(result.moved.eye[0]-result.eye[0],result.moved.eye[1]-result.eye[1])>10);
