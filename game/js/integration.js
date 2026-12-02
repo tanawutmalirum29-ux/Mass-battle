@@ -169,6 +169,9 @@ function buildSceneControls() {
     status('perf', 'diagnostics', 'FPS / ประสิทธิภาพ', () => $('stats').textContent || 'กำลังวัด…'),
     status('result', 'diagnostics', 'ผลการแข่งขัน', () => sim.winner === null ? 'ยังไม่จบ' : `${battleStatus()} · น้ำเงิน ${fmt(sim.count[0])}/${fmt(sim.initial[0])} · แดง ${fmt(sim.count[1])}/${fmt(sim.initial[1])} · ${Math.round(sim.time)} วินาที`)
   );
+  // Group order comes from descriptor insertion order in older Studio builds.
+  // Put the game camera first even when Studio lacks the v0.19 camera shortcut UI.
+  controls.sort((a,b)=>a.group===groups.camera?-1:b.group===groups.camera?1:0);
   if (controls.length > 96) throw new Error('Scene controls exceed the SimVerse SDK limit');
   return controls;
 }
