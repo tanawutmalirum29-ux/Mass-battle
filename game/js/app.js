@@ -49,7 +49,7 @@ terrain.width = stains.width = W / 2;
 terrain.height = stains.height = H / 2;
 const ground = terrain.getContext('2d'),
   ink = stains.getContext('2d');
-let auto2DHoldUntil = 0;
+let auto2DHoldUntil = 0, auto2DReturnPending = false;
 let displayMode = '2d',
   cameraStyle = "cinematic",
   cameraCache = null,
@@ -190,7 +190,7 @@ function cameraCap() {
   return Math.min(viewW() / 1280, viewH() / 720) * 2.0;
 }
 function fit() {
-  if(auto)auto2DHoldUntil=performance.now()+1800;
+  if(auto){auto2DHoldUntil=performance.now()+1800;auto2DReturnPending=true;}
   cam.x = W / 2;
   cam.y = H / 2;
   cam.z = Math.min(viewW() / W, viewH() / H) * .96;
@@ -207,6 +207,7 @@ function fitArmy() {
 function setAutoCamera(enabled) {
   auto=!!enabled;
   auto2DHoldUntil=0;
+  auto2DReturnPending=auto;
   if(battle3D)battle3D.setAuto(auto);
   if(auto&&displayMode==='3d'&&battle3D?.view==='orbit') {
     battle3D.setView('director');
@@ -291,6 +292,7 @@ function updateAutoCamera(dt, now) {
   cam.x += (f.x - cam.x) * k;
   cam.y += (f.y - cam.y) * k;
   cam.z += (f.z - cam.z) * kz;
+  if(auto2DReturnPending&&Math.abs(cam.x-f.x)<.8&&Math.abs(cam.y-f.y)<.8&&Math.abs(cam.z-f.z)<.002)auto2DReturnPending=false;
 }
 function resetWorld() {
   recordingPrepared = false;
@@ -686,12 +688,12 @@ function loop(now) {
   if (displayMode==='3d' && !intro && (dx || dy) && battle3D) {
     battle3D.panBy(dx*dt*250,dy*dt*250);
   } else if (!intro && (dx || dy)) {
-    if(auto)auto2DHoldUntil=now+1850;
+    if(auto){auto2DHoldUntil=now+1850;auto2DReturnPending=true;}
     cam.x += (portrait() ? dy : dx) * dt * 460 / cam.z;
     cam.y += (portrait() ? -dx : dy) * dt * 460 / cam.z;
     updateButtons();
   }
-  if (auto && displayMode==='2d' && !intro) updateAutoCamera(dt, now);
+  if (auto && displayMode==='2d' && !intro && (running||!started||auto2DReturnPending)) updateAutoCamera(dt, now);
   cam.x = clamp(cam.x, 0, W);
   cam.y = clamp(cam.y, 0, H);
   updateBattleAudio();
@@ -733,7 +735,7 @@ function zoom(f, p = {
 }) {
   if(displayMode==='3d' && battle3D){battle3D.zoom(f);updateButtons();return;}
   let q = world(p);
-  if(auto)auto2DHoldUntil=performance.now()+1850;
+  if(auto){auto2DHoldUntil=performance.now()+1850;auto2DReturnPending=true;}
   cam.z = clamp(cam.z * f, .10, 4);
   cam.x = clamp(q.x - (p.x - viewW() / 2) / cam.z, 0, W);
   cam.y = clamp(q.y - (p.y - viewH() / 2) / cam.z, 0, H);
@@ -816,7 +818,7 @@ canvas.addEventListener('pointermove', e => {
       if(e.shiftKey||pointers.size>=2)battle3D.panBy(p.x-brush.p.x,p.y-brush.p.y);
       else battle3D.orbit(p.x-brush.p.x,p.y-brush.p.y);
     }else{
-      if(auto)auto2DHoldUntil=performance.now()+1850;
+      if(auto){auto2DHoldUntil=performance.now()+1850;auto2DReturnPending=true;}
       cam.x -= (p.x - brush.p.x) / cam.z;
       cam.y -= (p.y - brush.p.y) / cam.z;
       updateButtons();
@@ -993,7 +995,7 @@ $('auto').onclick = () => setAutoCamera(!auto);
 $('fit').onclick = () => {
   if(displayMode==='3d'&&battle3D)battle3D.fit();
   else fitArmy();
-  if(auto)auto2DHoldUntil=performance.now()+1700;
+  if(auto){auto2DHoldUntil=performance.now()+1700;auto2DReturnPending=true;}
   updateButtons();
 };
 $('pan').onclick = () => {
