@@ -1,0 +1,188 @@
+'use strict';
+
+// This describes a prepared scene, not whether Studio's encoder is recording.
+// SDK v9 has no recording-stop/cancel callback; never use it as an input lock.
+let recordingPrepared = false;
+let registeredWithSDK = false;
+
+function recordingPrepare() {
+  resetWorld();
+  if (!sim.count[0] || !sim.count[1]) {
+    throw new Error('วางทหารอย่างน้อยหนึ่งตัวให้ครบทั้งสองฝ่ายก่อนบันทึก');
+  }
+  setCaptureClean(true);
+  if (introEnabled) prepareIntro(false);
+  running = false;
+  acc = 0;
+  last = 0;
+  recordingPrepared = true;
+  updateButtons();
+  render(1);
+}
+
+function recordingLaunch() {
+  // Current-scene resume keeps the simulation, camera and intro progress.
+  // A prepared restart (including a cancelled preparation) starts only once.
+  recordingPrepared = false;
+  setCaptureClean(true);
+  setPaused(false);
+  last = 0;
+  render(1);
+}
+
+function audioRegistration() {
+  if (typeof battleAudio === 'undefined' || !battleAudio?.context) return {};
+  return {
+    audioContext: battleAudio.context,
+    ...(battleAudio.capture?.stream ? { audioStream: battleAudio.capture.stream } : {})
+  };
+}
+
+function audioStatus() {
+  if (typeof battleAudio === 'undefined' || !battleAudio) return 'เบราว์เซอร์นี้ไม่รองรับเสียง';
+  return String(battleAudio.status()).slice(0, 240);
+}
+
+function battleStatus() {
+  if (sim.winner !== null) return sim.winner === 2 ? 'เสมอ' : sim.winner === 0 ? 'ทัพน้ำเงินชนะ' : 'ทัพแดงชนะ';
+  if (recordingPrepared) return 'เตรียมฉากแล้ว · รอเริ่มบันทึก';
+  if (intro) return running ? 'ฉากเปิด' : 'พักฉากเปิด';
+  return running ? 'กำลังรบ' : started ? 'หยุดชั่วคราว' : 'จัดกองทัพ';
+}
+
+function buildSceneControls() {
+  const groups = {
+    battle: '01 · การรบ', blue: '02 · ทัพน้ำเงิน', red: '03 · ทัพแดง',
+    placement: '04 · วางทัพเอง', scenarios: '05 · ฉากสำเร็จรูป',
+    camera: '06 · กล้อง', visuals: '07 · ภาพและแนวจอ',
+    cinematic: '08 · ฉากเปิด–จบและเสียง', diagnostics: '09 · สถานะ'
+  };
+  const action = (id, group, label, apply, disabled) => ({
+    id, group: groups[group], label, kind: 'action', apply,
+    ...(disabled ? { disabled } : {})
+  });
+  const toggle = (id, group, label, read, apply) => ({
+    id, group: groups[group], label, kind: 'boolean', read, apply
+  });
+  const number = (id, group, label, min, max, step, read, apply) => ({
+    id, group: groups[group], label, kind: 'number', min, max, step, read,
+    apply(value) {
+      if (!Number.isFinite(value) || value < min || value > max) throw new Error('ค่าอยู่นอกช่วงที่กำหนด');
+      apply(value);
+    }
+  });
+  const select = (id, group, label, options, read, apply) => ({
+    id, group: groups[group], label, kind: 'select', options, read,
+    apply(value) {
+      if (!options.some(option => option.value === value)) throw new Error('ตัวเลือกไม่ถูกต้อง');
+      apply(value);
+    }
+  });
+  const status = (id, group, label, read) => ({
+    id, group: groups[group], label, kind: 'status', read: () => String(read()).slice(0, 240)
+  });
+  const options = id => [...$(id).options].map(option => ({ value: option.value, label: option.textContent }));
+  const pick = (id, value) => {
+    const element = $(id);
+    element.value = value;
+    element.onchange?.({ target: element });
+  };
+  const refresh = apply => value => { apply(value); updateButtons(); };
+  const placementLocked = () => started || running || sim.winner !== null;
+  const controls = [
+    status('battleStatus', 'battle', 'สถานะการรบ', battleStatus),
+    status('liveCounts', 'battle', 'จำนวนที่รอด', () => `น้ำเงิน ${fmt(sim.count[0])} · แดง ${fmt(sim.count[1])}`),
+    action('start', 'battle', 'เริ่ม / หยุด / เล่นต่อ', start, () => sim.winner === null && !canContinueBattle()),
+    toggle('pause', 'battle', 'หยุดชั่วคราว', () => !running, setPaused),
+    action('restart', 'battle', 'เริ่มใหม่จากทัพเดิม', () => $('reset').click()),
+    action('clear', 'battle', 'ล้างสนาม', () => $('clear').click()),
+    select('speed', 'battle', 'ความเร็ว', options('speed'), () => String(speed), value => pick('speed', value)),
+    status('draftTotals', 'battle', 'จำนวนทหารที่กำหนด', () => $('armyTotal').textContent),
+    action('generate', 'battle', 'สร้างกองทัพทั้งสองฝ่าย', generateArmies, () => $('generate').disabled)
+  ];
+  for (let team = 0; team < 2; team++) {
+    const group = team ? 'red' : 'blue';
+    for (let kind = 0; kind < TYPES.length; kind++) {
+      const id = `army${team}_${kind}`;
+      controls.push(number(id, group, TYPES[kind].name, 0, MAX, 1, () => {
+        const value = Number($(id).value);
+        return Number.isInteger(value) && value >= 0 && value <= MAX ? value : 0;
+      }, value => {
+        $(id).value = String(Math.floor(value));
+        updateArmyTotal();
+      }));
+    }
+    controls.push(
+      select(`formation${team}`, group, 'รูปขบวน', options(`formation${team}`), () => $(`formation${team}`).value, value => pick(`formation${team}`, value)),
+      select(`order${team}`, group, 'คำสั่งการรบ', options(`order${team}`), () => $(`order${team}`).value, value => pick(`order${team}`, value))
+    );
+  }
+  controls.push(
+    select('team', 'placement', 'เลือกทีม', [{ value: '0', label: 'น้ำเงิน' }, { value: '1', label: 'แดง' }], () => String(selectedTeam), value => {
+      panMode = false;
+      $(value === '0' ? 'blue' : 'red').click();
+    }),
+    select('unit', 'placement', 'เลือกทหาร', TYPES.map((type, index) => ({ value: String(index), label: `${type.name} · ${type.role}` })), () => String(selectedType), value => $('unit' + value).click()),
+    select('amount', 'placement', 'จำนวนต่อการวาง', options('amount'), () => $('amount').value, value => pick('amount', value)),
+    select('shape', 'placement', 'รูปขบวนที่วาง', options('shape'), () => $('shape').value, value => pick('shape', value)),
+    action('deploy', 'placement', 'วางทหาร', () => $('deploy').click(), placementLocked),
+    action('undo', 'placement', 'ย้อนการวางครั้งล่าสุด', () => $('undo').click(), () => $('undo').disabled || placementLocked()),
+    status('placementHint', 'placement', 'การแตะสนาม', () => 'แตะหรือลากเพื่อวางทัพ · เปิดเลื่อนกล้องเพื่อเลื่อน · ใช้สองนิ้วซูม'),
+    ...[...$('presets').querySelectorAll('button')].map((button, index) => action('preset' + index, 'scenarios', button.textContent, () => button.click())),
+    select('cameraStyle', 'camera', 'รูปแบบมุมกล้อง', options('cameraStyle'), () => cameraStyle, setCameraStyle),
+    toggle('auto', 'camera', 'กล้องอัตโนมัติ', () => auto, refresh(value => { auto = value; })),
+    toggle('pan', 'camera', 'เลื่อนกล้องแทนวางทัพ', () => panMode, refresh(value => { panMode = value; })),
+    action('fit', 'camera', 'มองเห็นทั้งกองทัพ', () => $('fit').click()),
+    action('zoomIn', 'camera', 'ซูมเข้า', () => $('plus').click()),
+    action('zoomOut', 'camera', 'ซูมออก', () => $('minus').click()),
+    select('resolution', 'visuals', 'แนวจอ / ความละเอียด', options('resolution'), () => $('resolution').value, setResolution),
+    number('seed', 'visuals', 'Seed การรบ', 0, 4294967295, 1, () => seed, value => { seed = Math.floor(value) >>> 0; resetWorld(); }),
+    select('quality', 'visuals', 'คุณภาพภาพ', options('quality'), () => quality, value => pick('quality', value)),
+    select('theme', 'visuals', 'พื้นสนาม', options('theme'), () => theme, value => pick('theme', value)),
+    toggle('hud', 'visuals', 'แถบข้อมูลในภาพ', () => hud, refresh(value => { hud = value; })),
+    toggle('numbers', 'visuals', 'ตัวเลขความเสียหาย', () => damageNumbers, refresh(value => { damageNumbers = value; sim.damageNumbers = value; })),
+    toggle('cleanView', 'visuals', 'ซ่อนเมนูในเกม', () => captureClean, setCaptureClean),
+    toggle('intro', 'cinematic', 'ฉากเปิดคลิป', () => introEnabled, setIntro),
+    toggle('outro', 'cinematic', 'ฉากสรุปผลท้ายคลิป', () => outroEnabled, refresh(value => { outroEnabled = value; })),
+    select('introLength', 'cinematic', 'ระยะเวลาฉากเปิด', options('introLength'), () => String(introDuration), value => pick('introLength', value)),
+    action('introPreview', 'cinematic', 'ดูตัวอย่างฉากเปิด', previewIntro, () => started || sim.winner !== null || !sim.count[0] || !sim.count[1]),
+    status('audioStatus', 'cinematic', 'สถานะเสียง · แตะสนามเพื่อเปิดเสียง', audioStatus),
+    status('gameNotice', 'diagnostics', 'ข้อความ', () => $('notice').textContent || 'พร้อม'),
+    status('perf', 'diagnostics', 'FPS / ประสิทธิภาพ', () => $('stats').textContent || 'กำลังวัด…'),
+    status('result', 'diagnostics', 'ผลการแข่งขัน', () => sim.winner === null ? 'ยังไม่จบ' : `${battleStatus()} · น้ำเงิน ${fmt(sim.count[0])}/${fmt(sim.initial[0])} · แดง ${fmt(sim.count[1])}/${fmt(sim.initial[1])} · ${Math.round(sim.time)} วินาที`)
+  );
+  if (controls.length > 96) throw new Error('Scene controls exceed the SimVerse SDK limit');
+  return controls;
+}
+
+function registerLegacy(sdk, controls) {
+  // SDK v2–6 understands a small set of non-status controls and keeps local UI.
+  const legacyIDs = new Set(['start', 'pause', 'restart', 'clear', 'speed', 'resolution', 'seed', 'auto', 'fit', 'hud', 'numbers', 'intro', 'outro', 'introLength', 'order0', 'order1']);
+  sdk.register({
+    canvas, ...audioRegistration(),
+    recording: { prepareRestart: recordingPrepare, launch: recordingLaunch },
+    scene: { controls: controls.filter(control => legacyIDs.has(control.id)).map(({ group, disabled, ...control }) => control) }
+  });
+}
+
+function register() {
+  const sdk = window.SimVerse;
+  if (!sdk || typeof sdk.register !== 'function' || registeredWithSDK) return;
+  const controls = buildSceneControls();
+  if (Number.isFinite(Number(sdk.version)) && Number(sdk.version) >= 7) {
+    sdk.register({
+      canvas, ...audioRegistration(),
+      recording: { prepareRestart: recordingPrepare, launch: recordingLaunch },
+      scene: {
+        setHostedUI(enabled) {
+          // Visibility only. Do not touch the simulation, pointer mode or audio.
+          document.body.classList.toggle('studio-hosted', enabled === true);
+        },
+        controls
+      }
+    });
+  } else {
+    registerLegacy(sdk, controls);
+  }
+  registeredWithSDK = true;
+}

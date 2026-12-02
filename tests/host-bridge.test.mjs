@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Optional compatibility test against the *actual* Studio runtime source.
+// SIMVERSE_BRIDGE_FILE=/path/to/SimVerse/src/runtime/frame-bridge.js node --test tests/host-bridge.test.mjs
+// The private Studio source is deliberately not copied into this game repository.
+const bridgeFile = process.env.SIMVERSE_BRIDGE_FILE;
+const gameDirectory = fileURLToPath(new URL('../game/', import.meta.url));
+
+function playwright() {
+  const require = createRequire(import.meta.url);
+  try { return require('playwright'); } catch (error) {
+    if (!process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) throw error;
+    return require(join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright'));
+  }
+}
+
+async function inlineGame(bridge, origin) {
+  let html = await readFile(join(gameDirectory, 'index.html'), 'utf8');
+  for (const match of [...html.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*>/g)]) {
+    const css = await readFile(resolve(gameDirectory, match[1]), 'utf8');
+    html = html.replace(match[0], () => `<style>${css}</style>`);
+  }
+  for (const match of [...html.matchAll(/<script\s+src="([^"]+)"[^>]*><\/script>/g)]) {
+    const script = await readFile(resolve(gameDirectory, match[1]), 'utf8');
+    html = html.replace(match[0], () => `<script>${script.replace(/<\/script/gi, '<\\/script')}</script>`);
+  }
+  const config = JSON.stringify({ session: 'mass-battle-test', parentOrigin: origin, deferMedia: false });
+  // Asset transport and WebCodecs aren't used by this self-contained package.
+  // Native MediaRecorder stop is supplied explicitly; the bridge itself is unmodified.
+  const boot = `${bridge}\nboot(${config}, () => { throw Error('Unexpected asset fetch'); }, recorder => { recorder.stop(); return () => {}; }, () => { throw Error('Unexpected WebCodecs export'); });`;
+  return html.replace('<head>', () => `<head><script>${boot.replace(/<\/script/gi, '<\\/script')}</script>`);
+}
+
+test('actual Studio bridge accepts scene controls and records restart/current-scene lifecycles in an opaque iframe', {
+  skip: !bridgeFile,
+  timeout: 60000
+}, async t => {
+  const bridge = await readFile(bridgeFile, 'utf8');
+  assert.match(bridge, /version:\s*['"]9['"]/);
+  const server = createServer((request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><html><head><title>Mass Battle SDK compatibility</title></head><body style="margin:0"><iframe id="game-frame" sandbox="allow-scripts allow-downloads" allow="autoplay" style="border:0;width:100vw;height:100vh"></iframe></body></html>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (existsSync('/usr/lib/chromium/chromium') ? '/usr/lib/chromium/chromium' : undefined);
+  const browser = await playwright().chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1080, height: 800 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(origin);
+  const html = await inlineGame(bridge, origin);
+  await page.evaluate(source => {
+    window.bridgeMessages = [];
+    addEventListener('message', event => {
+      if (event.source === document.querySelector('iframe').contentWindow && event.data?.source === 'simverse-frame') window.bridgeMessages.push(event.data);
+    });
+    document.querySelector('iframe').srcdoc = source;
+  }, html);
+  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.length > 50));
+  const frame = page.frames().find(frame => frame.parentFrame());
+  assert.ok(frame);
+  const send = payload => page.evaluate(payload => {
+    document.querySelector('iframe').contentWindow.postMessage({ source: 'simverse-studio', session: 'mass-battle-test', ...payload }, '*');
+  }, payload);
+  let sequence = 0;
+  const command = async (id, value) => {
+    const requestId = `test-${++sequence}`;
+    await send({ type: 'scene-command', requestId, id, value });
+    await page.waitForFunction(requestId => bridgeMessages.some(message => message.type === 'scene-result' && message.requestId === requestId), requestId);
+    const result = await page.evaluate(requestId => bridgeMessages.find(message => message.type === 'scene-result' && message.requestId === requestId), requestId);
+    assert.equal(result.ok, true, `${id}: ${result.message || 'command failed'}`);
+    return result;
+  };
+  const initial = await frame.evaluate(() => ({ n: sim.n, time: sim.time, x: sim.x[0], y: sim.y[0], context: battleAudio.context.state, stream: battleAudio.capture.stream.id }));
+  assert.ok(initial.n > 0);
+  await send({ type: 'host-ui', enabled: true });
+  await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
+  await command('resolution', '1080x1920');
+  assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), [1080, 1920]);
+  assert.deepEqual(await frame.evaluate(() => [sim.n, sim.time, sim.x[0], sim.y[0], battleAudio.capture.stream.id]), [initial.n, initial.time, initial.x, initial.y, initial.stream]);
+  await command('resolution', '1080x1080');
+  assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), [1080, 1080]);
+  await command('resolution', '1280x720');
+  await command('speed', '2');
+  await command('cameraStyle', 'wide');
+  await command('quality', 'low');
+  await command('theme', 'sand');
+  await command('introLength', '3');
+  await command('intro', true);
+  await command('hud', true);
+  await command('pause', true);
+  await send({ type: 'host-ui', enabled: false });
+  await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
+  assert.equal(await frame.evaluate(() => sim.n), initial.n);
+  await send({ type: 'host-ui', enabled: true });
+  await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
+
+  // Real user activation inside the opaque game frame; no autoplay bypass flag.
+  await frame.locator('#game').click({ position: { x: 30, y: 30 } });
+  await frame.waitForFunction(() => battleAudio.context.state === 'running');
+  await command('restart', null);
+  await frame.evaluate(() => recordingPrepare());
+  const prepared = await frame.evaluate(() => ({ prepared: recordingPrepared, running, time: sim.time, introTime: intro?.t }));
+  assert.deepEqual(prepared, { prepared: true, running: false, time: 0, introTime: 0 });
+  await page.waitForTimeout(180);
+  assert.deepEqual(await frame.evaluate(() => ({ prepared: recordingPrepared, running, time: sim.time, introTime: intro?.t })), prepared);
+
+  const waitState = async (runId, state) => {
+    await page.waitForFunction(({ runId, state }) => bridgeMessages.some(message => message.type === 'state' && message.runId === runId && message.state === state), { runId, state });
+  };
+  const record = async (runId, mode) => {
+    await send({ type: 'start', runId, mode, resume: true, audio: true, fps: 24, limit: 5, videoBitsPerSecond: 2000000 });
+    await waitState(runId, 'recording');
+  };
+  const finish = async runId => {
+    await page.waitForTimeout(300);
+    await send({ type: 'stop', runId });
+    await waitState(runId, 'idle');
+    const result = await page.evaluate(runId => {
+      const messages = bridgeMessages.filter(message => message.runId === runId);
+      const clip = messages.find(message => message.type === 'clip');
+      return { bytes: clip?.blob?.size || 0, mime: clip?.blob?.type || '', errors: messages.filter(message => message.type === 'error').map(message => message.message) };
+    }, runId);
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.bytes > 0, 'Native recorder should return a nonempty video');
+    assert.match(result.mime, /^video\/(webm|mp4)/);
+  };
+  // This simulates cancelling a prepared restart then choosing current-scene resume.
+  await record('prepared-current', 'current');
+  await frame.waitForFunction(() => intro?.t > 0.05);
+  assert.equal(await frame.evaluate(() => recordingPrepared), false);
+  await finish('prepared-current');
+  await command('pause', true);
+  const beforeResume = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, n: sim.n }));
+  await record('resume-current', 'current');
+  const resumed = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, n: sim.n }));
+  assert.equal(resumed.n, beforeResume.n);
+  assert.ok(resumed.time >= beforeResume.time);
+  if (beforeResume.introTime !== null && resumed.introTime !== null) assert.ok(resumed.introTime >= beforeResume.introTime);
+  await finish('resume-current');
+  await record('restart-scene', 'restart');
+  assert.equal(await frame.evaluate(() => sim.time), 0);
+  assert.equal(await frame.evaluate(() => recordingPrepared), false);
+  await finish('restart-scene');
+  assert.equal(await frame.evaluate(() => battleAudio.capture.stream.id), initial.stream);
+  await command('pause', true);
+  const pausedPhase = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, x: cam.x, y: cam.y }));
+  await command('resolution', '1080x1920');
+  assert.deepEqual(await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, x: cam.x, y: cam.y })), pausedPhase);
+  const zoomBefore = await frame.evaluate(() => cam.z);
+  await frame.locator('#game').hover();
+  await page.mouse.wheel(0, -120);
+  await frame.waitForFunction(previous => cam.z > previous, zoomBefore);
+  assert.equal(await frame.evaluate(() => captureClean), true, 'Clean view remains presentation-only while camera input works');
+  await send({ type: 'host-ui', enabled: false });
+  await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
+  await frame.locator('#exitClean').click();
+  assert.equal(await frame.evaluate(() => captureClean), false);
+  assert.equal(await frame.evaluate(() => running), false);
+  assert.deepEqual(errors, []);
+  t.diagnostic('Real v9 bridge, opaque iframe, trusted click and native video capture passed. This does not certify audible device speakers or listening to an exported video.');
+});

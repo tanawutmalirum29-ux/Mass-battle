@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101c1c">
+<title>Mass Battle · SimVerse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage" aria-label="สนามรบ">
+<canvas id="game" width="1920" height="1080" aria-label="สนามรบจำลองของทัพน้ำเงินและทัพแดง">
+</canvas>
+<div id="coach" aria-live="polite"><span class="coach-kicker">พร้อมจัดสนามรบ</span><strong>จัดทัพ · เลือกแผน · เริ่มรบ</strong><span>ใช้ฉากพร้อมเล่น หรือจัดกองทัพในแบบของคุณ</span></div>
+</main>
+<div id="ui">
+<button id="show" title="H: toggle interface">H · UI</button>
+<aside id="panel">
+<h1>MASS BATTLE</h1>
+<small>SIMVERSE EDITION · v2.0.0</small>
+<details id="builder" open>
+<summary>AUTO ARMY BUILDER</summary>
+<small>Set any mix, then generate both armies.</small>
+<div class="army-grid" id="armyGrid">
+</div>
+<div id="armyTotal" class="army-total">
+</div>
+<div class="label" style="margin-top:8px">FORMATION &amp; ORDERS</div>
+<div class="tactical-grid" id="tacticalGrid">
+</div>
+<small id="tacticNote">Auto orders match each formation. Choose a different order to override.</small>
+<button class="primary wide" id="generate" style="margin-top:6px">GENERATE ARMIES</button>
+<small>Replaces current battlefield.</small>
+</details>
+<div class="label">01 / MANUAL PLACEMENT</div>
+<div class="row">
+<button id="blue" class="blue active">น้ำเงิน</button>
+<button id="red" class="red">แดง</button>
+</div>
+<div class="label">02 / UNIT CLASS</div>
+<div class="units" id="units">
+</div>
+<div class="label">03 / DEPLOYMENT</div>
+<div class="row">
+<select id="amount" aria-label="Units per stamp">
+<option>1</option>
+<option>10</option>
+<option selected>100</option>
+<option>500</option>
+<option>1000</option>
+</select>
+<select id="shape" aria-label="Formation">
+<option value="block">Block</option>
+<option value="line">Line</option>
+<option value="circle">Circle</option>
+<option value="wedge">Arrow wedge</option>
+<option value="wall">Shield wall</option>
+<option value="square">Defensive square</option>
+<option value="crescent">Crescent</option>
+<option value="pincer">Double wing</option>
+<option value="echelon">Echelon</option>
+<option value="loose">Loose ranks</option>
+</select>
+</div>
+<small>แตะวางทัพ · ลากวางต่อเนื่อง · ใช้สองนิ้วเพื่อซูม</small>
+<div class="row" style="margin-top:5px">
+<button id="deploy">Deploy</button>
+<button id="undo">Undo</button>
+</div>
+<div class="label">04 / SCENARIOS</div>
+<div class="presets" id="presets">
+</div>
+<div class="label">05 / CINEMATIC INTRO</div>
+<div class="row">
+<button id="introToggle">Intro ON</button>
+<select id="introLength" aria-label="Intro duration">
+<option value="3">3 วินาที</option>
+<option value="5" selected>5 วินาที</option>
+<option value="8">8 วินาที</option>
+</select>
+</div>
+<button class="wide" id="introPreview" style="margin-top:5px">▶ Preview intro</button>
+
+<div class="label">06 / VISUALS</div>
+<div class="row">
+<select id="quality" aria-label="Quality">
+<option value="auto">Auto quality</option>
+<option value="high">High</option>
+<option value="low">Low</option>
+</select>
+<select id="theme" aria-label="Terrain">
+<option value="grass">Grass</option>
+<option value="sand">Sand</option>
+<option value="snow">Snow</option>
+</select>
+</div>
+<div class="row" style="margin-top:5px">
+<button id="hud">HUD on</button>
+<button id="numbers">DMG off</button>
+</div>
+<div class="row" style="margin-top:5px">
+<select id="resolution" aria-label="Canvas resolution">
+<option value="1600x900">900p 16:9</option>
+<option value="1920x1080" selected>1080p 16:9</option>
+<option value="1080x1920">1080p 9:16</option>
+<option value="720x1280">720p 9:16</option>
+<option value="1280x720">720p 16:9</option>
+<option value="1080x1080">1080p 1:1</option>
+<option value="1080x1350">1080p 4:5</option>
+</select>
+</div>
+<small id="directionNote">Blue left · Red right</small>
+<div id="notice" role="status">
+</div>
+<div id="stats" class="muted">
+</div>
+</aside>
+<nav id="tools">
+<button id="togglePanel">☰</button>
+<button id="orientation" title="Switch battlefield orientation">16:9 ↔ 9:16</button>
+<button id="start" class="primary">START</button>
+<button id="reset">RESTART</button>
+<button id="clear" class="danger">CLEAR</button>
+<select id="speed" aria-label="Simulation speed">
+<option value="0.5">0.5×</option>
+<option value="1" selected>1×</option>
+<option value="2">2×</option>
+<option value="4">4×</option>
+</select>
+<button id="auto">AUTO CAM</button>
+<button id="fit">FIT</button>
+<button id="pan">PAN</button>
+<button id="minus" aria-label="ซูมออก">− ซูมออก</button>
+<button id="plus" aria-label="ซูมเข้า">+ ซูมเข้า</button>
+<button id="full" aria-label="เต็มจอ">เต็มจอ</button>
+</nav>
+<div id="hint">Drag to paint troops · Right drag / WASD to move<br>Wheel / pinch to zoom · Space pause · H hide UI</div>
+</div>
+<button id="exitClean" type="button" hidden>แสดงเมนู</button>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/integration.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

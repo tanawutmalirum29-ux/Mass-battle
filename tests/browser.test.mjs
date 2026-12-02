@@ -1,0 +1,179 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { resolve, join, extname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); }
+catch (error) {
+  if (!process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES) throw error;
+  playwright = require(join(process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES, 'playwright'));
+}
+let server, browser, base;
+before(async () => {
+  server = createServer(async (request, response) => {
+    try {
+      const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+      const filename = resolve(root, '.' + path + (path.endsWith('/') ? 'index.html' : ''));
+      if (!filename.startsWith(root) || !(await stat(filename)).isFile()) throw Error('Not found');
+      const type = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript' }[extname(filename)] || 'text/plain';
+      response.writeHead(200, { 'Content-Type': type });
+      response.end(await readFile(filename));
+    } catch { response.writeHead(404); response.end('Not found'); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await playwright.chromium.launch({ headless: true,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {})
+  });
+});
+after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
+
+async function open(t, viewport = { width: 1280, height: 800 }, touch = false) {
+  const context = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+  t.after(() => context.close());
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  t.after(() => assert.deepEqual(errors, [], 'No uncaught browser errors'));
+  await page.goto(base + '/game/');
+  await page.waitForFunction(() => typeof sim !== 'undefined' && sim.n === 200);
+  return page;
+}
+
+test('standalone builder, pause, canvas reframe and clean view preserve a live scene', { timeout: 30000 }, async t => {
+  const page = await open(t);
+  await page.locator('#togglePanel').click();
+  await page.locator('#army0_1').fill('-1');
+  assert.equal(await page.locator('#generate').isDisabled(), true);
+  for (let team = 0; team < 2; team++) for (let kind = 0; kind < 6; kind++) await page.locator(`#army${team}_${kind}`).fill('0');
+  await page.locator('#army0_4').fill('2');
+  await page.locator('#army1_0').fill('40');
+  assert.equal(await page.locator('#generate').isEnabled(), true);
+  await page.locator('#generate').click();
+  assert.deepEqual(await page.evaluate(() => sim.count), [2, 40]);
+  await page.locator('#quickCamera').click();
+  await page.locator('#introToggle').click();
+  await page.locator('#theme').selectOption('snow');
+  await page.locator('#quality').selectOption('high');
+  await page.locator('#hud').click();
+  await page.locator('#togglePanel').click();
+  await page.locator('#start').click();
+  await page.waitForFunction(() => sim.time > .15);
+  await page.locator('#start').click();
+  const state = await page.evaluate(() => {
+    window.testCanvas = canvas;
+    return { time: sim.time, n: sim.n, seed: sim.seed, x: cam.x, y: cam.y, stream: battleAudio.capture?.stream.id };
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => sim.time), state.time);
+  await page.locator('#quickCamera').click();
+  for (const resolution of ['1080x1920', '1080x1080', '1920x1080']) {
+    await page.locator('#resolution').selectOption(resolution);
+    assert.deepEqual(await page.evaluate(() => ({ time: sim.time, n: sim.n, seed: sim.seed, x: cam.x, y: cam.y, stream: battleAudio.capture?.stream.id })), state);
+    assert.equal(await page.evaluate(() => canvas === testCanvas), true);
+  }
+  await page.evaluate(() => setCaptureClean(true));
+  assert.equal(await page.locator('#exitClean').isVisible(), true);
+  const zoom = await page.evaluate(() => cam.z);
+  await page.locator('#game').hover();
+  await page.mouse.wheel(0, -200);
+  await page.waitForFunction(z => cam.z > z, zoom);
+  await page.locator('#exitClean').click();
+  assert.equal(await page.evaluate(() => running), false);
+  assert.equal(await page.locator('#tools').isVisible(), true);
+});
+
+test('portrait touch placement maps to the displayed battlefield and can be undone', { timeout: 15000 }, async t => {
+  const page = await open(t, { width: 390, height: 844 }, true);
+  await page.locator('#togglePanel').click();
+  await page.locator('#editorTab1').click();
+  await page.locator('#amount').selectOption('1');
+  await page.locator('#blue').click();
+  await page.locator('#unit2').click();
+  await page.locator('#togglePanel').click();
+  const before = await page.evaluate(() => ({ n: sim.n, x: cam.x, y: cam.y }));
+  const box = await page.locator('#game').boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  const placed = await page.evaluate(() => ({ n: sim.n, x: sim.x[sim.n-1], y: sim.y[sim.n-1], type: sim.type[sim.n-1], team: sim.team[sim.n-1] }));
+  assert.equal(placed.n, before.n + 1);
+  assert.equal(placed.type, 2);
+  assert.equal(placed.team, 0);
+  assert.ok(Math.abs(placed.x - before.x) < 3 && Math.abs(placed.y - before.y) < 3);
+  await page.locator('#togglePanel').click();
+  await page.locator('#undo').click();
+  assert.equal(await page.evaluate(() => sim.n), before.n);
+});
+
+test('controls remain reachable on phone, tablet, square and short landscape viewports', { timeout: 30000 }, async t => {
+  for (const [width, height] of [[320, 640], [768, 1024], [900, 900], [844, 390]]) {
+    const page = await open(t, { width, height }, true);
+    await page.locator('#togglePanel').click();
+    for (let tab = 0; tab < 4; tab++) {
+      await page.locator('#editorTab' + tab).click();
+      const metrics = await page.evaluate(() => ({ width: innerWidth, scroll: document.body.scrollWidth, stage: $('stage').clientHeight, tools: $('tools').getBoundingClientRect().bottom }));
+      assert.ok(metrics.scroll <= metrics.width + 1, `${width}x${height} must not overflow horizontally`);
+      assert.ok(metrics.stage > 60, `${width}x${height} must retain a battlefield`);
+      assert.ok(metrics.tools <= height + 1, 'Primary actions must remain on screen');
+    }
+    await page.locator('#editorTab0').click();
+    const button = await page.locator('#generate').boundingBox();
+    assert.ok(button.y >= 0 && button.y + button.height < height, 'Generate stays reachable outside scrolling form');
+    await page.close();
+  }
+});
+
+test('a paused final volley can resume and finish instead of locking the battle', { timeout: 15000 }, async t => {
+  const page = await open(t);
+  const outcome = await page.evaluate(() => {
+    setIntro(false); resetWorld();
+    started = true;
+    for (let i = 0; i < sim.n; i++) { sim.alive[i] = i === 0 ? 1 : 0; }
+    sim.count[0] = 1; sim.count[1] = 0;
+    const shot = sim.shots.add(), a = sim.shots.a;
+    a.sx[shot] = a.x[shot] = sim.x[0] + 80;
+    a.sy[shot] = a.y[shot] = sim.y[0];
+    a.tx[shot] = sim.x[0]; a.ty[shot] = sim.y[0];
+    a.age[shot] = 0; a.dur[shot] = .25; a.team[shot] = 1; a.kind[shot] = 1; a.dmg[shot] = 500;
+    sim.rebuild(); setPaused(true); updateButtons();
+    return { disabled: $('start').disabled, time: sim.time };
+  });
+  assert.equal(outcome.disabled, false);
+  await page.locator('#start').click();
+  await page.waitForFunction(() => sim.winner !== null);
+  assert.equal(await page.evaluate(() => sim.winner), 2);
+});
+
+test('10,000-unit battlefield renders and advances with finite state', { timeout: 20000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { preset(4); setIntro(false); start(); });
+  await page.waitForFunction(() => sim.tick >= 12);
+  const result = await page.evaluate(() => {
+    setPaused(true); render(1);
+    return { n: sim.n, finite: [...sim.x.subarray(0,sim.n), ...sim.y.subarray(0,sim.n)].every(Number.isFinite), live: sim.count[0]+sim.count[1], drawn: ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] };
+  });
+  assert.equal(result.n, 10000);
+  assert.equal(result.finite, true);
+  assert.ok(result.live > 0);
+  assert.equal(result.drawn, 255);
+});
+
+test('single-file build opens offline with no runtime network dependencies', { timeout: 15000 }, async t => {
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const errors = [], network = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
+  const manifest = JSON.parse(await readFile(join(root, 'simverse.game.json'), 'utf8'));
+  await page.goto(pathToFileURL(join(root, 'dist', `Mass-Battle-SimVerse-v${manifest.version}.html`)).href);
+  await page.waitForFunction(() => typeof sim !== 'undefined' && sim.n === 200);
+  await page.locator('#start').click();
+  await page.waitForFunction(() => intro?.t > .1);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(network, []);
+});
