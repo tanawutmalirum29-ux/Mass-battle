@@ -1,6 +1,6 @@
 # Mass Battle · SimVerse Edition
 
-**เวอร์ชัน 2.0.0** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
+**เวอร์ชัน 2.3.1** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
 
 พัฒนาต่อจาก `Mass-Battle-SimVerse-v1.6(1).html` โดยแยกระบบรบ การวาด เสียง และการเชื่อมต่อ Studio ออกจากกัน เกมที่พร้อมเปิดอยู่ใน **`game/index.html`** ไม่ต้อง build ก่อนเล่น และไม่ใช้ CDN ฟอนต์ออนไลน์ หรือไฟล์เสียงที่ต้องดาวน์โหลดระหว่างเล่น
 
@@ -12,7 +12,7 @@
 4. แตะภายในสนามหรือปุ่มเปิดเสียงสด หากเบราว์เซอร์ยังรออนุญาตเสียง
 5. ใช้ **หยุด / เล่นต่อ** เพื่อพักเกม และ **เริ่มใหม่** เพื่อคืนกองทัพเดิมพร้อม Seed เดิม
 
-หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.0.0.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
+หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.3.1.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
 
 ## การจัดกองทัพและควบคุม
 
@@ -176,3 +176,12 @@ CI สาธารณะของ Mass Battle ตรวจเกม, Browser แ
 `SIMVERSE_BRIDGE_FILE=/absolute/path/to/SimVerse/src/runtime/frame-bridge.js npm run test:host`
 
 ต้องติดตั้ง Playwright Chromium ผ่าน `npx playwright install chromium` ก่อน การทดสอบนี้เป็นทางเลือกและไม่ได้ถูกนับรวมในผล CI เริ่มต้น
+
+
+## v2.3.1 · English-only recorded battlefield / Thai operator controls
+
+**International audience:** All text painted to the exported/recorded battlefield Canvas is now **English**, including the portrait and landscape introduction, BLUE ARMY / RED ARMY unit rosters and tactics, live combat HUD (DEPLOYMENT, PAUSED, BATTLE), 2D victory overlay, outro/result screen (victory, survivors, losses, battle time) and the selected 3D soldier's team/class/HP label. English singular/plural unit names are maintained separately from the game engine's Thai unit names.
+
+**Thai game controls are intentionally unchanged:** the army editor, presets, camera settings, instructions, toast notices and SimVerse Hosted Scene SDK labels remain in Thai for the operator. The implementation does not translate tactical data used by the simulation or change how commands are sent via SDK.
+
+**Verification:** browser regression tests capture actual Canvas `fillText` output at 16:9, 9:16, 1:1 and 4:5, assert no Thai glyphs in intro/HUD/result, and verify Thai unit names and SDK camera labels remain available. The WebGL selected-soldier label uses the same English unit-name map as the 2D intro. Existing 3D, audio and recording interfaces stay intact.

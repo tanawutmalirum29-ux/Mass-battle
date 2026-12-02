@@ -548,7 +548,8 @@ function prepareIntro(preview = false) {
     orders: [0, 1].map(t => {
       const modes = new Set();
       for (let i = 0; i < sim.n; i++) if (sim.team[i] === t) modes.add(sim.tactic[i]);
-      return modes.size === 1 ? ["บุก", "ตั้งรับ", "โอบปีก", "เดินหน้า", "รักษาระยะ", "พุ่งโจมตี"][modes.values().next().value] : "หลายแผนการรบ";
+      // These orders are only drawn on the recorded intro, not on the Thai controls.
+      return modes.size === 1 ? ["ATTACK", "DEFEND", "FLANK", "ADVANCE", "SKIRMISH", "CHARGE"][modes.values().next().value] : "MIXED TACTICS";
     }),
     from: {
       x: clamp(end.x - (portrait() ? 100 : 0), 0, W),
