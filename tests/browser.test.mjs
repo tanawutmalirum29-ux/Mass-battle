@@ -248,7 +248,7 @@ test('3D auto camera survives manual orbit/zoom/pan and reframes after idle', {t
 test('free 3D camera can walk, turn and fly without being forced to battlefield center', {timeout:45000},async t=>{
  const page=await open(t,{width:430,height:875});
  const result=await page.evaluate(()=>{
-   setIntro(false);setDisplayMode('3d');
+   setIntro(false);setResolution('1080x1920');setDisplayMode('3d');
    if(displayMode!=='3d')return {fallback:true};
    const base={n:sim.n,seed:sim.seed,counts:[...sim.count]};
    const binary=$('displayMode').tagName;
