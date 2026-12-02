@@ -54,3 +54,41 @@ test('tracked soldier shot follows real position and yaw',()=>{
  assert.equal(plan.target[1],1320);
  assert.ok(Math.abs(plan.yaw-Math.PI)<.001);
 });
+
+
+const {battleFilmInterest,battleFilmChooseShot,battleFilmCompose}=
+ vm.runInContext('({battleFilmInterest,battleFilmChooseShot,battleFilmCompose})',context);
+test('director localizes a live flank highlight instead of aiming permanently at map centre',()=>{
+ const b=battle();b.time=8;b.lastHit=7.9;
+ b.x=Float32Array.from([340,370,400,430]);
+ b.y=Float32Array.from([410,460,440,490]);
+ b.hotX=386;b.hotY=450;
+ b.attack=Float32Array.from([.2,.6,0,.3]);b.flash=Float32Array.from([.4,0,.9,0]);
+ b.fx={n:1,a:{x:Float32Array.from([389]),y:Float32Array.from([451]),life:Float32Array.from([.2]),kind:Uint8Array.from([2])}};
+ const bounds=battleFilmBounds(b),interest=battleFilmInterest(b,bounds);
+ assert.ok(interest.focus.x<1000&&interest.focus.y<1000);
+ assert.ok(interest.intensity>0);
+ const original=battleFilmPlan(bounds,9/16,'impact',b);
+ const composed=battleFilmCompose(original,9/16,interest.focus,1);
+ assert.ok(Math.abs(composed.target[0]-original.target[0])>1||
+   Math.abs(composed.target[1]-original.target[1])>1,'thirds composition must offset the gaze');
+ assert.equal(composed.distance,original.distance);
+});
+test('director enforces a real shot hold, finds a strong impact and avoids immediate repeats',()=>{
+ const b=battle();b.time=9;b.lastHit=8.7;
+ const bounds=battleFilmBounds(b);
+ assert.equal(bounds.phase,'clash');
+ const interest={intensity:48,impact:4,shots:1};
+ assert.equal(battleFilmChooseShot(bounds,interest,'side',2,['impact']),'side','no visual jitter from a premature cut');
+ const pick=battleFilmChooseShot(bounds,interest,'side',15,['impact']);
+ assert.notEqual(pick,'side');
+ assert.ok(['impact','ground','hero'].includes(pick),'a late combat cut should prioritize an action shot');
+});
+test('director balances shots for a quiet approach and uses real projectile activity',()=>{
+ const b=battle();b.time=6;let bounds=battleFilmBounds(b);
+ const distant=battleFilmChooseShot(bounds,{intensity:0,impact:0,shots:0},'establish',20,[]);
+ assert.ok(['flank','side'].includes(distant));
+ b.shots.n=35;bounds=battleFilmBounds(b);
+ const ranged=battleFilmChooseShot(bounds,{intensity:8,impact:0,shots:35},'side',20,[]);
+ assert.equal(ranged,'projectile');
+});

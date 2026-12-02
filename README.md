@@ -156,3 +156,15 @@ Engine regression ที่รันผ่านแล้วครอบคล�
 - Perspective field-of-view fit uses world bounding radius and real canvas aspect ratio; the camera moves farther back for portrait framing. Close-ups intentionally crop to the live battle hotspot. Controls can be changed while recording without restarting the simulation or replacing the SDK canvas.
 - Scene SDK exposes a **first, clearly titled Camera group**, direct shot buttons, image dimension, follow-next/blue/red, a persistent Auto toggle and live camera status. On supported Studio versions, camera quick controls remain visible without entering the group.
 - A manual camera preset remains available; switch off Auto for a freely held viewpoint. The same game works standalone and in Hosted UI, and 3D remains optional on devices without WebGL2.
+
+
+## v2.3.0 — กล้องเดินสำรวจ / ผู้กำกับเลือกไฮไลต์จริง
+
+- **เดินสำรวจ (Walk):** ตำแหน่งสายตาเคลื่อนที่ได้อย่างอิสระบนสนามรบ ไม่ล็อกศูนย์กลางสนามอีกต่อไป ใช้ WASD เดินหน้า/ถอยหลัง/เดินเฉียง, ลากเพื่อหันหน้า, ลูกศรเพื่อหันกล้อง และ Shift เพื่อเดินเร็ว
+- **บินสำรวจ (Fly):** กล้องเคลื่อนที่แนวราบด้วย WASD และเปลี่ยนระดับด้วย Q/E; เมาส์และการลากจอหมุนมุมมองได้ รองรับการเดิน/บินในภาพแนวตั้งด้วย
+- **ระบบสัมผัส:** แผงปุ่มทิศทางพร้อมหมุนซ้าย/ขวาและปรับระดับบินจะแสดงเฉพาะขณะเดิน/บินในหน้าเกมปกติ เป็น DOM overlay ไม่ถูกบันทึกลงวิดีโอ; เมื่อใช้ Studio Hosted UI ปุ่มคำสั่งเคลื่อนที่มีให้ในแผง Scene SDK
+- **ผู้กำกับอัตโนมัติ:** วิเคราะห์การกระจุกตัวของแต่ละทีม, กองทัพที่มีชีวิต, การโจมตี/การยิง, เอฟเฟกต์ระเบิดและจุดปะทะ เพื่อเลือกจุดน่าสนใจที่อาจอยู่นอกกึ่งกลางแผนที่; ตำแหน่งจุดสนใจถูกกรองให้นุ่มนวลและจัดองค์ประกอบแบบ off-center / rule of thirds
+- **จังหวะกล้อง:** คำนึงถึงเวลาที่เห็นภาพต่อเนื่องขั้นต่ำ (~5.5–7 วินาที), cooldown มุมที่ใช้ไปแล้ว, ความแรงของเหตุการณ์ และเวลาจริงที่ผ่านไป แทนการสลับมุมเป็นลูปตามเวลาจำลอง การเคลื่อนกล้องใช้การผ่อนความเร็วตามค่า dt จึงไม่กระโดดเฟรม
+- **โหมดอิสระเป็นของจริง:** เมื่อเลือก Walk/Fly ระบบจะปิด Auto โดยเจตนาเพื่อคงมุมที่ผู้เล่นเลือก; กดกลับไปกล้องผู้กำกับหรือเปิด Auto อีกครั้งเพื่อกลับเข้าระบบอัตโนมัติ โดยไม่รีเซ็ตสงคราม
+- **ตัวเลือกสองสถานะ:** สลับ 2D/3D โดยกดปุ่มเดียว ไม่ใช้เมนู select; Studio ยังใช้ Scene SDK selector เดิมในโปรโตคอล แต่ตัวเว็บ SimVerse จะแสดงตัวเลือกที่มีเพียงสองค่าเป็นปุ่มสลับ
+- รองรับ 3D แบบ WebGL2 เท่านั้น หากไม่มีจะไม่หยุดการทำงานของเกม 2D; อุปกรณ์มือถือที่จำนวนทหารสูงอาจมี FPS ต่ำได้

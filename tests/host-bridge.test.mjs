@@ -96,6 +96,15 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
   const cameraControls=await page.evaluate(()=>bridgeMessages.find(message=>message.type==='scene'&&message.controls.some(c=>c.id==='view3D'))?.controls.filter(c=>['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'].includes(c.id)).map(c=>c.id));
   for(const id of ['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'])assert.ok(cameraControls?.includes(id),'SDK camera control '+id);
   await command('view3D','side');
+  // Walking is exposed to Hosted Studio as synchronous Scene SDK commands.
+  await command('view3D','walk');
+  const freeBefore=await frame.evaluate(()=>displayMode==='3d'&&battle3D?.roaming?[...battle3D.freeEye]:null);
+  if(freeBefore){
+    await command('walkForward',null);
+    const freeAfter=await frame.evaluate(()=>[...battle3D.freeEye]);
+    assert.ok(Math.hypot(freeAfter[0]-freeBefore[0],freeAfter[1]-freeBefore[1])>5);
+  }
+  await command('view3D','director');
   await command('displayMode','2d');
   await command('cameraStyle', 'wide');
   await command('quality', 'low');
