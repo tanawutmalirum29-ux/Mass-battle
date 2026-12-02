@@ -1,0 +1,19 @@
+{
+  "name": "mass-battle-simverse",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Offline mass battle simulator with SimVerse v7 controls and v9 audio readiness",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --test tests/engine.test.mjs tests/audio.test.mjs tests/integration.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test:host": "node --test tests/host-bridge.test.mjs",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
