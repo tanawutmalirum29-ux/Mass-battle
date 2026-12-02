@@ -297,3 +297,86 @@ test('free 3D camera can walk, turn and fly without being forced to battlefield 
  assert.equal(result.returned.view,'director');
  assert.equal(result.returned.auto,true);
 });
+
+
+test('recorded canvas text is English in every aspect ratio while Thai game controls stay Thai', {timeout:45000},async t=>{
+  const page=await open(t,{width:820,height:1000});
+  const result=await page.evaluate(()=>{
+    const thai=/[\u0E00-\u0E7F]/;
+    const original=ctx.fillText;
+    function capture(fn){
+      const labels=[];
+      ctx.fillText=function(value,...args){
+        labels.push(String(value));
+        return original.call(this,value,...args);
+      };
+      try{fn();}finally{ctx.fillText=original;}
+      return labels;
+    }
+    const formats=['1920x1080','1080x1920','1080x1080','1080x1350'];
+    const cases=[];
+    const controls={
+      blue:$('blue').textContent,red:$('red').textContent,
+      unit:TYPES[1].name,
+      camera:buildSceneControls().find(x=>x.id==='view3D')?.label
+    };
+    for(const resolution of formats){
+      setResolution(resolution);
+      if(!prepareIntro(true))throw Error('Cannot prepare the introduction');
+      intro.t=intro.duration*.45;
+      const introLabels=capture(()=>drawIntro(canvas.width,canvas.height));
+      intro=null;
+      const videoOrders=['ATTACK','DEFEND','FLANK','ADVANCE','SKIRMISH','CHARGE','MIXED TACTICS'];
+      if(!introLabels.some(x=>x==='BLUE ARMY'||x==='BLUE ARMY  ↓'))throw Error(resolution+': missing English blue army intro');
+      if(!introLabels.some(x=>x==='RED ARMY'||x==='RED ARMY  ↑'))throw Error(resolution+': missing English red army intro');
+      if(!introLabels.some(x=>videoOrders.includes(x)))throw Error(resolution+': intro strategy is not translated');
+      const hudLabels=capture(()=>drawHud(canvas.width,canvas.height));
+      if(!hudLabels.some(x=>x.includes('BLUE'))||!hudLabels.some(x=>x.includes('RED')))throw Error('HUD army names missing');
+      if(!hudLabels.some(x=>x.includes('DEPLOYMENT')))throw Error('HUD deployment status missing');
+      const winners=[];
+      for(const winner of [0,1,2]){
+        sim.winner=winner;resultElapsed=2.5;
+        const texts=capture(()=>drawResult(canvas.width,canvas.height));
+        if(!texts.includes(videoVictoryLabel(winner)))throw Error('Missing English victory '+winner);
+        if(!texts.includes('BATTLE OVER'))throw Error('Missing end header');
+        if(!texts.some(x=>x.startsWith('TOTAL LOSSES')))throw Error('Missing English total losses');
+        winners.push(...texts);
+      }
+      sim.winner=null;
+      const labels=[...introLabels,...hudLabels,...winners];
+      cases.push({resolution,captured:labels.length,nonEnglish:labels.filter(x=>thai.test(x))});
+    }
+    // WebGL draws onto the same recording Canvas. Force the selected 3D
+    // soldier into view so the label text, not camera framing, is tested.
+    setResolution('1920x1080');
+    let overlay3D=null;
+    setDisplayMode('3d');
+    if(displayMode==='3d'){
+      intro=null;sim.winner=null;
+      const previousProject=battle3D.project;
+      battle3D.selected=0;
+      battle3D.project=()=>({x:canvas.width/2,y:canvas.height/2});
+      try{
+        const labels=capture(()=>drawBattle3D(1));
+        overlay3D={labels,expectedTeam:sim.team[0]?'RED':'BLUE',
+          expectedUnit:videoUnitName(sim.type[0])};
+      }finally{battle3D.project=previousProject;}
+      setDisplayMode('2d');
+    }
+    return {cases,controls,overlay3D,unitNames:[...Array(6)].map((_,i)=>videoUnitName(i))};
+  });
+  for(const entry of result.cases){
+    assert.ok(entry.captured>=25,entry.resolution+' must render real text');
+    assert.deepEqual(entry.nonEnglish,[],entry.resolution+' recorded text must contain no Thai glyphs');
+  }
+  assert.match(result.controls.blue,/น้ำเงิน/);
+  assert.match(result.controls.red,/แดง/);
+  assert.equal(result.controls.unit,'อัศวิน');
+  assert.match(result.controls.camera,/กล้อง/);
+  assert.deepEqual(result.unitNames,['Zombie','Knight','Spearman','Archer','Giant','Mage']);
+  if(result.overlay3D){
+    assert.ok(result.overlay3D.labels.some(x=>x.startsWith(result.overlay3D.expectedTeam+' · '+
+      result.overlay3D.expectedUnit)), 'selected soldier label in WebGL view must be English');
+    assert.deepEqual(result.overlay3D.labels.filter(x=>/[\u0E00-\u0E7F]/.test(x)),[]);
+  }
+});

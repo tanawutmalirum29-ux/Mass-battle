@@ -1,5 +1,21 @@
 'use strict';
 
+// Only Canvas/recorded-video copy is English. Unit names in TYPES and all
+// standalone/Hosted Studio controls intentionally remain in Thai.
+const VIDEO_UNIT_NAMES_EN = [
+  ['Zombie','Zombies'],['Knight','Knights'],['Spearman','Spearmen'],
+  ['Archer','Archers'],['Giant','Giants'],['Mage','Mages']
+];
+const VIDEO_ARMY_LABELS_EN = ['BLUE ARMY','RED ARMY'];
+const VIDEO_VICTORY_LABELS_EN = ['BLUE VICTORY','RED VICTORY','DRAW'];
+function videoUnitName(kind, count=1) {
+  const pair=VIDEO_UNIT_NAMES_EN[kind];
+  return pair ? pair[count===1?0:1] : 'Unit';
+}
+function videoVictoryLabel(winner) {
+  return VIDEO_VICTORY_LABELS_EN[winner] || 'BATTLE OVER';
+}
+
 function drawPortraitIntro(w, h) {
   const q = intro,
     f = q.t / q.duration,
@@ -35,7 +51,7 @@ function drawPortraitIntro(w, h) {
     ctx.globalAlpha = alpha * enter;
     ctx.fillStyle = t ? '#ff968a' : '#8ac8ff';
     ctx.font = `800 ${32 * sc}px system-ui`;
-    ctx.fillText(t ? 'ทัพแดง  ↑' : 'ทัพน้ำเงิน  ↓', cx, y - 88 * sc);
+    ctx.fillText(VIDEO_ARMY_LABELS_EN[t] + (t ? '  ↑' : '  ↓'), cx, y - 88 * sc);
     ctx.fillStyle = '#f9f5e9';
     ctx.shadowColor = t ? '#ff503b88' : '#3f9dff88';
     ctx.shadowBlur = 20 * sc;
@@ -44,12 +60,12 @@ function drawPortraitIntro(w, h) {
     ctx.shadowBlur = 0;
     ctx.fillStyle = t ? '#ffb5ac' : '#b1ddff';
     ctx.font = `800 ${34 * sc}px system-ui`;
-    ctx.fillText(list.length === 1 ? TYPES[list[0].k].name.toUpperCase() + '' : 'กองทัพผสม', cx, y + 85 * sc);
+    ctx.fillText(list.length === 1 ? videoUnitName(list[0].k, total).toUpperCase() : 'MIXED FORCES', cx, y + 85 * sc);
     if (list.length > 1) {
       ctx.font = `600 ${23 * sc}px system-ui`;
       for (let i = 0; i < list.length; i++) {
         const v = list[i];
-        ctx.fillText(`${fmt(v.n)} ${TYPES[v.k].name}`, cx + (i % 2 - .5) * 300 * sc, y + (123 + 31 * Math.floor(i / 2)) * sc, 280 * sc);
+        ctx.fillText(`${fmt(v.n)} ${videoUnitName(v.k,v.n)}`, cx + (i % 2 - .5) * 300 * sc, y + (123 + 31 * Math.floor(i / 2)) * sc, 280 * sc);
       }
     }
     ctx.font = `700 ${20 * sc}px system-ui`;
@@ -111,7 +127,7 @@ function drawIntro(w, h) {
     ctx.globalAlpha = alpha * Math.max(.18, enter);
     ctx.fillStyle = t ? '#ff8b83' : '#8ac8ff';
     ctx.font = `800 ${24 * sc}px system-ui`;
-    ctx.fillText(t ? 'ทัพแดง' : 'ทัพน้ำเงิน', x, y - 66 * sc);
+    ctx.fillText(VIDEO_ARMY_LABELS_EN[t], x, y - 66 * sc);
     ctx.shadowColor = t ? '#ff503b88' : '#3f9dff88';
     ctx.shadowBlur = 18 * sc;
     ctx.font = `900 ${Math.min(100 * sc, w * .095)}px system-ui`;
@@ -121,15 +137,15 @@ function drawIntro(w, h) {
     ctx.font = `700 ${26 * sc}px system-ui`;
     ctx.fillStyle = t ? '#ffada4' : '#aed7ff';
     if (list.length === 1) {
-      ctx.fillText(TYPES[list[0].k].name.toUpperCase() + '', x, y + 66 * sc);
+      ctx.fillText(videoUnitName(list[0].k, total).toUpperCase(), x, y + 66 * sc);
     } else {
-      ctx.fillText('กองทัพผสม', x, y + 57 * sc);
+      ctx.fillText('MIXED FORCES', x, y + 57 * sc);
       ctx.font = `500 ${17 * sc}px system-ui`;
       for (let i = 0; i < list.length; i++) {
         const v = list[i],
           col = i % 2,
           row = Math.floor(i / 2);
-        ctx.fillText(`${fmt(v.n)} ${TYPES[v.k].name}`, x + (col - .5) * 150 * sc, y + (91 + 23 * row) * sc, 146 * sc);
+        ctx.fillText(`${fmt(v.n)} ${videoUnitName(v.k,v.n)}`, x + (col - .5) * 150 * sc, y + (91 + 23 * row) * sc, 146 * sc);
       }
     }
   }
@@ -510,10 +526,10 @@ function drawHud(w, h) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#b7dcff';
   ctx.textAlign = 'left';
-  ctx.fillText('น้ำเงิน  ' + fmt(sim.count[0]), bx, by);
+  ctx.fillText('BLUE  ' + fmt(sim.count[0]), bx, by);
   ctx.fillStyle = '#ffc1b8';
   ctx.textAlign = 'right';
-  ctx.fillText(fmt(sim.count[1]) + '  แดง', bx + bw, by);
+  ctx.fillText(fmt(sim.count[1]) + '  RED', bx + bw, by);
   ctx.fillStyle = colors[0];
   ctx.fillRect(bx, by + 31 * scale, bw * ratio, 8 * scale);
   ctx.fillStyle = colors[1];
@@ -522,16 +538,16 @@ function drawHud(w, h) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#e9e5cc';
   let tm = Math.floor(sim.time);
-  ctx.fillText(`${String(Math.floor(tm / 60)).padStart(2, '0')}:${String(tm % 60).padStart(2, '0')}   ·   ${running ? speed + '× กำลังรบ' : started ? 'หยุดพัก' : 'จัดทัพ'}`, w / 2, by + 45 * scale);
+  ctx.fillText(`${String(Math.floor(tm / 60)).padStart(2, '0')}:${String(tm % 60).padStart(2, '0')}   ·   ${running ? speed + '× BATTLE' : started ? 'PAUSED' : 'DEPLOYMENT'}`, w / 2, by + 45 * scale);
   if (sim.winner !== null) {
     ctx.fillStyle = '#10201de8';
     ctx.fillRect(w / 2 - 210 * scale, h * .42, 420 * scale, 110 * scale);
     ctx.font = `900 ${40 * scale}px system-ui`;
     ctx.fillStyle = sim.winner === 2 ? '#e6d1a0' : colors[sim.winner];
-    ctx.fillText(sim.winner === 2 ? 'เสมอ' : sim.winner === 0 ? 'ทัพน้ำเงินชนะ' : 'ทัพแดงชนะ', w / 2, h * .42 + 20 * scale);
+    ctx.fillText(videoVictoryLabel(sim.winner), w / 2, h * .42 + 20 * scale);
     ctx.font = `600 ${16 * scale}px system-ui`;
     ctx.fillStyle = '#e6e9de';
-    ctx.fillText(`รอด ${fmt(total)} · ${Math.round(sim.time)} วินาที`, w / 2, h * .42 + 72 * scale);
+    ctx.fillText(`SURVIVORS ${fmt(total)} · ${Math.round(sim.time)}s`, w / 2, h * .42 + 72 * scale);
   }
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
@@ -552,7 +568,7 @@ function drawResult(w, h) {
     stats = resultStats(),
     a = smooth((resultElapsed - .65) / .8),
     slide = (1 - a) * 24 * u;
-  const victory = sim.winner === 2 ? 'เสมอ' : sim.winner === 0 ? 'ทัพน้ำเงินชนะ' : 'ทัพแดงชนะ',
+  const victory = videoVictoryLabel(sim.winner),
     accent = sim.winner === 2 ? '#e6cc8c' : colors[sim.winner];
   ctx.save();
   ctx.globalAlpha = a;
@@ -576,11 +592,11 @@ function drawResult(w, h) {
   }
   text('M A S S   B A T T L E', cx, h * .085, 19, '#dec995');
   line(h * .115);
-  text('สิ้นสุดการรบ', cx, h * .158, 18, '#b4c6c9');
+  text('BATTLE OVER', cx, h * .158, 18, '#b4c6c9');
   text(victory, cx, h * .225, p ? 66 : 68, accent, 900);
   let tm = Math.floor(sim.time),
     duration = `${Math.floor(tm / 60)}:${String(tm % 60).padStart(2, '0')}`;
-  text((sim.reason === 'Stalemate' ? 'ทั้งสองฝ่ายไม่เข้าปะทะ  ·  ' : '') + 'เวลาการรบ  ' + duration, cx, h * .294, 21, '#e4e9df');
+  text((sim.reason === 'Stalemate' ? 'NO ENGAGEMENT  ·  ' : '') + 'BATTLE TIME  ' + duration, cx, h * .294, 21, '#e4e9df');
   for (let t = 0; t < 2; t++) {
     const st = stats[t],
       x = p ? cx : w * (t ? .745 : .255),
@@ -591,19 +607,19 @@ function drawResult(w, h) {
     ctx.fillRect(x - cw / 2, y, cw, ch);
     ctx.fillStyle = colors[t];
     ctx.fillRect(x - cw / 2, y, cw, 4 * u);
-    text(t ? 'ทัพแดง' : 'ทัพน้ำเงิน', x, y + ch * .14, 23, colors[t], 800, cw * .94);
+    text(VIDEO_ARMY_LABELS_EN[t], x, y + ch * .14, 23, colors[t], 800, cw * .94);
     text(fmt(st.alive), x, y + ch * .34, square ? 76 : p ? 66 : 55, '#f7f4e8', 900, cw * .94);
-    text('ผู้รอดชีวิต จาก  ' + fmt(st.initial), x, y + ch * .50, square ? 22 : 17, '#becbcb', 600, cw * .94);
+    text('SURVIVORS OF  ' + fmt(st.initial), x, y + ch * .50, square ? 22 : 17, '#becbcb', 600, cw * .94);
     if (square) {
-      text('สูญเสีย  ' + fmt(st.lost), x, y + ch * .64, 23, '#e9d6b0', 700, cw * .93);
-      text(st.rate + '% รอดชีวิต', x, y + ch * .75, 22, '#e9d6b0', 600, cw * .93);
-    } else text('สูญเสีย  ' + fmt(st.lost) + '    ·    ' + st.rate + '% รอดชีวิต', x, y + ch * .68, 18, '#e9d6b0', 700, cw * .93);
+      text('LOSSES  ' + fmt(st.lost), x, y + ch * .64, 23, '#e9d6b0', 700, cw * .93);
+      text(st.rate + '% SURVIVED', x, y + ch * .75, 22, '#e9d6b0', 600, cw * .93);
+    } else text('LOSSES  ' + fmt(st.lost) + '    ·    ' + st.rate + '% SURVIVED', x, y + ch * .68, 18, '#e9d6b0', 700, cw * .93);
     ctx.fillStyle = '#ffffff20';
     ctx.fillRect(x - cw * .40, y + ch * .83, cw * .8, 8 * u);
     ctx.fillStyle = colors[t];
     ctx.fillRect(x - cw * .40, y + ch * .83, cw * .8 * (st.initial ? st.alive / st.initial : 0), 8 * u);
   }
   line(h * .94);
-  text('สูญเสียรวม  ' + fmt(stats[0].lost + stats[1].lost), cx, h * .967, square ? 22 : 16, '#c1cecc');
+  text('TOTAL LOSSES  ' + fmt(stats[0].lost + stats[1].lost), cx, h * .967, square ? 22 : 16, '#c1cecc');
   ctx.restore();
 }

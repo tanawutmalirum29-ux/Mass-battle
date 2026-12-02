@@ -703,7 +703,7 @@ function drawBattle3D(alpha) {
     const p=battle3D.project(sim.x[i],sim.y[i],TYPES[sim.type[i]].r*3.7);
     if(p){
       const sc=Math.min(canvas.width/1100,canvas.height/720);
-      const label=(sim.team[i]?'แดง · ':'น้ำเงิน · ')+TYPES[sim.type[i]].name+'  '+Math.ceil(sim.hp[i])+' HP';
+      const label=(sim.team[i]?'RED · ':'BLUE · ')+videoUnitName(sim.type[i])+'  '+Math.ceil(sim.hp[i])+' HP';
       ctx.save();ctx.textAlign='center';ctx.textBaseline='bottom';
       ctx.font='700 '+Math.max(12,16*sc)+'px system-ui';
       const max=Math.min(canvas.width*.65,360*sc),width=Math.min(max,ctx.measureText(label).width+22*sc);
