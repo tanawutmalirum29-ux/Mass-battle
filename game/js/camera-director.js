@@ -100,3 +100,121 @@ function battleFilmPlan(bounds,aspect,shot,battle,hero=-1) {
     yaw,pitch,distance:Math.max(80,Math.min(9800,distance))
   };
 }
+
+
+// v2.3: visual-interest analysis. Pure read-only work, calculated about four times
+// per second. The simulation's seed, event stream and unit state are untouched.
+function battleFilmInterest(battle, bounds) {
+  const cols=12, rows=8, cellW=4000/cols, cellH=2600/rows;
+  const cells=Array.from({length:cols*rows},()=>({blue:0,red:0,active:0,fx:0,projectiles:0}));
+  const index=(x,y)=>Math.min(rows-1,Math.max(0,Math.floor(y/cellH)))*cols+
+    Math.min(cols-1,Math.max(0,Math.floor(x/cellW)));
+  for(let i=0;i<battle.n;i++) {
+    if(!battle.alive[i])continue;
+    const x=battle.x[i],y=battle.y[i];
+    if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+    const cell=cells[index(x,y)];
+    if(battle.team[i])cell.red++;else cell.blue++;
+    const attack=Number(battle.attack?.[i])||0, flash=Number(battle.flash?.[i])||0;
+    const large=battle.type[i]===4?1.3:0;
+    cell.active+=Math.min(3,attack*4)+Math.min(3,flash*6)+large;
+  }
+  let effects=0,bursts=0;
+  if(battle.fx?.a){
+    const a=battle.fx.a;
+    for(let i=0;i<battle.fx.n;i++){
+      if(a.life?.[i]<=0)continue;
+      if(!Number.isFinite(a.x[i])||!Number.isFinite(a.y[i]))continue;
+      const impact=Number(a.kind?.[i])>=2?4:1;
+      cells[index(a.x[i],a.y[i])].fx+=impact;
+      effects++;if(impact>1)bursts++;
+    }
+  }
+  if(battle.shots?.a){
+    const a=battle.shots.a;
+    for(let i=0;i<battle.shots.n;i++){
+      const x=(Number(a.sx?.[i])||0)*.42+(Number(a.tx?.[i])||0)*.58;
+      const y=(Number(a.sy?.[i])||0)*.42+(Number(a.ty?.[i])||0)*.58;
+      cells[index(x,y)].projectiles++;
+    }
+  }
+  let best=-Infinity,bestCol=0,bestRow=0;
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+    let blue=0,red=0,active=0,fx=0,shots=0;
+    // A 3x3 neighborhood captures fighting along a tile boundary.
+    for(let yy=Math.max(0,row-1);yy<=Math.min(rows-1,row+1);yy++)
+      for(let xx=Math.max(0,col-1);xx<=Math.min(cols-1,col+1);xx++){
+        const c=cells[yy*cols+xx],weight=xx===col&&yy===row?1:.38;
+        blue+=c.blue*weight;red+=c.red*weight;
+        active+=c.active*weight;fx+=c.fx*weight;shots+=c.projectiles*weight;
+      }
+    const clash=Math.sqrt(Math.max(0,blue*red));
+    const score=clash*1.9+active*.75+fx*6+shots*2.5+
+      Math.min(100,blue+red)*.07;
+    if(score>best){best=score;bestCol=col;bestRow=row;}
+  }
+  const cluster={x:(bestCol+.5)*cellW,y:(bestRow+.5)*cellH};
+  const recentHit=bounds.contact&&Number.isFinite(battle.hotX)&&Number.isFinite(battle.hotY);
+  const blend=recentHit?(bursts? .83:.68):.12;
+  const focus={x:Math.max(0,Math.min(4000,cluster.x*(1-blend)+bounds.hot.x*blend)),
+    y:Math.max(0,Math.min(2600,cluster.y*(1-blend)+bounds.hot.y*blend))};
+  return {
+    focus,cluster,intensity:Math.min(100,Math.sqrt(Math.max(0,best))*4.2),
+    impact:bursts,fx:effects,shots:battle.shots?.n||0,
+    fighting:bounds.contact,counts:bounds.remaining
+  };
+}
+
+// A shot is held for a meaningful real-time interval; changes in combat
+// justify a cut, not a fixed timer. The previous shot and history are penalized.
+function battleFilmChooseShot(bounds,interest,previous='establish',age=0,history=[]) {
+  const phase=bounds.phase;
+  if(phase==='opening')return 'establish';
+  if(phase==='aftermath')return 'aftermath';
+  const score={
+    establish:phase==='approach'?34:phase==='ranged'?23:13,
+    flank:phase==='approach'?47:phase==='ranged'?32:phase==='clash'?24:20,
+    side:phase==='approach'?39:phase==='ranged'?35:phase==='clash'?43:36,
+    projectile:phase==='ranged'?48:12,
+    impact:phase==='clash'?48:phase==='finale'?47:13,
+    ground:phase==='clash'?34:phase==='finale'?39:11,
+    hero:phase==='finale'?52:phase==='clash'?20:8
+  };
+  const heat=interest.intensity||0;
+  score.impact+=Math.min(24,heat*.3)+Math.min(18,interest.impact*6);
+  score.projectile+=Math.min(35,(interest.shots||0)*1.3);
+  score.ground+=Math.min(13,heat*.17);
+  if(bounds.survivors<.22)score.hero+=15;
+  if(bounds.separation>650)score.establish+=7;
+  if(bounds.separation<170)score.impact+=8;
+  for(const shot of Object.keys(score)){
+    if(shot===previous)score[shot]-=12;
+    const position=history.lastIndexOf(shot);
+    if(position>=0)score[shot]-=Math.max(0,11-(history.length-1-position)*5);
+  }
+  // A different shot must be substantially more compelling before a cut.
+  const minimum=previous==='hero'?7:previous==='impact'?5.5:6.5;
+  const urgent=interest.impact>=3&&heat>25&&age>=4;
+  if(age<minimum&&!urgent)return previous;
+  const options=Object.entries(score).sort((a,b)=>b[1]-a[1]);
+  const best=options.find(([shot])=>shot!==previous)||options[0];
+  if(age<14&&!urgent&&score[previous]!==undefined&&best[1]<score[previous]+10)
+    return previous;
+  return best[0];
+}
+
+// Offset the subject to a safe third of the frame instead of always dead center.
+// The two-dimensional offset is transformed into the camera's world-space right
+// and vertical-screen axes. It never affects battle entity positions.
+function battleFilmCompose(plan,aspect,focus,side=1) {
+  if(!focus||!Number.isFinite(focus.x)||!Number.isFinite(focus.y))return plan;
+  const yaw=plan.yaw,pitch=plan.pitch,dist=plan.distance;
+  const right=[-Math.sin(yaw),Math.cos(yaw)];
+  const up=[-Math.cos(yaw)*Math.sin(pitch),-Math.sin(yaw)*Math.sin(pitch)];
+  const a=Math.max(.45,Math.min(2.5,aspect||1));
+  const xShift=Math.min(370,dist*Math.tan(Math.PI/6)*a*.20)*Math.sign(side||1);
+  const yShift=Math.min(165,dist*Math.tan(Math.PI/6)*.075);
+  const target=[Math.max(0,Math.min(4000,focus.x-right[0]*xShift+up[0]*yShift)),
+    Math.max(0,Math.min(2600,focus.y-right[1]*xShift+up[1]*yShift)),plan.target[2]];
+  return {...plan,target};
+}

@@ -243,3 +243,57 @@ test('3D auto camera survives manual orbit/zoom/pan and reframes after idle', {t
   assert.notEqual(result.held.yaw,result.resumed.yaw,'auto re-acquires its shot after gesture');
   assert.equal(result.mode,'2d');
 });
+
+
+test('free 3D camera can walk, turn and fly without being forced to battlefield center', {timeout:45000},async t=>{
+ const page=await open(t,{width:430,height:875});
+ const result=await page.evaluate(()=>{
+   setIntro(false);setResolution('1080x1920');setDisplayMode('3d');
+   if(displayMode!=='3d')return {fallback:true};
+   const base={n:sim.n,seed:sim.seed,counts:[...sim.count]};
+   const binary=$('displayMode').tagName;
+   // A rightward phone drag must turn yaw, not tilt pitch, in portrait.
+   const drag=cameraDragDelta(0,-65);
+   setView3D('walk');battle3D.updateCamera(performance.now());
+   const eye=[...battle3D.freeEye],initial=battle3D.vp[12];
+   battle3D.moveFree(1,.4,0,.6);
+   battle3D.orbit(155,-25);
+   battle3D.updateCamera(performance.now()+100);
+   // For a camera looking toward +X, the right-hand strafe is -Y.
+   battle3D.freeYaw=0;
+   const yBefore=55; battle3D.freeEye[1]=yBefore;
+   battle3D.moveFree(0,1,0,.3);
+   const strafeRightY=battle3D.freeEye[1];
+   const moved={eye:[...battle3D.freeEye],yaw:battle3D.freeYaw,view:battle3D.view,
+     auto:battle3D.auto,vp:battle3D.vp[12],pose:[...battle3D.lastPose.eye]};
+   const padVisible=!$('cameraPad').hidden;
+   setView3D('fly');
+   const height=battle3D.freeEye[2];
+   battle3D.moveFree(0,0,1,.3);
+   battle3D.updateCamera(performance.now()+180);
+   const flying={height:battle3D.freeEye[2],view:battle3D.view};
+   setAutoCamera(true);
+   battle3D.updateCamera(performance.now()+220);
+   const returned={view:battle3D.view,auto:auto&&battle3D.auto};
+   return {fallback:false,binary,drag,base,strafeRightY,after:{n:sim.n,seed:sim.seed,counts:[...sim.count]},
+      eye,initial,moved,padVisible,flying,height,returned};
+ });
+ if(result.fallback){
+  assert.equal(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2')),false);
+  return;
+ }
+ assert.equal(result.binary,'BUTTON','exactly two view choices must use one direct button');
+ assert.equal(result.drag.x,65);
+ assert.equal(result.drag.y,0);
+ assert.ok(result.strafeRightY<55,'D must move toward camera screen-right');
+ assert.equal(result.moved.view,'walk');
+ assert.equal(result.moved.auto,false);
+ assert.ok(Math.hypot(result.moved.eye[0]-result.eye[0],result.moved.eye[1]-result.eye[1])>10);
+ assert.notEqual(result.moved.vp,result.initial,'the physical 3D view matrix must change');
+ assert.equal(result.padVisible,true);
+ assert.equal(result.flying.view,'fly');
+ assert.ok(result.flying.height>result.height);
+ assert.deepEqual(result.after,result.base,'camera movement must not write battle state');
+ assert.equal(result.returned.view,'director');
+ assert.equal(result.returned.auto,true);
+});

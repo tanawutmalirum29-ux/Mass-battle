@@ -165,3 +165,23 @@ body:not(.collapsed) #coach { display: none; }
   #tools { grid-template-columns: 1.1fr .83fr .64fr .72fr .68fr .76fr; }
   #tools button,#tools select { font-size:9px; }
 }
+
+
+/* v2.3: two-state button and on-screen free-walk navigation pad. DOM controls are
+   intentionally outside the registered Canvas and never appear in recordings. */
+#displayMode { grid-column:1/-1; width:100%; text-align:center; background:#283e4b; border-color:#95c6dd66; }
+#displayMode[aria-pressed=true] { border-color:#edcf8c; background:#394d52; color:#ffe7ae; }
+#cameraPad { position:fixed; right:max(8px,env(safe-area-inset-right)); bottom:calc(78px + env(safe-area-inset-bottom));
+  z-index:15; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; width:min(228px,45vw);
+  padding:7px; background:#101c23d9; border:1px solid #a3c4cd4d; border-radius:14px;
+  box-shadow:0 10px 30px #0007; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+#cameraPad button { width:100%; min-height:44px; min-width:0; padding:5px 2px; background:#29404cda;
+  border:1px solid #91b9c447; color:#e2f1f1; border-radius:9px; font-size:13px; touch-action:none; }
+#cameraPad button:active { background:#4b6a73; border-color:#f3dca4; }
+#cameraPad .pad-returnDirector { color:#f9e0a4; font-size:10px; }
+body.capture-clean #cameraPad,body.studio-hosted #cameraPad,body.hide #cameraPad { display:none!important; }
+@media (max-width:760px) { #cameraPad { bottom:calc(57px + env(safe-area-inset-bottom)); right:6px; width:min(205px,51vw); gap:4px; padding:5px; }
+  #cameraPad button { min-height:41px; }
+}
+@media (max-width:400px) { #cameraPad { width:min(170px,48vw); } #cameraPad button { min-height:38px; } }
+@media (max-height:460px) { #cameraPad { bottom:4px; width:172px; } #cameraPad button { min-height:34px; } }

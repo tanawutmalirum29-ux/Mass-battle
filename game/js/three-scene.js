@@ -326,40 +326,54 @@ function createBattle3D() {
     target:[2000,1300,20],desired:[2000,1300,20],
     aimYaw:-.85,aimPitch:.75,aimDistance:3400,
     last:0,lastPose:null,vp:null,shot:'establish',shotLabel:'เปิดสนาม · เห็นสองทัพ',
-    scenePhase:'opening',phaseAt:0,hero:-1,
-    bounds:null,boundsAt:-Infinity,manualUntil:0,
-    get status(){return (this.auto?'อัตโนมัติ':'กำหนดเอง')+' · '+this.shotLabel;},
+    scenePhase:'opening',shotAt:0,directorClock:0,shotHistory:[],hero:-1,
+    bounds:null,interest:null,focus:null,boundsAt:-Infinity,manualUntil:0,
+    freeEye:[2000,1300,38],freeYaw:0,freePitch:0,
+    get status(){
+      return ['walk','fly'].includes(this.view)
+        ? (this.view==='walk'?'เดินสำรวจ':'บินสำรวจ')+' · WASD เคลื่อนที่ · ลากหันมุม'
+        : (this.auto?'ผู้กำกับอัตโนมัติ':'กล้องอิสระ')+' · '+this.shotLabel;
+    },
+    get roaming(){return this.view==='walk'||this.view==='fly';},
     setAuto(enabled){
       this.auto=!!enabled;
-      if(this.auto&&this.view==='orbit'){this.view='director';this.scenePhase='';}
       this.manualUntil=0;
+      if(this.auto&&(this.view==='orbit'||this.roaming)){
+        this.view='director';this.scenePhase='';this.shotAt=this.directorClock-8;
+      }else if(!this.auto&&this.view==='director'){
+        this.view='orbit';
+      }
     },
     resetShot(){
-      this.selected=-1;this.hero=-1;this.scenePhase='opening';this.phaseAt=0;
-      this.bounds=null;this.boundsAt=-Infinity;this.last=0;this.manualUntil=0;
+      this.selected=-1;this.hero=-1;this.scenePhase='opening';this.shotAt=0;
+      this.directorClock=0;this.shotHistory=[];
+      this.bounds=null;this.interest=null;this.focus=null;this.boundsAt=-Infinity;
+      this.last=0;this.manualUntil=0;
       this.shot='establish';this.shotLabel='เปิดสนาม · เห็นสองทัพ';
     },
     resetFollow(){this.selected=-1;if(this.view==='follow')this.view=this.auto?'director':'orbit';},
-    selectNext(team=null) {
-      const start=this.selected;
+    selectNext(team=null){
       if(!sim.n)return -1;
+      const start=this.selected;
       for(let d=1;d<=sim.n;d++){
         const i=(start+d+sim.n)%sim.n;
         if(sim.alive[i]&&(team===null||sim.team[i]===team)){
           this.selected=i;this.view='follow';this.auto=true;this.manualUntil=0;return i;
         }
       }
-      this.selected=-1;return -1;
+      this.selected=-1;
+      if(this.view==='follow')this.view='director';
+      return -1;
     },
     selectHero(point){
-      if(this.hero>=0&&sim.alive[this.hero])return this.hero;
+      if(this.hero>=0&&sim.alive[this.hero]&&
+        Math.hypot(sim.x[this.hero]-point.x,sim.y[this.hero]-point.y)<300)return this.hero;
       let best=-1,score=Infinity;
       for(let i=0;i<sim.n;i++){
         if(!sim.alive[i])continue;
         const dx=sim.x[i]-point.x,dy=sim.y[i]-point.y;
-        const type=sim.type[i];
-        const priority=type===4?0.75:type===1?0.85:1;
-        const value=(dx*dx+dy*dy)*priority;
+        const weight=sim.type[i]===4?.54:sim.type[i]===5?.76:sim.type[i]===1?.83:1;
+        const value=(dx*dx+dy*dy)*weight;
         if(value<score){score=value;best=i;}
       }
       this.hero=best;return best;
@@ -369,37 +383,97 @@ function createBattle3D() {
       const d=battleFilmDistance(b,screen.width/screen.height);
       this.desired=[b.center.x,b.center.y,17];
       this.aimDistance=Math.max(380,Math.min(9400,d));
-      if(this.auto)this.manualUntil=performance.now()+1250;
+      if(this.roaming)this.setView('overhead');
+      if(this.auto)this.manualUntil=performance.now()+1150;
     },
     setView(name){
-      if(!['director','orbit','overhead','side','ground','follow'].includes(name))return;
-      this.view=name;this.auto=true;this.manualUntil=0;this.boundsAt=-Infinity;
-      if(name==='director'){this.scenePhase='';this.phaseAt=sim.time;}
+      if(!['director','orbit','overhead','side','ground','follow','walk','fly'].includes(name))return;
+      const wasRoaming=this.roaming;
+      this.view=name;this.manualUntil=0;this.boundsAt=-Infinity;
+      if(name==='walk'||name==='fly'){
+        this.auto=false;
+        if(!wasRoaming){
+          const b=battleFilmBounds(sim);
+          const blue=b.teams[0].n?b.teams[0]:{x:b.center.x-200,y:b.center.y};
+          const red=b.teams[1].n?b.teams[1]:{x:b.center.x+200,y:b.center.y};
+          const dir=Math.atan2(red.y-blue.y,red.x-blue.x);
+          this.freeEye=[
+            Math.max(0,Math.min(W,blue.x+Math.cos(dir)*85)),
+            Math.max(0,Math.min(H,blue.y+Math.sin(dir)*85)),
+            name==='fly'?Math.max(135,Math.min(580,this.lastPose?.eye?.[2]||240)):36
+          ];
+          this.freeYaw=dir;this.freePitch=-.045;
+        }
+        if(name==='walk')this.freeEye[2]=36;
+        else this.freeEye[2]=Math.max(42,this.freeEye[2]);
+        this.shotLabel=name==='walk'?'เดินสำรวจสนาม':'บินสำรวจสนาม';
+        return;
+      }
+      this.auto=name!=='orbit';
+      if(name==='director'){
+        this.scenePhase='';this.shotAt=this.directorClock-8;
+      }
       if(name==='follow'&&!(this.selected>=0&&sim.alive[this.selected]))this.selectNext();
-      if(name==='orbit'){this.auto=false;this.fit();}
+      if(name==='orbit') {
+        // Retain the current world-space target, zoom and yaw, never snap to the centre.
+        this.desired=[...this.target];
+        this.aimYaw=this.yaw;this.aimPitch=this.pitch;this.aimDistance=this.distance;
+      }
+      if(wasRoaming){
+        this.bounds=null;
+        const b=battleFilmBounds(sim);
+        this.desired=[b.center.x,b.center.y,17];
+        this.aimDistance=battleFilmDistance(b,screen.width/screen.height);
+      }
     },
     manualInput(){
-      // When Auto is checked, manual motion is a temporary inspection only.
-      // Once the gesture ends, the camera softly returns to the chosen shot.
-      if(this.auto)this.manualUntil=performance.now()+1850;
-      else this.view='orbit';
+      if(this.roaming)return;
+      if(this.auto)this.manualUntil=performance.now()+2000;
     },
     orbit(dx,dy){
+      if(this.roaming){
+        this.freeYaw-=dx*.005;
+        this.freePitch=Math.max(-1.27,Math.min(1.27,this.freePitch-dy*.004));
+        return;
+      }
       this.manualInput();
       this.aimYaw+=dx*.005;
-      this.aimPitch=Math.max(.085,Math.min(1.50,this.aimPitch+dy*.004));
+      this.aimPitch=Math.max(.085,Math.min(1.49,this.aimPitch+dy*.004));
     },
     zoom(factor){
+      if(this.roaming){
+        // Wheel / pinch works as a forward/backward dolly when walking or flying.
+        this.moveFree((factor-1)*2.0,0,0,.22);
+        return;
+      }
       this.manualInput();
       this.aimDistance=Math.max(70,Math.min(9600,this.aimDistance/Math.max(.2,Math.min(5,factor))));
     },
+    moveFree(forward=0,strafe=0,vertical=0,dt=.15,sprint=false){
+      if(!this.roaming)return;
+      const magnitude=Math.hypot(forward,strafe);
+      if(magnitude>1){forward/=magnitude;strafe/=magnitude;}
+      const speed=(this.view==='fly'?470:200)*(sprint?2.1:1);
+      const move= Math.min(.25,Math.max(0,dt))*speed;
+      const yaw=this.freeYaw;
+      const dx=Math.cos(yaw)*forward+Math.sin(yaw)*strafe;
+      const dy=Math.sin(yaw)*forward-Math.cos(yaw)*strafe;
+      this.freeEye[0]=Math.max(-250,Math.min(W+250,this.freeEye[0]+dx*move));
+      this.freeEye[1]=Math.max(-250,Math.min(H+250,this.freeEye[1]+dy*move));
+      if(this.view==='fly')this.freeEye[2]=Math.max(26,Math.min(1250,this.freeEye[2]+vertical*move));
+      else this.freeEye[2]=36;
+    },
     panBy(dx,dy){
+      if(this.roaming){
+        this.moveFree(-dy*.024,-dx*.024,0,.18);
+        return;
+      }
       this.manualInput();
       const scale=this.distance*.00145;
       const right=[-Math.sin(this.yaw),Math.cos(this.yaw)];
       const ahead=[Math.cos(this.yaw),Math.sin(this.yaw)];
-      this.desired[0]=Math.max(0,Math.min(W,this.desired[0]-(right[0]*dx+ahead[0]*dy)*scale));
-      this.desired[1]=Math.max(0,Math.min(H,this.desired[1]-(right[1]*dx+ahead[1]*dy)*scale));
+      this.desired[0]=Math.max(-300,Math.min(W+300,this.desired[0]-(right[0]*dx+ahead[0]*dy)*scale));
+      this.desired[1]=Math.max(-300,Math.min(H+300,this.desired[1]-(right[1]*dx+ahead[1]*dy)*scale));
     },
     project(x,y,z=0){
       if(!this.vp)return null;const m=this.vp;
@@ -434,43 +508,74 @@ function createBattle3D() {
       return best;
     },
     updateCamera(now){
-      const dt=this.last?Math.min(.08,(now-this.last)/1000):.016;this.last=now;
-      if(now-this.boundsAt>220||!this.bounds){
-        this.bounds=battleFilmBounds(sim);this.boundsAt=now;
+      const dt=this.last?Math.min(.08,Math.max(.001,(now-this.last)/1000)):.016;
+      this.last=now;
+      if(this.roaming){
+        const eye=[...this.freeEye],yaw=this.freeYaw,pitch=this.freePitch;
+        const forward=[Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)];
+        const right=normalize(cross(forward,[0,0,1])),up=cross(right,forward);
+        const gaze=eye.map((v,i)=>v+forward[i]*250);
+        this.lastPose={eye,forward,right,up};
+        this.vp=multiply(perspective(screen.width/screen.height),lookAt(eye,gaze));
+        this.shot=this.view;
+        return;
       }
-      const bounds=this.bounds;
+      if(now-this.boundsAt>270||!this.bounds){
+        const b=battleFilmBounds(sim);
+        const interest=battleFilmInterest(sim,b);
+        this.bounds=b;
+        if(this.focus){
+          // Damped highlight targeting; rapid movement never causes a camera jump.
+          this.focus={
+            x:this.focus.x+(interest.focus.x-this.focus.x)*.27,
+            y:this.focus.y+(interest.focus.y-this.focus.y)*.27
+          };
+        }else this.focus={...interest.focus};
+        this.interest=interest;this.boundsAt=now;
+      }
+      const bounds=this.bounds,interest=this.interest||{intensity:0,shots:0,impact:0};
+      if(running&&!intro)this.directorClock+=dt;
       let shot=this.view;
       if(this.view==='director'){
-        const nextPhase=sim.winner!==null?'aftermath':intro||!started?'opening':bounds.phase;
-        const elapsed=Math.max(0,sim.time-this.phaseAt);
-        if(this.scenePhase!==nextPhase&&(elapsed>=3.0||nextPhase==='aftermath'||!this.scenePhase)){
-          this.scenePhase=nextPhase;this.phaseAt=sim.time;this.hero=-1;
+        const phase=sim.winner!==null?'aftermath':intro||!started?'opening':bounds.phase;
+        const current={...bounds,phase};
+        const age=Math.max(0,this.directorClock-this.shotAt);
+        shot=battleFilmChooseShot(current,interest,this.shot,age,this.shotHistory);
+        if(shot!==this.shot){
+          this.shotHistory.push(this.shot);
+          if(this.shotHistory.length>5)this.shotHistory.shift();
+          this.shotAt=this.directorClock;this.hero=-1;
         }
-        shot=battleFilmShot(this.scenePhase,Math.max(0,sim.time-this.phaseAt),this.shot);
-        // Keep the camera's chosen character only during its hero shot.
-        if(shot!=='hero')this.hero=-1;
-      } else if(this.view==='overhead')shot='establish';
+        this.scenePhase=phase;
+      }else if(this.view==='overhead')shot='establish';
       else if(this.view==='ground')shot='ground';
       else if(this.view==='side')shot='side';
       else if(this.view==='follow')shot='hero';
       else shot='flank';
-
-      if(this.view==='director'&&shot==='hero'){
-        this.selectHero(bounds.hot);
-      }
+      const focus=this.focus||bounds.hot;
+      const framed={...bounds,hot:focus};
+      if(this.view==='director'&&shot==='hero')this.selectHero(focus);
+      if(shot!=='hero')this.hero=-1;
+      if(this.view==='follow'&&!(this.selected>=0&&sim.alive[this.selected]))this.selectNext();
       const hero=this.view==='follow'?this.selected:this.hero;
-      let plan=battleFilmPlan(bounds,screen.width/screen.height,shot,sim,hero);
-      if(this.view==='orbit')plan={...plan,target:[bounds.center.x,bounds.center.y,17],yaw:-.85,pitch:.75,distance:battleFilmDistance(bounds,screen.width/screen.height)};
+      let plan=battleFilmPlan(framed,screen.width/screen.height,shot,sim,hero);
+      if(this.view==='director'&&['impact','projectile','ground','hero','flank','side'].includes(shot)){
+        const point=hero>=0&&shot==='hero'?{x:sim.x[hero],y:sim.y[hero]}:focus;
+        const side=sim.count[0]>=sim.count[1]?1:-1;
+        plan=battleFilmCompose(plan,screen.width/screen.height,point,side);
+      }
+      if(this.view==='orbit'){
+        plan={...plan,target:[...this.desired],yaw:this.aimYaw,pitch:this.aimPitch,distance:this.aimDistance};
+      }
       this.shot=shot;this.shotLabel=plan.label;
-      if(this.auto&&now>=this.manualUntil) {
+      if(this.auto&&now>=this.manualUntil){
         this.desired=plan.target;this.aimYaw=plan.yaw;this.aimPitch=plan.pitch;this.aimDistance=plan.distance;
       }
-      // Damping is frame-rate independent, so portrait/desktop capture has similar motion.
-      const k=1-Math.exp(-dt*2.05),turn=1-Math.exp(-dt*1.65);
+      const k=1-Math.exp(-dt*1.82),turn=1-Math.exp(-dt*1.54);
       for(let i=0;i<3;i++)this.target[i]+=(this.desired[i]-this.target[i])*k;
       this.yaw+=Math.atan2(Math.sin(this.aimYaw-this.yaw),Math.cos(this.aimYaw-this.yaw))*turn;
       this.pitch+=(this.aimPitch-this.pitch)*turn;
-      this.distance+=(this.aimDistance-this.distance)*(1-Math.exp(-dt*1.85));
+      this.distance+=(this.aimDistance-this.distance)*(1-Math.exp(-dt*1.72));
       const yaw=this.yaw,pitch=this.pitch,d=this.distance;
       const dir=[Math.cos(yaw)*Math.cos(pitch),Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch)];
       const eye=this.target.map((v,i)=>v+dir[i]*d);
@@ -480,8 +585,7 @@ function createBattle3D() {
         eye[2]+=Math.sin(sim.tick*1.82)*intensity*.38;
       }
       const forward=normalize(this.target.map((v,i)=>v-eye[i]));
-      const right=normalize(cross(forward,[0,0,1]));
-      const up=cross(right,forward);
+      const right=normalize(cross(forward,[0,0,1])),up=cross(right,forward);
       this.lastPose={eye,forward,right,up};
       this.vp=multiply(perspective(screen.width/screen.height),lookAt(eye,this.target));
     },
