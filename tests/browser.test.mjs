@@ -199,6 +199,8 @@ test('3D optional renderer shares simulation state, selects camera and returns t
     return {fallback:false,side,target,frame,selected,sameCanvas,mode:displayMode,
       count:[...sim.count],n:sim.n,seed:sim.seed};
   });
+  const webgl2 = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  assert.equal(outcome.fallback, !webgl2, '3D must run when WebGL2 is available');
   if(!outcome.fallback){
     assert.equal(outcome.side,'side');
     assert.equal(outcome.frame,true);
