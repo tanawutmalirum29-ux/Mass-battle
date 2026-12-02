@@ -20,8 +20,6 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
-      - run: git clone --depth 1 https://github.com/tanawutmalirum29-ux/SimVerse.git .simverse-sdk
-      - run: SIMVERSE_BRIDGE_FILE="$GITHUB_WORKSPACE/.simverse-sdk/src/runtime/frame-bridge.js" npm run test:host
       - uses: actions/upload-artifact@v4
         with:
           name: mass-battle-offline

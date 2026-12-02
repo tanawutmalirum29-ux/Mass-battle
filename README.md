@@ -168,3 +168,11 @@ Engine regression ที่รันผ่านแล้วครอบคล�
 - **โหมดอิสระเป็นของจริง:** เมื่อเลือก Walk/Fly ระบบจะปิด Auto โดยเจตนาเพื่อคงมุมที่ผู้เล่นเลือก; กดกลับไปกล้องผู้กำกับหรือเปิด Auto อีกครั้งเพื่อกลับเข้าระบบอัตโนมัติ โดยไม่รีเซ็ตสงคราม
 - **ตัวเลือกสองสถานะ:** สลับ 2D/3D โดยกดปุ่มเดียว ไม่ใช้เมนู select; Studio ยังใช้ Scene SDK selector เดิมในโปรโตคอล แต่ตัวเว็บ SimVerse จะแสดงตัวเลือกที่มีเพียงสองค่าเป็นปุ่มสลับ
 - รองรับ 3D แบบ WebGL2 เท่านั้น หากไม่มีจะไม่หยุดการทำงานของเกม 2D; อุปกรณ์มือถือที่จำนวนทหารสูงอาจมี FPS ต่ำได้
+
+### การทดสอบ Bridge กับ SimVerse Private Repository
+
+CI สาธารณะของ Mass Battle ตรวจเกม, Browser และคำอธิบาย Scene SDK ในตัวเกม แต่ไม่มีสิทธิ์เข้าถึง SimVerse Repository ซึ่งเป็น Private และจะไม่ใช้ Credentials ข้ามโปรเจกต์โดยอัตโนมัติ หากมี SimVerse source ที่ได้รับอนุญาตอยู่ในเครื่องแล้ว สามารถรันทดสอบเชื่อมต่อจริงด้วย:
+
+`SIMVERSE_BRIDGE_FILE=/absolute/path/to/SimVerse/src/runtime/frame-bridge.js npm run test:host`
+
+ต้องติดตั้ง Playwright Chromium ผ่าน `npx playwright install chromium` ก่อน การทดสอบนี้เป็นทางเลือกและไม่ได้ถูกนับรวมในผล CI เริ่มต้น
