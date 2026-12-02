@@ -147,3 +147,12 @@ Engine regression ที่รันผ่านแล้วครอบคล�
 - Perspective sky and atmospheric distance, directional lighting, colored uniforms, varied weapon meshes, projected terrain, soft ground shadows, shots and magic effects. Geometry detail and resolution are reduced under load.
 - The WebGL scene is drawn into the existing 2D recording canvas. Intro/result, damage numbers, battle HUD, Hosted UI, and WebAudio remain on the original SimVerse interfaces.
 - Runtime requires **WebGL2** for 3D only; 2D mode remains offline and supported on older devices. Dense battles may need automatic quality or lower recording resolution.
+
+
+## v2.2.0 · Continuous auto camera and SimVerse camera controls
+
+- Auto Camera is **one shared state** for 2D and 3D, default ON. Drag, pan and zoom temporarily inspect the scene; with Auto enabled, framing returns smoothly after about 1.85 seconds. Auto stays checked, even during pause, intro and battle result.
+- **Director 3D** calculates the current battle phase from real unit bounds, projectile activity, last hit, survivorship and battle time. Opening uses a high establishing shot; troop approach favors wide flank/side views; ranged battle emphasizes projectiles; melee uses impact, side and low-level action; endgame adds hero follow and an aftermath-wide shot. Camera changes are eased and held in roughly eight-second beats rather than random hard cuts.
+- Perspective field-of-view fit uses world bounding radius and real canvas aspect ratio; the camera moves farther back for portrait framing. Close-ups intentionally crop to the live battle hotspot. Controls can be changed while recording without restarting the simulation or replacing the SDK canvas.
+- Scene SDK exposes a **first, clearly titled Camera group**, direct shot buttons, image dimension, follow-next/blue/red, a persistent Auto toggle and live camera status. On supported Studio versions, camera quick controls remain visible without entering the group.
+- A manual camera preset remains available; switch off Auto for a freely held viewpoint. The same game works standalone and in Hosted UI, and 3D remains optional on devices without WebGL2.

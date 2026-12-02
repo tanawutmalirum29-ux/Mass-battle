@@ -92,6 +92,11 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
   assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), [1080, 1080]);
   await command('resolution', '1280x720');
   await command('speed', '2');
+  // These controls must be visible and functional through the actual opaque-frame SDK.
+  const cameraControls=await page.evaluate(()=>bridgeMessages.find(message=>message.type==='scene'&&message.controls.some(c=>c.id==='view3D'))?.controls.filter(c=>['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'].includes(c.id)).map(c=>c.id));
+  for(const id of ['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'])assert.ok(cameraControls?.includes(id),'SDK camera control '+id);
+  await command('view3D','side');
+  await command('displayMode','2d');
   await command('cameraStyle', 'wide');
   await command('quality', 'low');
   await command('theme', 'sand');

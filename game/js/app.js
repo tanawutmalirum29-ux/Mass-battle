@@ -49,6 +49,7 @@ terrain.width = stains.width = W / 2;
 terrain.height = stains.height = H / 2;
 const ground = terrain.getContext('2d'),
   ink = stains.getContext('2d');
+let auto2DHoldUntil = 0;
 let displayMode = '2d',
   cameraStyle = "cinematic",
   cameraCache = null,
@@ -62,7 +63,7 @@ let introEnabled = true,
 let running = false,
   started = false,
   speed = 1,
-  auto = false,
+  auto = true,
   hud = false,
   hidden = false,
   damageNumbers = false,
@@ -189,7 +190,7 @@ function cameraCap() {
   return Math.min(viewW() / 1280, viewH() / 720) * 2.0;
 }
 function fit() {
-  auto = false;
+  if(auto)auto2DHoldUntil=performance.now()+1800;
   cam.x = W / 2;
   cam.y = H / 2;
   cam.z = Math.min(viewW() / W, viewH() / H) * .96;
@@ -203,15 +204,27 @@ function fitArmy() {
   cam.z = Math.min(f.z, cameraCap());
   cameraCache = null;
 }
+function setAutoCamera(enabled) {
+  auto=!!enabled;
+  auto2DHoldUntil=0;
+  if(battle3D)battle3D.setAuto(auto);
+  if(auto&&displayMode==='3d'&&battle3D?.view==='orbit') {
+    battle3D.setView('director');
+    $('view3D').value='director';
+  }
+  updateButtons();
+}
 function setDisplayMode(mode) {
   if (!['2d','3d'].includes(mode)) return;
   if (mode==='3d' && !battle3D) {
-    try { battle3D=createBattle3D(); battle3D.fit(); }
+    try { battle3D=createBattle3D(); battle3D.setAuto(auto); battle3D.fit(); }
     catch(error) { displayMode='2d'; $('displayMode').value='2d'; notify('เปิด 3D ไม่ได้: '+(error?.message||error)); return; }
   }
   displayMode=mode;
   if(mode==='3d') {
-    battle3D.last=0; battle3D.fit();
+    battle3D.last=0;
+    battle3D.setAuto(auto);
+    battle3D.fit();
     panMode=true;
   }
   else { panMode=false; }
@@ -224,6 +237,7 @@ function setView3D(mode) {
   if(displayMode!=='3d')setDisplayMode('3d');
   if(displayMode!=='3d'||!battle3D)return;
   battle3D.setView(mode);
+  auto=battle3D.auto;
   $('view3D').value=mode;
   updateButtons();
 }
@@ -232,6 +246,7 @@ function nextFollow(team=null) {
   if(displayMode!=='3d'||!battle3D)return;
   battle3D.selectNext(team);
   battle3D.setView('follow');
+  auto=battle3D.auto;
   $('view3D').value='follow';
   updateButtons();
 }
@@ -239,10 +254,10 @@ function setCameraStyle(v) {
   if (!['cinematic', 'wide', 'close'].includes(v)) return;
   cameraStyle = v;
   cameraCache = null;
-  auto = true;
-  updateButtons();
+  setAutoCamera(true);
 }
 function updateAutoCamera(dt, now) {
+  if (now < auto2DHoldUntil) return;
   if (!cameraCache || now - cameraClock > 140) {
     cameraClock = now;
     const f = armyFrame(),
@@ -290,6 +305,7 @@ function resetWorld() {
   acc = 0;
   sim.seed = seed;
   sim.reset();
+  battle3D?.resetShot();
   sim.decal = decal;
   sim.damageNumbers = damageNumbers;
   ink.clearRect(0, 0, stains.width, stains.height);
@@ -377,7 +393,6 @@ function setPaused(v) {
   if (running) {
     if (!started && !intro) {
       fitArmy();
-      auto = true;
     }
     started = true;
   }
@@ -531,7 +546,6 @@ function prepareIntro(preview = false) {
     },
     end
   };
-  auto = false;
   Object.assign(cam, intro.from);
   return true;
 }
@@ -545,7 +559,6 @@ function updateIntro(dt) {
   if (intro.t >= intro.duration) {
     const preview = intro.preview;
     intro = null;
-    auto = !preview;
     acc = 0;
     if (preview) {
       running = false;
@@ -589,6 +602,8 @@ function updateButtons() {
   $('introToggle').classList.toggle('active', introEnabled);
   $('start').textContent = running ? 'หยุดชั่วคราว' : sim.winner !== null ? 'เล่นใหม่' : started ? 'เล่นต่อ' : 'เริ่มรบ';
   $('auto').textContent = auto ? 'กล้องออโต้ ✓' : 'กล้องออโต้';
+  if($('quickView'))$('quickView').textContent=displayMode==='3d'?'3D ✓':'2D / 3D';
+  if($('filmStatus'))$('filmStatus').textContent=displayMode==='3d'&&battle3D ? battle3D.status : 'กล้อง 2D';
   $('auto').classList.toggle('active', auto);
   $('pan').textContent = panMode ? 'เลื่อนกล้อง' : 'วางทัพ';
   $('pan').classList.toggle('active', panMode);
@@ -659,7 +674,6 @@ function loop(now) {
         running = false;
         acc = 0;
         resultElapsed = 0;
-        auto = false;
         fitArmy();
         updateButtons();
         break;
@@ -672,12 +686,12 @@ function loop(now) {
   if (displayMode==='3d' && !intro && (dx || dy) && battle3D) {
     battle3D.panBy(dx*dt*250,dy*dt*250);
   } else if (!intro && (dx || dy)) {
-    auto = false;
+    if(auto)auto2DHoldUntil=now+1850;
     cam.x += (portrait() ? dy : dx) * dt * 460 / cam.z;
     cam.y += (portrait() ? -dx : dy) * dt * 460 / cam.z;
     updateButtons();
   }
-  if (auto && displayMode==='2d' && !intro && (running || !started)) updateAutoCamera(dt, now);
+  if (auto && displayMode==='2d' && !intro) updateAutoCamera(dt, now);
   cam.x = clamp(cam.x, 0, W);
   cam.y = clamp(cam.y, 0, H);
   updateBattleAudio();
@@ -719,7 +733,7 @@ function zoom(f, p = {
 }) {
   if(displayMode==='3d' && battle3D){battle3D.zoom(f);updateButtons();return;}
   let q = world(p);
-  auto = false;
+  if(auto)auto2DHoldUntil=performance.now()+1850;
   cam.z = clamp(cam.z * f, .10, 4);
   cam.x = clamp(q.x - (p.x - viewW() / 2) / cam.z, 0, W);
   cam.y = clamp(q.y - (p.y - viewH() / 2) / cam.z, 0, H);
@@ -802,7 +816,7 @@ canvas.addEventListener('pointermove', e => {
       if(e.shiftKey||pointers.size>=2)battle3D.panBy(p.x-brush.p.x,p.y-brush.p.y);
       else battle3D.orbit(p.x-brush.p.x,p.y-brush.p.y);
     }else{
-      auto = false;
+      if(auto)auto2DHoldUntil=performance.now()+1850;
       cam.x -= (p.x - brush.p.x) / cam.z;
       cam.y -= (p.y - brush.p.y) / cam.z;
       updateButtons();
@@ -975,13 +989,11 @@ $('clear').onclick = () => {
 $('speed').onchange = e => {
   speed = +e.target.value;
 };
-$('auto').onclick = () => {
-  auto = !auto;
-  updateButtons();
-};
+$('auto').onclick = () => setAutoCamera(!auto);
 $('fit').onclick = () => {
-  auto = false;
-  fitArmy();
+  if(displayMode==='3d'&&battle3D)battle3D.fit();
+  else fitArmy();
+  if(auto)auto2DHoldUntil=performance.now()+1700;
   updateButtons();
 };
 $('pan').onclick = () => {
@@ -1149,7 +1161,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.0.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.2.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   top.append(show);
   show.textContent = 'ซ่อน UI';
@@ -1164,7 +1176,7 @@ function redesignWorkspace() {
   for(const [v,l] of [['2d','2D · มุมบนคลาสสิก'],['3d','3D · สนามรบสามมิติ']])display.add(new Option(l,v));
   display.onchange=()=>setDisplayMode(display.value);
   const view=document.createElement('select');view.id='view3D';view.setAttribute('aria-label','มุมกล้องสามมิติ');
-  for(const [v,l] of [['director','ผู้กำกับ · เปลี่ยนมุมอัตโนมัติ'],['orbit','มุมอิสระ · หมุนได้'],['overhead','มุมสูง · มองทั้งสนาม'],['side','มุมข้าง · เห็นแนวรบ'],['ground','มุมต่ำ · ระดับทหาร'],['follow','ติดตามตัวละคร']])view.add(new Option(l,v));
+  for(const [v,l] of [['director','ผู้กำกับ · คำนวณฉากอัตโนมัติ'],['orbit','มุมอิสระ · หมุนได้'],['overhead','มุมสูง · มองทั้งสนาม'],['side','มุมข้าง · เห็นแนวรบ'],['ground','มุมต่ำ · ระดับทหาร'],['follow','ติดตามตัวละคร']])view.add(new Option(l,v));
   view.onchange=()=>setView3D(view.value);
   const next=document.createElement('button');next.id='followNext';next.textContent='ติดตามทหารคนถัดไป';
   next.onclick=()=>nextFollow();
@@ -1180,8 +1192,9 @@ function redesignWorkspace() {
   display.className='wide';view.className='wide';
   const help = document.createElement('small');
   help.id = 'cameraHelp';
-  help.textContent = '3D: ลากเพื่อหมุนกล้อง · Shift+ลากเพื่อเลื่อน · สองนิ้วซูม · แตะทหารระหว่างรบเพื่อติดตาม · V สลับ 2D/3D · C ติดตามตัวถัดไป';
+  help.textContent = 'เปิด Auto แล้วกล้องจะกลับเข้าเฟรมเมื่อหยุดลากประมาณ 2 วินาที · 3D: ลากหมุน · Shift+ลากเลื่อน · สองนิ้วซูม · แตะทหารเพื่อติดตาม · V สลับภาพ · C เปลี่ยนทหาร';
   g.append(help);
+  const filmStatus=document.createElement('small');filmStatus.id='filmStatus';filmStatus.setAttribute('role','status');filmStatus.textContent='กล้อง 2D';g.append(filmStatus);
   settings.insertBefore(g, settings.lastElementChild);
   tools.replaceChildren($('start'), $('togglePanel'), $('speed'), $('orientation'));
   const camBtn = document.createElement('button');

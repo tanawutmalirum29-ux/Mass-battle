@@ -52,9 +52,10 @@ function battleStatus() {
 
 function buildSceneControls() {
   const groups = {
-    battle: '01 · การรบ', blue: '02 · ทัพน้ำเงิน', red: '03 · ทัพแดง',
-    placement: '04 · วางทัพเอง', scenarios: '05 · ฉากสำเร็จรูป',
-    camera: '06 · กล้อง', visuals: '07 · ภาพและแนวจอ',
+    camera: '01 · กล้อง 2D/3D', battle: '02 · การรบ',
+    blue: '03 · ทัพน้ำเงิน', red: '04 · ทัพแดง',
+    placement: '05 · วางทัพเอง', scenarios: '06 · ฉากสำเร็จรูป',
+    visuals: '07 · ภาพและแนวจอ',
     cinematic: '08 · ฉากเปิด–จบและเสียง', diagnostics: '09 · สถานะ'
   };
   const action = (id, group, label, apply, disabled) => ({
@@ -129,13 +130,25 @@ function buildSceneControls() {
     action('undo', 'placement', 'ย้อนการวางครั้งล่าสุด', () => $('undo').click(), () => $('undo').disabled || placementLocked()),
     status('placementHint', 'placement', 'การแตะสนาม', () => 'แตะหรือลากเพื่อวางทัพ · เปิดเลื่อนกล้องเพื่อเลื่อน · ใช้สองนิ้วซูม'),
     ...[...$('presets').querySelectorAll('button')].map((button, index) => action('preset' + index, 'scenarios', button.textContent, () => button.click())),
-    select('displayMode','camera','โหมดแสดงผล 2D / 3D',[{value:'2d',label:'2D'},{value:'3d',label:'3D'}],()=>typeof displayMode==='undefined'?'2d':displayMode,value=>setDisplayMode(value)),
-    select('view3D','camera','มุมกล้อง 3D',['director','orbit','overhead','side','ground','follow'].map(value=>({value,label:value})),()=>typeof battle3D==='undefined'?'orbit':battle3D?.view||'orbit',value=>setView3D(value)),
+    select('displayMode','camera','มิติภาพ',[{value:'2d',label:'2D · มุมบน'},{value:'3d',label:'3D · สนามรบสามมิติ'}],()=>typeof displayMode==='undefined'?'2d':displayMode,value=>setDisplayMode(value)),
+    select('view3D','camera','เลือกมุมกล้อง',[
+      {value:'director',label:'ผู้กำกับ · อัตโนมัติ'},
+      {value:'orbit',label:'มุมอิสระ'},
+      {value:'overhead',label:'มุมสูงทั้งทัพ'},
+      {value:'side',label:'มุมข้างแนวรบ'},
+      {value:'ground',label:'มุมต่ำระดับทหาร'},
+      {value:'follow',label:'ติดตามทหาร'}
+    ],()=>typeof battle3D==='undefined'?'director':battle3D?.view||'director',value=>setView3D(value)),
+    action('shotDirector','camera','🎬 กล้องผู้กำกับ',()=>setView3D('director')),
+    action('shotOverview','camera','มุมสูง',()=>setView3D('overhead')),
+    action('shotSide','camera','มุมข้าง',()=>setView3D('side')),
+    action('shotGround','camera','ระดับทหาร',()=>setView3D('ground')),
+    status('filmStatus','camera','ฉากที่กล้องกำลังถ่าย',()=>typeof displayMode==='undefined'||displayMode==='2d'?'2D · มุมบน':battle3D?.status||'3D · กำลังเตรียม'),
     action('followNext','camera','ติดตามทหารคนถัดไป',()=>nextFollow()),
     action('followBlue','camera','ติดตามทหารน้ำเงิน',()=>nextFollow(0)),
     action('followRed','camera','ติดตามทหารแดง',()=>nextFollow(1)),
     select('cameraStyle', 'camera', 'รูปแบบมุมกล้อง', options('cameraStyle'), () => cameraStyle, setCameraStyle),
-    toggle('auto', 'camera', 'กล้องอัตโนมัติ', () => auto, refresh(value => { auto = value; })),
+    toggle('auto', 'camera', 'ติดตามฉากอัตโนมัติตลอด (กลับเข้าเฟรมหลังลาก)', () => auto, value => setAutoCamera(value)),
     toggle('pan', 'camera', 'เลื่อนกล้องแทนวางทัพ', () => panMode, refresh(value => { panMode = value; })),
     action('fit', 'camera', 'มองเห็นทั้งกองทัพ', () => $('fit').click()),
     action('zoomIn', 'camera', 'ซูมเข้า', () => $('plus').click()),
