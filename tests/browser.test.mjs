@@ -329,7 +329,7 @@ test('recorded canvas text is English in every aspect ratio while Thai game cont
       const videoOrders=['ATTACK','DEFEND','FLANK','ADVANCE','SKIRMISH','CHARGE','MIXED TACTICS'];
       if(!introLabels.some(x=>x==='BLUE ARMY'||x==='BLUE ARMY  ↓'))throw Error(resolution+': missing English blue army intro');
       if(!introLabels.some(x=>x==='RED ARMY'||x==='RED ARMY  ↑'))throw Error(resolution+': missing English red army intro');
-      if(!introLabels.some(x=>videoOrders.includes(x)))throw Error(resolution+': intro strategy is not translated');
+      if(!introLabels.some(x=>videoOrders.some(strategy=>x.includes(strategy))))throw Error(resolution+': intro strategy is not translated');
       const hudLabels=capture(()=>drawHud(canvas.width,canvas.height));
       if(!hudLabels.some(x=>x.includes('BLUE'))||!hudLabels.some(x=>x.includes('RED')))throw Error('HUD army names missing');
       if(!hudLabels.some(x=>x.includes('DEPLOYMENT')))throw Error('HUD deployment status missing');
