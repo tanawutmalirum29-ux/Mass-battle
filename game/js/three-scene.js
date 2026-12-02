@@ -247,7 +247,7 @@ function createBattle3D() {
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
     gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1);
     return vao;
-  })));
+  }));
   const data=Array.from({length:6},()=>new Float32Array(MAX*8)),counts=new Int32Array(6);
   const shadowProgram=program([
     '#version 300 es','precision highp float;',
