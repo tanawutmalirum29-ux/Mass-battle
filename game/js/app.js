@@ -49,7 +49,8 @@ terrain.width = stains.width = W / 2;
 terrain.height = stains.height = H / 2;
 const ground = terrain.getContext('2d'),
   ink = stains.getContext('2d');
-let cameraStyle = "cinematic",
+let displayMode = '2d',
+  cameraStyle = "cinematic",
   cameraCache = null,
   cameraClock = 0;
 let introEnabled = true,
@@ -201,6 +202,38 @@ function fitArmy() {
   cam.y = f.y;
   cam.z = Math.min(f.z, cameraCap());
   cameraCache = null;
+}
+function setDisplayMode(mode) {
+  if (!['2d','3d'].includes(mode)) return;
+  if (mode==='3d' && !battle3D) {
+    try { battle3D=createBattle3D(); battle3D.fit(); }
+    catch(error) { displayMode='2d'; $('displayMode').value='2d'; notify('เปิด 3D ไม่ได้: '+(error?.message||error)); return; }
+  }
+  displayMode=mode;
+  if(mode==='3d') {
+    battle3D.last=0; battle3D.fit();
+    panMode=true;
+  }
+  else { panMode=false; }
+  cameraCache=null;
+  $('displayMode').value=mode;
+  updateButtons();render(1);
+  notify(mode==='3d'?'3D พร้อมใช้งาน · ลากเพื่อหมุนกล้อง · แตะทหารเพื่อติดตาม':'กลับสู่มุมบน 2D');
+}
+function setView3D(mode) {
+  if(displayMode!=='3d')setDisplayMode('3d');
+  if(displayMode!=='3d'||!battle3D)return;
+  battle3D.setView(mode);
+  $('view3D').value=mode;
+  updateButtons();
+}
+function nextFollow(team=null) {
+  if(displayMode!=='3d')setDisplayMode('3d');
+  if(displayMode!=='3d'||!battle3D)return;
+  battle3D.selectNext(team);
+  battle3D.setView('follow');
+  $('view3D').value='follow';
+  updateButtons();
 }
 function setCameraStyle(v) {
   if (!['cinematic', 'wide', 'close'].includes(v)) return;
@@ -545,6 +578,8 @@ function setIntro(v) {
 function updateButtons() {
   document.body.classList.toggle('battle-active', started && sim.winner === null);
   if ($('cameraStyle')) $('cameraStyle').value = cameraStyle;
+  if ($('displayMode')) $('displayMode').value = displayMode;
+  if ($('view3D') && battle3D) $('view3D').value = battle3D.view;
   refreshDeck();
   if ($("togglePanel")) $("togglePanel").setAttribute("aria-expanded", String(!document.body.classList.contains("collapsed") && (!started || document.body.classList.contains("editor-open") || sim.winner !== null)));
   if ($('outroToggle')) $('outroToggle').textContent = outroEnabled ? 'สรุปผลท้ายคลิป: เปิด' : 'สรุปผลท้ายคลิป: ปิด';
@@ -634,13 +669,15 @@ function loop(now) {
   } else acc = 0;
   let dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')),
     dy = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
-  if (!intro && (dx || dy)) {
+  if (displayMode==='3d' && !intro && (dx || dy) && battle3D) {
+    battle3D.panBy(dx*dt*250,dy*dt*250);
+  } else if (!intro && (dx || dy)) {
     auto = false;
     cam.x += (portrait() ? dy : dx) * dt * 460 / cam.z;
     cam.y += (portrait() ? -dx : dy) * dt * 460 / cam.z;
     updateButtons();
   }
-  if (auto && !intro && (running || !started)) updateAutoCamera(dt, now);
+  if (auto && displayMode==='2d' && !intro && (running || !started)) updateAutoCamera(dt, now);
   cam.x = clamp(cam.x, 0, W);
   cam.y = clamp(cam.y, 0, H);
   updateBattleAudio();
@@ -667,6 +704,10 @@ function canvasPoint(e) {
   };
 }
 function world(p) {
+  if(displayMode==='3d'&&battle3D){
+    const q=portrait()?{x:canvas.width-p.y,y:p.x}:p;
+    return battle3D.groundPoint(q.x,q.y)||{x:-1,y:-1};
+  }
   return {
     x: cam.x + (p.x - viewW() / 2) / cam.z,
     y: cam.y + (p.y - viewH() / 2) / cam.z
@@ -676,6 +717,7 @@ function zoom(f, p = {
   x: viewW() / 2,
   y: viewH() / 2
 }) {
+  if(displayMode==='3d' && battle3D){battle3D.zoom(f);updateButtons();return;}
   let q = world(p);
   auto = false;
   cam.z = clamp(cam.z * f, .10, 4);
@@ -713,6 +755,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (pointers.size > 2) return;
   let mode = e.button !== 0 || panMode || hidden || captureClean || started ? 'pan' : 'paint';
+  if(displayMode==='3d' && started)mode='pan';
   brush = {
     id: e.pointerId,
     mode,
@@ -721,7 +764,9 @@ canvas.addEventListener('pointerdown', e => {
     y: world(p).y,
     stamp: p,
     at: performance.now(),
-    pending: mode === 'paint'
+    pending: mode === 'paint',
+    moved: false,
+    start: p
   };
   if (mode === 'paint' && e.pointerType !== 'touch') {
     stamp(p);
@@ -737,8 +782,8 @@ canvas.addEventListener('pointermove', e => {
       d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y),
       x = (a[0].x + a[1].x) / 2,
       y = (a[0].y + a[1].y) / 2;
-    cam.x -= (x - gesture.x) / cam.z;
-    cam.y -= (y - gesture.y) / cam.z;
+    if(displayMode==='3d'&&battle3D)battle3D.panBy(x-gesture.x,y-gesture.y);
+    else {cam.x -= (x - gesture.x) / cam.z;cam.y -= (y - gesture.y) / cam.z;}
     zoom(d / Math.max(1, gesture.dist), {
       x,
       y
@@ -752,10 +797,16 @@ canvas.addEventListener('pointermove', e => {
   }
   if (!brush || brush.id !== e.pointerId) return;
   if (brush.mode === 'pan') {
-    auto = false;
-    cam.x -= (p.x - brush.p.x) / cam.z;
-    cam.y -= (p.y - brush.p.y) / cam.z;
-    updateButtons();
+    if(Math.hypot(p.x-brush.start.x,p.y-brush.start.y)>9)brush.moved=true;
+    if(displayMode==='3d'&&battle3D) {
+      if(e.shiftKey||pointers.size>=2)battle3D.panBy(p.x-brush.p.x,p.y-brush.p.y);
+      else battle3D.orbit(p.x-brush.p.x,p.y-brush.p.y);
+    }else{
+      auto = false;
+      cam.x -= (p.x - brush.p.x) / cam.z;
+      cam.y -= (p.y - brush.p.y) / cam.z;
+      updateButtons();
+    }
   } else {
     let q = world(p);
     brush.x = q.x;
@@ -775,6 +826,10 @@ canvas.addEventListener('pointermove', e => {
   brush.p = p;
 });
 function endPointer(e) {
+  if(displayMode==='3d'&&battle3D&&brush&&brush.id===e.pointerId&&!brush.moved&&brush.mode==='pan'&&e.type==='pointerup'&&started){
+    const p=portrait()?{x:canvas.width-brush.p.y,y:brush.p.x}:brush.p;
+    if(battle3D.selectAt(p.x,p.y)>=0){$('view3D').value='follow';updateButtons();}
+  }
   if (brush && brush.id === e.pointerId && brush.pending && e.type === 'pointerup') stamp(brush.p);
   pointers.delete(e.pointerId);
   if (pointers.size < 2) gesture = null;
@@ -810,7 +865,9 @@ window.addEventListener('keydown', e => {
   if (k === ' ') start();
   if (k === 'h') hideUI();
   if (k === 'escape') hideUI(false);
-  if (k === 'f') fitArmy();
+  if (k === 'f') {if(displayMode==='3d'&&battle3D)battle3D.fit();else fitArmy();}
+  if (k === 'v') setDisplayMode(displayMode==='2d'?'3d':'2d');
+  if (k === 'c' && displayMode==='3d') nextFollow();
 });
 $('exitClean').onclick = () => {setCaptureClean(false); hideUI(false);};
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -1102,16 +1159,28 @@ function redesignWorkspace() {
   mode.setAttribute('aria-label', 'รูปแบบกล้อง');
   for (const [v, l] of [['cinematic', 'ภาพยนตร์ · เห็นทั้งทัพ'], ['wide', 'มุมกว้าง · ครบทุกยูนิต'], ['close', 'ใกล้จุดปะทะ · อาจตัดขอบ']]) mode.add(new Option(l, v));
   mode.onchange = () => setCameraStyle(mode.value);
+  const display=document.createElement('select');
+  display.id='displayMode';display.setAttribute('aria-label','โหมดการแสดงผล');
+  for(const [v,l] of [['2d','2D · มุมบนคลาสสิก'],['3d','3D · สนามรบสามมิติ']])display.add(new Option(l,v));
+  display.onchange=()=>setDisplayMode(display.value);
+  const view=document.createElement('select');view.id='view3D';view.setAttribute('aria-label','มุมกล้องสามมิติ');
+  for(const [v,l] of [['director','ผู้กำกับ · เปลี่ยนมุมอัตโนมัติ'],['orbit','มุมอิสระ · หมุนได้'],['overhead','มุมสูง · มองทั้งสนาม'],['side','มุมข้าง · เห็นแนวรบ'],['ground','มุมต่ำ · ระดับทหาร'],['follow','ติดตามตัวละคร']])view.add(new Option(l,v));
+  view.onchange=()=>setView3D(view.value);
+  const next=document.createElement('button');next.id='followNext';next.textContent='ติดตามทหารคนถัดไป';
+  next.onclick=()=>nextFollow();
+  const blueFollow=document.createElement('button');blueFollow.id='followBlue';blueFollow.textContent='ติดตามทัพน้ำเงิน';blueFollow.onclick=()=>nextFollow(0);
+  const redFollow=document.createElement('button');redFollow.id='followRed';redFollow.textContent='ติดตามทัพแดง';redFollow.onclick=()=>nextFollow(1);
   const g = document.createElement('div');
   g.className = 'settings-grid';
   for (const el of [...settings.children]) if (el.tagName !== 'P') g.append(el);
   const label = document.createElement('div');
   label.className = 'label';
   label.textContent = 'มุมกล้องและการควบคุม';
-  g.append(label, mode, $('auto'), $('fit'), $('pan'), $('minus'), $('plus'), $('full'), $('reset'), $('clear'));
+  g.append(label,display,view,next,blueFollow,redFollow,mode, $('auto'), $('fit'), $('pan'), $('minus'), $('plus'), $('full'), $('reset'), $('clear'));
+  display.className='wide';view.className='wide';
   const help = document.createElement('small');
   help.id = 'cameraHelp';
-  help.textContent = 'มุมภาพยนตร์ติดตามขอบเขตกองทัพและจุดปะทะ · มุมใกล้ตั้งใจตัดขอบเพื่อเน้นการรบ · ลากหรือใช้สองนิ้วซูมเองได้';
+  help.textContent = '3D: ลากเพื่อหมุนกล้อง · Shift+ลากเพื่อเลื่อน · สองนิ้วซูม · แตะทหารระหว่างรบเพื่อติดตาม · V สลับ 2D/3D · C ติดตามตัวถัดไป';
   g.append(help);
   settings.insertBefore(g, settings.lastElementChild);
   tools.replaceChildren($('start'), $('togglePanel'), $('speed'), $('orientation'));
@@ -1127,6 +1196,7 @@ function redesignWorkspace() {
     });
   };
   tools.append(camBtn);
+  const viewBtn=document.createElement('button');viewBtn.id='quickView';viewBtn.textContent='2D / 3D';viewBtn.onclick=()=>setDisplayMode(displayMode==='2d'?'3d':'2d');tools.append(viewBtn);
   $('togglePanel').textContent = 'จัดทัพ';
   $('togglePanel').onclick = () => {
     const open = getComputedStyle(panel).display !== 'none';

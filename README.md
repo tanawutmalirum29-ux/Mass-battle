@@ -137,3 +137,13 @@ Engine regression ที่รันผ่านแล้วครอบคล�
 | `tests/` | ชุดทดสอบการทำงานและ regression |
 
 มาตรฐานอ้างอิง: [Game development](https://github.com/tanawutmalirum29-ux/SimVerse/blob/main/docs/GAME-DEVELOPMENT.md), [SDK](https://github.com/tanawutmalirum29-ux/SimVerse/blob/main/docs/SDK.md), [Hosted UI](https://github.com/tanawutmalirum29-ux/SimVerse/blob/main/docs/HOSTED-GAME-UI.md), [GitHub Game Library](https://github.com/tanawutmalirum29-ux/SimVerse/blob/main/docs/GITHUB-GAMES.md) และ [Ball Arena](https://github.com/tanawutmalirum29-ux/Ball-Arena) สำหรับรูปแบบการเดินสัญญาณเสียง บาง repository ต้องมีสิทธิ์เข้าถึงก่อนอ่านได้
+
+## v2.1.0 · WebGL2 battlefield and cinematic 3D camera
+
+- Optional **true 3D renderer**, built with offline WebGL2 shaders and instanced low-poly soldiers for all six types; shared deterministic 2D battle simulation, no changes to combat damage or movement.
+- Switch **2D / 3D** without resetting the army, timer or SimVerse recording canvas. If WebGL2 is unavailable, the game stays in 2D.
+- **Director**, orbit, overhead, side-view, ground-level, and individual soldier follow camera. Select a living soldier by tapping while the battle is running, or use the follow-next / blue / red controls.
+- In 3D: drag to orbit, Shift+drag to pan, wheel/pinch to zoom; **V** toggles 2D/3D, **C** follows the next soldier. Choose placement mode from the editor before stamping troops in 3D.
+- Perspective sky and atmospheric distance, directional lighting, colored uniforms, varied weapon meshes, projected terrain, soft ground shadows, shots and magic effects. Geometry detail and resolution are reduced under load.
+- The WebGL scene is drawn into the existing 2D recording canvas. Intro/result, damage numbers, battle HUD, Hosted UI, and WebAudio remain on the original SimVerse interfaces.
+- Runtime requires **WebGL2** for 3D only; 2D mode remains offline and supported on older devices. Dense battles may need automatic quality or lower recording resolution.

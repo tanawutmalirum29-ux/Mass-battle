@@ -177,3 +177,39 @@ test('single-file build opens offline with no runtime network dependencies', { t
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
 });
+
+
+test('3D optional renderer shares simulation state, selects camera and returns to 2D', {timeout: 45000}, async t => {
+  const page=await open(t,{width:960,height:680});
+  await page.evaluate(() => setIntro(false));
+  const before=await page.evaluate(() => ({n:sim.n,counts:[...sim.count],seed:sim.seed}));
+  const outcome=await page.evaluate(() => {
+    const canvasBefore=canvas;
+    setDisplayMode('3d');
+    if(displayMode!=='3d')return {fallback:true};
+    setView3D('side');render(1);
+    const side=battle3D.view;
+    setView3D('ground');render(1);
+    setView3D('follow');render(1);
+    const target=battle3D.selected;
+    const frame=battle3D.canvas.width>0&&battle3D.canvas.height>0;
+    const selected=target>=0&&sim.alive[target]===1;
+    const sameCanvas=canvas===canvasBefore;
+    setDisplayMode('2d');render(1);
+    return {fallback:false,side,target,frame,selected,sameCanvas,mode:displayMode,
+      count:[...sim.count],n:sim.n,seed:sim.seed};
+  });
+  const webgl2 = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+  assert.equal(outcome.fallback, !webgl2, '3D must run when WebGL2 is available');
+  if(!outcome.fallback){
+    assert.equal(outcome.side,'side');
+    assert.equal(outcome.frame,true);
+    assert.equal(outcome.selected,true);
+    assert.equal(outcome.sameCanvas,true);
+    assert.equal(outcome.mode,'2d');
+    assert.deepEqual(outcome.count,before.counts);
+    assert.equal(outcome.n,before.n);
+    assert.equal(outcome.seed,before.seed);
+  }
+  assert.equal(await page.evaluate(() => canvas.getContext('2d')!==null),true);
+});
