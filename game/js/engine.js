@@ -212,7 +212,13 @@ class Battle {
     this.sepY = F();
     this.flash = F();
     this.angle = F();
+    this.previousAngle = F();
     this.attack = F();
+    // Presentation samples these records across fixed ticks, including during pause.
+    this.travel = F();
+    this.previousTravel = F();
+    this.struckAt = F();
+    this.fellAt = F();
     this.homeX = F();
     this.homeY = F();
     this.tactic = B();
@@ -307,8 +313,11 @@ class Battle {
     this.hp[i] = s.hp;
     this.cool[i] = this.rnd() * s.cd;
     this.kx[i] = this.ky[i] = this.sepX[i] = this.sepY[i] = this.flash[i] = this.attack[i] = 0;
+    this.previousTravel[i] = this.travel[i] = 0;
+    this.struckAt[i] = -Infinity;
+    this.fellAt[i] = -Infinity;
     this.velocityX[i] = this.velocityY[i] = 0;
-    this.angle[i] = t ? Math.PI : 0;
+    this.previousAngle[i] = this.angle[i] = t ? Math.PI : 0;
     this.target[i] = -1;
     this.homeX[i] = this.x[i];
     this.homeY[i] = this.y[i];
@@ -368,7 +377,11 @@ class Battle {
         const dx = this.x[i] - this.px[i], dy = this.y[i] - this.py[i];
         this.velocityX[i] = dx / dt;
         this.velocityY[i] = dy / dt;
-        if (dx * dx + dy * dy > .0025) this.movingCount++;
+        const stepSquared = dx*dx + dy*dy;
+        this.previousTravel[i] = this.travel[i];
+        const forward = dx*Math.cos(this.angle[i]) + dy*Math.sin(this.angle[i]);
+        this.travel[i] += Math.sqrt(stepSquared) * (forward < 0 ? -1 : 1);
+        if (stepSquared > .0025) this.movingCount++;
       }
       const t = this.team[i],
         c = (this.x[i] / CELL | 0) + (this.y[i] / CELL | 0) * GW,
@@ -518,6 +531,7 @@ class Battle {
     }
     if (this.hp[i] <= 0) {
       this.alive[i] = 0;
+      this.fellAt[i] = this.time;
       this.count[this.team[i]]--;
       if (this.decal) this.decal(this.x[i], this.y[i], 0, s.r);
       this.particle(this.x[i], this.y[i], 1, this.team[i], s.r);
@@ -599,6 +613,7 @@ class Battle {
         j = this.target[i];
       this.px[i] = x;
       this.py[i] = y;
+      this.previousAngle[i] = this.angle[i];
       this.flash[i] = Math.max(0, this.flash[i] - dt);
       this.cool[i] -= dt;
       this.attack[i] = Math.max(0, this.attack[i] - dt);
@@ -644,6 +659,7 @@ class Battle {
           if (ok) {
             this.cool[i] = s.cd * (.85 + this.rnd() * .3);
             this.attack[i] = .19;
+            this.struckAt[i] = this.time;
           }
         }
         // Orders influence movement, while melee attacks still require actual contact.

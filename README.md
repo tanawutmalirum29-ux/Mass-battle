@@ -1,6 +1,8 @@
 # Mass Battle · SimVerse Edition
 
-**เวอร์ชัน 2.4.0** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
+**เวอร์ชัน 2.5.0** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
+
+ตัวละครทั้ง 6 คลาสใช้โมเดลและท่าทางชุดเดียวกันในมุมบน 2D และสนาม 3D พลธนูดึงสายก่อนปล่อยลูกธนู ยักษ์ยกค้อนแล้วทิ้งน้ำหนัก และจอมเวทยกคทาร่ายผนึกในภารกิจ Death Gate ดูเครื่องแต่งกายของแต่ละฝ่ายได้ในแท็บ **วางทัพเอง** หรือซูมเข้าระหว่างเล่น
 
 พัฒนาต่อจาก `Mass-Battle-SimVerse-v1.6(1).html` โดยแยกระบบรบ การวาด เสียง และการเชื่อมต่อ Studio ออกจากกัน เกมที่พร้อมเปิดอยู่ใน **`game/index.html`** ไม่ต้อง build ก่อนเล่น และไม่ใช้ CDN ฟอนต์ออนไลน์ หรือไฟล์เสียงที่ต้องดาวน์โหลดระหว่างเล่น
 
@@ -12,7 +14,7 @@
 4. แตะภายในสนามหรือปุ่มเปิดเสียงสด หากเบราว์เซอร์ยังรออนุญาตเสียง
 5. ใช้ **หยุด / เล่นต่อ** เพื่อพักเกม และ **เริ่มใหม่** เพื่อคืนกองทัพเดิมพร้อม Seed เดิม
 
-หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.4.0.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
+หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.5.0.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
 
 ## การจัดกองทัพและควบคุม
 
@@ -49,7 +51,7 @@
   "schemaVersion": 1,
   "enabled": true,
   "title": "Mass Battle",
-  "version": "2.0.0",
+  "version": "2.5.0",
   "source": { "type": "directory", "root": "game", "entry": "index.html" }
 }
 ```
@@ -109,8 +111,10 @@ npm run test:browser
 | --- | --- |
 | `npm test` | ชุดทดสอบ Node สำหรับ engine, audio และ integration |
 | `npm run check` | ตรวจ syntax, manifest และไฟล์ที่หน้าเกมอ้างถึง |
-| `npm run build` | รวมเกมเป็น `dist/Mass-Battle-SimVerse-v2.0.0.html` |
+| `npm run build` | รวมเกมเป็น `dist/Mass-Battle-SimVerse-v2.5.0.html` |
 | `npm run test:browser` | ตรวจการเปิดเกมและพฤติกรรมใน Chromium ผ่าน Playwright |
+
+โมเดลและท่าต้นแบบอยู่ใน `game/js/character-models.js` และ `game/js/character-motion.js` หลังแก้งานภาพให้รัน `npm run art` เพื่อสร้างสไปรต์ 16 ทิศทั้งสองทีมใน `game/art/` แล้วรัน `npm run build` เพื่อรวมเกมออฟไลน์
 
 ### หลักฐานตรวจสอบและข้อจำกัด
 

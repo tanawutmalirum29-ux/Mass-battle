@@ -44,59 +44,80 @@ function createBattle3D() {
     return p;
   }
 
-  const common = [
-    '#version 300 es',
-    'precision highp float;',
-    'layout(location=0) in vec3 aPos;',
-    'layout(location=1) in vec3 aNormal;',
-    'layout(location=2) in float aMaterial;',
-    'layout(location=3) in vec4 iPose;',
-    'layout(location=4) in vec4 iState;',
-    'uniform mat4 uVP;',
-    'uniform float uClock;',
-    'out vec3 vNormal;',
-    'out float vMaterial, vTeam, vFlash, vFog;',
-    'void main(){',
-    ' float c=cos(iPose.z),s=sin(iPose.z);',
-    ' vec3 p=aPos;',
-    ' p.z+=sin(uClock*9.0+iPose.x*.37+iPose.y*.21)*iState.z*.38;',
-    ' p.x+=iState.w*p.z*.03;',
-    ' vec3 world=vec3(iPose.xy+vec2(c*p.x-s*p.y,s*p.x+c*p.y),p.z);',
-    ' vNormal=normalize(vec3(c*aNormal.x-s*aNormal.y,s*aNormal.x+c*aNormal.y,aNormal.z));',
-    ' vMaterial=aMaterial; vTeam=iState.x;vFlash=iState.y;',
-    ' gl_Position=uVP*vec4(world,1.0);vFog=gl_Position.w;',
-    '}'
-  ].join('\n');
-  const colorFragment = [
-    '#version 300 es',
-    'precision highp float;',
-    'in vec3 vNormal;',
-    'in float vMaterial,vTeam,vFlash,vFog;',
-    'uniform vec3 uSky;',
-    'out vec4 outColor;',
-    'void main(){',
-    ' vec3 faction=mix(vec3(.24,.57,.91),vec3(.86,.28,.25),step(.5,vTeam));',
-    ' vec3 c=faction;',
-    ' if(vMaterial>7.5)c=faction*.47;',
-    ' else if(vMaterial>6.5)c=vec3(1.0,.65,.21);',
-    ' else if(vMaterial>5.5)c=vec3(.21,.26,.28);',
-    ' else if(vMaterial>4.5)c=vec3(.75,.81,.81);',
-    ' else if(vMaterial>3.5)c=vec3(.80,.65,.38);',
-    ' else if(vMaterial>2.5)c=vec3(.29,.21,.16);',
-    ' else if(vMaterial>1.5)c=vec3(.73,.58,.43);',
-    ' else if(vMaterial>.5)c=vec3(.51,.61,.65);',
-    ' float sun=max(0.,dot(normalize(vNormal),normalize(vec3(-.37,.43,.81))));',
-    ' c*=.32+sun*.86;',
-    ' c+=vec3(.12,.14,.17)*max(0.,dot(vNormal,vec3(.0,.0,1.)));',
-    ' c=mix(c,vec3(1.,.94,.72),clamp(vFlash,0.,1.)*.75);',
-    ' c=mix(c,uSky,smoothstep(1800.,7900.,vFog)*.65);',
-    ' outColor=vec4(pow(c,vec3(.92)),1.);',
-    '}'
-  ].join('\n');
-  const mainProgram = program(common, colorFragment);
-  const mainVP = gl.getUniformLocation(mainProgram, 'uVP');
-  const mainClock = gl.getUniformLocation(mainProgram, 'uClock');
-  const mainSky = gl.getUniformLocation(mainProgram, 'uSky');
+  const mainProgram = program(`#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPosition;
+    layout(location=1) in vec3 aNormal;
+    layout(location=2) in vec2 aSurface; // paint, joint
+    layout(location=3) in vec4 iPose;    // world x, y, heading, fractional frame
+    layout(location=4) in vec4 iState;   // faction, hit flash, radius, opacity
+    uniform mat4 uVP;
+    uniform highp sampler2D uBones;
+    uniform int uPoseBase;
+    out vec3 vNormal, vWorld;
+    flat out int vPaint;
+    out float vFlash, vFog, vOpacity;
+    vec4 poseRow(int column,int frame,float blend) {
+      return mix(texelFetch(uBones,ivec2(column,frame),0),
+                 texelFetch(uBones,ivec2(column,min(frame+1,textureSize(uBones,0).y-1)),0),blend);
+    }
+    void main(){
+      int frame=uPoseBase+int(floor(iPose.w)), joint=3*int(aSurface.y);
+      float blend=fract(iPose.w);
+      vec4 x=poseRow(joint,frame,blend), y=poseRow(joint+1,frame,blend), z=poseRow(joint+2,frame,blend);
+      vec4 local=vec4(aPosition,1.);
+      vec3 p=vec3(dot(x,local),dot(y,local),dot(z,local));
+      mat3 axes=transpose(mat3(x.xyz,y.xyz,z.xyz));
+      vec3 normScale=max(vec3(.001),vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2])));
+      vec3 n=axes*(aNormal/normScale);
+      p.x-=iState.y*p.z*.115;
+      p.z*=1.-iState.y*.065;
+      float c=cos(iPose.z),s=sin(iPose.z);
+      mat2 facing=mat2(c,s,-s,c);
+      vWorld=vec3(iPose.xy,0.)+vec3(facing*p.xy,p.z)*iState.z;
+      vNormal=vec3(facing*n.xy,n.z);
+      vPaint=int(aSurface.x)+int(iState.x)*${FIGURE_COLORS[0].length};
+      vFlash=iState.y;vOpacity=iState.w;
+      gl_Position=uVP*vec4(vWorld,1.);vFog=gl_Position.w;
+    }`, `#version 300 es
+    precision highp float;
+    in vec3 vNormal,vWorld;
+    flat in int vPaint;
+    in float vFlash,vFog,vOpacity;
+    uniform vec3 uSky,uEye,uColors[${FIGURE_COLORS.flat().length}];
+    out vec4 outColor;
+    void main(){
+      if(vOpacity<1. && fract(dot(floor(gl_FragCoord.xy),vec2(.7548777,.5698403)))>vOpacity)discard;
+      vec3 n=normalize(vNormal),eye=normalize(uEye-vWorld);
+      if(dot(n,eye)<0.)n=-n;
+      vec3 sun=normalize(vec3(-.48,.48,.74));
+      float diffuse=max(0.,dot(n,sun)),rim=pow(1.-max(0.,dot(n,eye)),2.5);
+      int paint=vPaint%${FIGURE_COLORS[0].length};
+      vec3 base=uColors[vPaint];
+      float lit=.55+.57*diffuse+.09*n.z;
+      if(paint>=${PAINT.ember})lit=max(lit,1.1);
+      vec3 col=base*lit+vec3(.055,.066,.08)*rim;
+      if(paint>=${PAINT.iron} && paint<=${PAINT.gold}){
+        col+=vec3(.27,.25,.21)*pow(max(0.,dot(n,normalize(sun+eye))),16.);
+      }
+      col=mix(col,vec3(1.,.94,.77),vFlash*.55);
+      outColor=vec4(mix(col,uSky,smoothstep(1800.,7900.,vFog)*.65),1.);
+    }`);
+  const mainVP=gl.getUniformLocation(mainProgram,'uVP'),mainEye=gl.getUniformLocation(mainProgram,'uEye');
+  const mainSky=gl.getUniformLocation(mainProgram,'uSky'),poseBase=gl.getUniformLocation(mainProgram,'uPoseBase');
+  gl.useProgram(mainProgram);
+  const paint=FIGURE_COLORS.flat().flatMap(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255));
+  gl.uniform3fv(gl.getUniformLocation(mainProgram,'uColors[0]'),paint);
+  const poseTexture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,poseTexture);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const poses=new Float32Array(TYPES.length*figureFrameCount*JOINT_COUNT*12);
+  for(let k=0;k<TYPES.length;k++)poses.set(figurePoseTable(k).flat(2),k*figureFrameCount*JOINT_COUNT*12);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,JOINT_COUNT*3,TYPES.length*figureFrameCount,0,gl.RGBA,gl.FLOAT,poses);
+  gl.uniform1i(gl.getUniformLocation(mainProgram,'uBones'),0);
 
   const skyProgram = program([
     '#version 300 es','precision highp float;',
@@ -147,135 +168,49 @@ function createBattle3D() {
   ]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
 
-  // Geometry uses local +X as the direction a unit faces and +Z as height.
-  // Each soldier is a real lit 3D mesh: legs, torso, head and type-specific gear.
-  function geometry(kind,compact) {
-    const v=[];
-    function tri(a,b,c,n,m) {
-      for (const p of [a,b,c]) v.push(p[0],p[1],p[2],n[0],n[1],n[2],m);
+  const shadowProgram=program(`#version 300 es
+    precision highp float;
+    layout(location=0) in vec2 local;
+    layout(location=3) in vec4 pose;
+    layout(location=4) in vec4 state;
+    uniform mat4 uVP;
+    out vec2 uv;out float opacity;
+    void main(){uv=local;opacity=state.w;
+      vec2 xy=pose.xy+state.z*(local*vec2(1.40,1.09)+vec2(.15,-.11));
+      gl_Position=uVP*vec4(xy,.13,1.);
+    }`, `#version 300 es
+    precision highp float;
+    in vec2 uv;in float opacity;out vec4 color;
+    void main(){color=vec4(.055,.065,.075,(1.-smoothstep(.16,1.,length(uv)))*.36*opacity);}`);
+  const shadowVP=gl.getUniformLocation(shadowProgram,'uVP');
+  const shadowQuad=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,shadowQuad);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+  function instanceAttributes(buffer){
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    for(let i=0;i<2;i++){
+      gl.enableVertexAttribArray(3+i);gl.vertexAttribPointer(3+i,4,gl.FLOAT,false,32,16*i);
+      gl.vertexAttribDivisor(3+i,1);
     }
-    function cube(x,y,z,w,d,h,material) {
-      const faces=[
-        [[1,0,0], [[1,-1,-1],[1,1,-1],[1,1,1],[1,-1,1]]],
-        [[-1,0,0],[[-1,1,-1],[-1,-1,-1],[-1,-1,1],[-1,1,1]]],
-        [[0,1,0],[[1,1,-1],[-1,1,-1],[-1,1,1],[1,1,1]]],
-        [[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]],
-        [[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],
-        [[0,0,-1],[[-1,1,-1],[1,1,-1],[1,-1,-1],[-1,-1,-1]]]
-      ];
-      for(const [n,q] of faces) {
-        const pp=q.map(p=>[x+p[0]*w*.5,y+p[1]*d*.5,z+p[2]*h*.5]);
-        tri(pp[0],pp[1],pp[2],n,material);tri(pp[0],pp[2],pp[3],n,material);
-      }
-    }
-    function rod(a,b,r,material,sides=6) {
-      const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
-      const length=Math.hypot(...d)||1,dir=d.map(n=>n/length);
-      let cross=[-dir[1],dir[0],0],m=Math.hypot(...cross);
-      if(m<.01) {cross=[1,0,0];m=1;}
-      cross=cross.map(n=>n/m);
-      const other=[dir[1]*cross[2]-dir[2]*cross[1],dir[2]*cross[0]-dir[0]*cross[2],dir[0]*cross[1]-dir[1]*cross[0]];
-      for(let i=0;i<sides;i++){
-        let t=i*Math.PI*2/sides, u=(i+1)*Math.PI*2/sides;
-        let normal=(angle)=>cross.map((e,j)=>e*Math.cos(angle)+other[j]*Math.sin(angle));
-        const n0=normal(t),n1=normal(u),c0=a.map((x,j)=>x+n0[j]*r),c1=a.map((x,j)=>x+n1[j]*r),
-          d0=b.map((x,j)=>x+n0[j]*r),d1=b.map((x,j)=>x+n1[j]*r);
-        tri(c0,d0,d1,n0,material);tri(c0,d1,c1,n1,material);
-      }
-    }
-    function head(x,y,z,rad,mat) {
-      const top=[x,y,z+rad], bottom=[x,y,z-rad], ring=[];
-      for(let i=0;i<8;i++){let a=i*Math.PI/4;ring.push([x+rad*Math.cos(a),y+rad*Math.sin(a),z]);}
-      for(let i=0;i<8;i++){let a=ring[i],b=ring[(i+1)%8],n=[(a[0]+b[0]-2*x)/(rad*2),(a[1]+b[1]-2*y)/(rad*2),.6];tri(top,a,b,n,mat);tri(bottom,b,a,[n[0],n[1],-.6],mat);}
-    }
-    const r=TYPES[kind].r;
-    cube(-r*.17,-r*.34,r*.62,r*.48,r*.52,r*1.04,kind===0?2:kind===4?3:6);
-    cube(-r*.17,r*.34,r*.62,r*.48,r*.52,r*1.04,kind===0?2:kind===4?3:6);
-    cube(0,0,r*1.71,r*1.28,r*1.13,r*1.40,0);
-    cube(-r*.05,-r*.82,r*1.72,r*.44,r*.43,r*1.20,kind===0?2:1);
-    cube(-r*.05,r*.82,r*1.72,r*.44,r*.43,r*1.20,kind===0?2:1);
-    head(r*.06,0,r*2.85,r*.54,kind===0?2:kind===4?3:2);
-    if(!compact) {
-      cube(r*.03,0,r*3.25,r*.91,r*.89,r*.27,kind===1?1:kind===5?6:0);
-      cube(r*.24,-r*.1,r*1.84,r*.55,r*.57,r*.31,kind===1?1:0);
-      if(kind===1) {
-        cube(r*.40,r*.83,r*1.67,r*.24,r*.94,r*1.36,8);
-        cube(r*.54,r*.83,r*1.67,r*.10,r*.75,r*.78,1);
-        rod([r*.31,-r*.96,r*1.6],[r*2,-r*.96,r*1.8],r*.105,4);
-      } else if(kind===2) {
-        rod([-r*.84,-r*.82,r*1.7],[r*3.4,-r*.82,r*2],r*.095,3);
-        rod([r*3.26,-r*.82,r*2],[r*3.75,-r*.82,r*2.02],r*.22,4);
-      } else if(kind===3) {
-        rod([r*.30,-r*.75,r*.9],[r*.60,-r*.75,r*2.65],r*.09,3);
-        rod([r*.60,-r*.75,r*2.65],[r*.88,-r*.75,r*1.75],r*.075,3);
-        rod([r*.88,-r*.75,r*1.75],[r*.30,-r*.75,r*.9],r*.042,4);
-        cube(r*.48,r*.77,r*1.6,r*.57,r*.42,r*1.04,3);
-      } else if(kind===4) {
-        cube(0,0,r*1.72,r*1.48,r*1.38,r*1.42,8);
-        head(r*.11,0,r*3.03,r*.64,2);
-        rod([r*.2,r*.95,r*1.6],[r*2.35,r*1.09,r*2],r*.22,3);
-        cube(r*2.3,r*1.09,r*2,r*.92,r*.61,r*.72,4);
-      } else if(kind===5) {
-        rod([-r*.2,-r*.93,r*.5],[r*.88,-r*.93,r*3.45],r*.12,3);
-        head(r*.88,-r*.93,r*3.45,r*.32,7);
-        cube(-r*.06,0,r*2.52,r*1.29,r*1.26,r*.37,6);
-      } else {
-        cube(r*.36,-r*.79,r*1.7,r*.37,r*.45,r*.55,2);
-      }
-    } else if(kind===2 || kind===1) {
-      rod([r*.36,-r*.72,r*1.65],[r*(kind===2?2.8:1.7),-r*.72,r*1.82],r*.105,4);
-    } else if(kind===4) {
-      cube(r*1.15,r*.9,r*1.72,r*1.1,r*.6,r*.85,3);
-    } else if(kind===5) {
-      rod([r*.14,-r*.87,r*.6],[r*.6,-r*.87,r*3.25],r*.10,3);
-    }
-    return new Float32Array(v);
   }
-  const models=Array.from({length:6},(_,type)=>[geometry(type,true),geometry(type,false)]);
-  const instanceBuffers=Array.from({length:6},()=>gl.createBuffer());
-  const modelsVAO=models.map((pair,type)=>pair.map(mesh=>{
-    const vao=gl.createVertexArray(),vbo=gl.createBuffer();
+  const batches=TYPES.map((_,kind)=>[0,1,2].map(detail=>{
+    const mesh=makeFigureMesh(kind,detail),vao=gl.createVertexArray(),instances=gl.createBuffer();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
-    gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);
     for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);
-    gl.vertexAttribPointer(1,3,gl.FLOAT,false,28,12);
-    gl.vertexAttribPointer(2,1,gl.FLOAT,false,28,24);
-    gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuffers[type]);
-    gl.bufferData(gl.ARRAY_BUFFER,MAX*8*4,gl.DYNAMIC_DRAW);
-    gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
-    gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1);
-    return vao;
+    gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,3,gl.FLOAT,false,32,12);
+    gl.vertexAttribPointer(2,2,gl.FLOAT,false,32,24);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+    instanceAttributes(instances);
+    const shadow=gl.createVertexArray();
+    gl.bindVertexArray(shadow);gl.bindBuffer(gl.ARRAY_BUFFER,shadowQuad);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);instanceAttributes(instances);
+    return {kind,vao,shadow,instances,indexCount:mesh.indices.length,count:0,capacity:0,data:new Float32Array(0)};
   }));
-  const data=Array.from({length:6},()=>new Float32Array(MAX*8)),counts=new Int32Array(6);
-  const shadowProgram=program([
-    '#version 300 es','precision highp float;',
-    'layout(location=0) in vec2 aPos;',
-    'layout(location=3) in vec4 iPose;',
-    'layout(location=4) in vec4 iState;',
-    'uniform mat4 uVP;uniform float uSize;',
-    'out vec2 vUV;',
-    'void main(){vUV=aPos;vec2 p=iPose.xy+aPos*uSize;',
-    'gl_Position=uVP*vec4(p,.13,1.);}'
-  ].join('\n'),[
-    '#version 300 es','precision highp float;',
-    'in vec2 vUV;out vec4 outColor;',
-    'void main(){float d=length(vUV);float a=(1.-smoothstep(.18,1.,d))*.32;',
-    'outColor=vec4(.05,.065,.07,a);}'
-  ].join('\n'));
-  const shadowVP=gl.getUniformLocation(shadowProgram,'uVP'),shadowSize=gl.getUniformLocation(shadowProgram,'uSize');
-  const quad=new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]);
-  const shadowVAOs=Array.from({length:6},(_,type)=>{
-    const vao=gl.createVertexArray(),buffer=gl.createBuffer();
-    gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    gl.bufferData(gl.ARRAY_BUFFER,quad,gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-    gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuffers[type]);
-    gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,32,0);gl.vertexAttribDivisor(3,1);
-    gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.FLOAT,false,32,16);gl.vertexAttribDivisor(4,1);
-    return vao;
-  });
+  const allBatches=batches.flat();
+
   const particleProgram=program([
     '#version 300 es','precision highp float;',
     'layout(location=0) in vec4 aPosSize;',
@@ -610,42 +545,51 @@ function createBattle3D() {
       gl.useProgram(floorProgram);gl.bindVertexArray(floorVAO);
       gl.uniformMatrix4fv(floorVP,false,this.vp);gl.uniform1i(floorTheme,themeName==='snow'?2:themeName==='sand'?1:0);
       gl.uniform3fv(floorSky,sky);gl.drawArrays(gl.TRIANGLES,0,6);
-      counts.fill(0);
+      const time=figureTime(sim,alpha,resultElapsed), vp=this.vp;
+      for(const batch of allBatches)batch.count=0;
       for(let i=0;i<sim.n;i++){
-        if(!sim.alive[i])continue;
-        const type=sim.type[i],index=counts[type]++*8,a=data[type];
-        a[index]=sim.px[i]+(sim.x[i]-sim.px[i])*alpha;
-        a[index+1]=sim.py[i]+(sim.y[i]-sim.py[i])*alpha;
-        a[index+2]=sim.angle[i]||0;a[index+3]=0;
-        a[index+4]=sim.team[i];
-        a[index+5]=Math.min(1,sim.flash[i]*7);
-        a[index+6]=running&&Math.abs(sim.x[i]-sim.px[i])+Math.abs(sim.y[i]-sim.py[i])>.1?1:0;
-        a[index+7]=sim.attack[i]*3;
-      }
-      for(let k=0;k<6;k++){
-        if(!counts[k])continue;
-        gl.bindBuffer(gl.ARRAY_BUFFER,instanceBuffers[k]);
-        gl.bufferSubData(gl.ARRAY_BUFFER,0,data[k].subarray(0,counts[k]*8));
+        const k=sim.type[i],r=TYPES[k].r;
+        if(!sim.alive[i]&&time-sim.fellAt[i]>=FIGURE_FALL_TIME[k])continue;
+        const blend=sim.alive[i]?alpha:1;
+        const x=sim.px[i]+(sim.x[i]-sim.px[i])*blend, y=sim.py[i]+(sim.y[i]-sim.py[i])*blend;
+        const mid=r*1.65, depth=vp[3]*x+vp[7]*y+vp[11]*mid+vp[15];
+        const margin=r*4.5, clipX=vp[0]*x+vp[4]*y+vp[8]*mid+vp[12];
+        const clipY=vp[1]*x+vp[5]*y+vp[9]*mid+vp[13];
+        if(depth+margin<1 || Math.abs(clipX)>depth+margin*(1+2*h/w) || Math.abs(clipY)>depth+margin*3)continue;
+        const pixels=r*3.5*.866*h/Math.max(1,depth);
+        const detail=pixels<(lowDetail?13:9)?0:pixels<(lowDetail?52:26)?1:2;
+        const batch=batches[k][detail],index=batch.count*8;
+        if(index===batch.data.length){
+          const grown=new Float32Array(Math.min(MAX*8,Math.max(64*8,index*2)));
+          grown.set(batch.data);batch.data=grown;
+        }
+        const frame=sampleFigure(sim,i,time,alpha);
+        if(frame<0)continue;
+        const data=batch.data;
+        data[index]=x;data[index+1]=y;data[index+2]=figureHeading(sim,i,blend);data[index+3]=frame;
+        data[index+4]=sim.team[i];data[index+5]=sim.alive[i]?Math.min(1,sim.flash[i]/.12):0;
+        data[index+6]=r;
+        data[index+7]=sim.alive[i]?1:clamp((1-(time-sim.fellAt[i])/FIGURE_FALL_TIME[k])*4,0,1);
+        batch.count++;
       }
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
-      gl.useProgram(shadowProgram);gl.uniformMatrix4fv(shadowVP,false,this.vp);
-      for(let k=0;k<6;k++){
-        if(!counts[k])continue;
-        gl.uniform1f(shadowSize,TYPES[k].r*1.95);
-        gl.bindVertexArray(shadowVAOs[k]);gl.drawArraysInstanced(gl.TRIANGLES,0,6,counts[k]);
+      gl.useProgram(shadowProgram);gl.uniformMatrix4fv(shadowVP,false,vp);
+      for(const batch of allBatches){
+        if(!batch.count)continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER,batch.instances);
+        if(batch.capacity<batch.data.byteLength){
+          batch.capacity=batch.data.byteLength;gl.bufferData(gl.ARRAY_BUFFER,batch.capacity,gl.DYNAMIC_DRAW);
+        }
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,batch.data,0,batch.count*8);
+        gl.bindVertexArray(batch.shadow);gl.drawArraysInstanced(gl.TRIANGLES,0,6,batch.count);
       }
-      gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);
-      gl.disable(gl.CULL_FACE); // Primitive box winding varies; keep every lit face visible.
-      gl.useProgram(mainProgram);
-      gl.uniformMatrix4fv(mainVP,false,this.vp);
-      gl.uniform1f(mainClock,sim.time);
-      gl.uniform3fv(mainSky,sky);
-      const simple=lowDetail||sim.count[0]+sim.count[1]>2800||this.distance>2400;
-      for(let k=0;k<6;k++){
-        if(!counts[k])continue;
-        const detail=simple?0:1;
-        gl.bindVertexArray(modelsVAO[k][detail]);
-        gl.drawArraysInstanced(gl.TRIANGLES,0,models[k][detail].length/7,counts[k]);
+      gl.depthMask(true);gl.disable(gl.BLEND);
+      gl.useProgram(mainProgram);gl.bindTexture(gl.TEXTURE_2D,poseTexture);
+      gl.uniformMatrix4fv(mainVP,false,vp);gl.uniform3fv(mainSky,sky);gl.uniform3fv(mainEye,this.lastPose.eye);
+      for(const batch of allBatches){
+        if(!batch.count)continue;
+        gl.uniform1i(poseBase,batch.kind*figureFrameCount);gl.bindVertexArray(batch.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES,batch.indexCount,gl.UNSIGNED_SHORT,0,batch.count);
       }
       // Animated shots and impacts share the same simulation time as the 2D view.
       let pn=0;
@@ -658,8 +602,11 @@ function createBattle3D() {
       let s=sim.shots.a;
       for(let i=0;i<sim.shots.n;i++){
         const f=Math.min(1,Math.max(0,(s.age[i]-(!running?0:DT*(1-alpha)))/Math.max(.01,s.dur[i])));
-        const x=s.sx[i]+(s.tx[i]-s.sx[i])*f,y=s.sy[i]+(s.ty[i]-s.sy[i])*f;
-        const z=13+Math.sin(f*Math.PI)*(s.kind[i]===1?38:27);
+        const release=FIGURE_RELEASE[s.kind[i]], dx=s.tx[i]-s.sx[i],dy=s.ty[i]-s.sy[i];
+        const carry=(1-f)/(Math.hypot(dx,dy)||1);
+        const x=s.sx[i]+dx*f+(dx*release[0]-dy*release[1])*carry;
+        const y=s.sy[i]+dy*f+(dy*release[0]+dx*release[1])*carry;
+        const z=release[2]*(1-f)+(s.kind[i]===1?6:2)*f+Math.sin(f*Math.PI)*(s.kind[i]===1?38:27);
         if(s.kind[i]===1){
           add(x,y,z,21,1,.86,.53,.94);
           add(x+(s.sx[i]-s.tx[i])*.020,y+(s.sy[i]-s.ty[i])*.020,z,13,.87,.87,.73,.5);

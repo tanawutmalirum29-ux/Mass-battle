@@ -52,7 +52,7 @@ class DeathGateMission {
       const x=c.gateX+22+b.rnd()*Math.min(112,this.spawned< c.initial?112:42);
       if(!b.add(1,0,x,c.gateY+offset))break;
       this.runner[i]=this.spawned%5===4?1:0;
-      b.angle[i]=0;
+      b.previousAngle[i]=b.angle[i]=0;
       this.spawned++;
     }
   }

@@ -649,6 +649,7 @@ function updateButtons() {
   $('speed').value = String(speed);
   $('blue').classList.toggle('active', selectedTeam === 0);
   $('red').classList.toggle('active', selectedTeam === 1);
+  if ($('editorPage1')?.hidden === false) drawPickerFigures(selectedTeam);
   for (let i = 0; i < 6; i++) $('unit' + i).classList.toggle('active', i === selectedType);
 }
 function updateBattleAudio() {
@@ -1214,7 +1215,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.3.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.5.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   top.append(show);
   show.textContent = 'ซ่อน UI';
