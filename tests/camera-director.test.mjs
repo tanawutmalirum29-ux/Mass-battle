@@ -92,3 +92,48 @@ test('director balances shots for a quiet approach and uses real projectile acti
  const ranged=battleFilmChooseShot(bounds,{intensity:8,impact:0,shots:35},'side',20,[]);
  assert.equal(ranged,'projectile');
 });
+
+test('portrait establishing shot is closer and lower; explicit overhead and landscape are unchanged',()=>{
+  const b=battle();
+  b.x=Float32Array.from([1760,1860,2140,2240]);b.y=Float32Array.from([1220,1380,1220,1380]);
+  b.type=Uint8Array.from([1,1,1,1]);
+  const bounds=battleFilmBounds(b),aspect=9/16;
+  const old=battleFilmPlan(bounds,aspect,'establish',b,-1,false);
+  const now=battleFilmPlan(bounds,aspect,'establish',b);
+  assert.equal(old.pitch,1.21);
+  assert.equal(now.pitch,1.07);
+  assert.ok(now.distance<=old.distance*.92,'portrait opening is noticeably closer');
+  assert.ok(now.distance>=old.distance*.80-1e-6,'dolly is limited to 20 percent');
+  for(const a of [1,16/9]){
+    const p=battleFilmPlan(bounds,a,'establish',b);
+    assert.equal(p.pitch,1.21);assert.equal(p.distance,battleFilmDistance(bounds,a)*1.02);
+  }
+  assert.equal(battleFilmPlan(bounds,aspect,'aftermath',b).pitch,1.21);
+});
+
+test('tilted portrait overview retains padded formations and giant height inside the perspective frame',()=>{
+  const b=battle();
+  for(const positions of [
+    [[1750,2250,1750,2250],[1200,1200,1400,1400]],
+    [[600,3400,600,3400],[300,300,2300,2300]],
+    [[1950,2050,1980,2020],[420,420,2180,2180]]
+  ]){
+    b.x=Float32Array.from(positions[0]);b.y=Float32Array.from(positions[1]);
+    const bounds=battleFilmBounds(b);
+    for(const aspect of [9/16,4/5]){
+      const p=battleFilmPlan(bounds,aspect,'establish',b);
+      const cy=Math.cos(p.yaw),sy=Math.sin(p.yaw),cp=Math.cos(p.pitch),sp=Math.sin(p.pitch);
+      const pad=Math.max(0,bounds.modelRadius*3-20)+4;
+      for(const x of [bounds.x0-pad,bounds.x1+pad])
+        for(const y of [bounds.y0-pad,bounds.y1+pad])
+          for(const z of [0,bounds.modelRadius*4.6]){
+            const dx=x-p.target[0],dy=y-p.target[1],dz=z-p.target[2],along=dx*cy+dy*sy;
+            const depth=p.distance-along*cp-dz*sp;
+            const ndcX=(-dx*sy+dy*cy)/(depth*Math.tan(Math.PI/6)*aspect);
+            const ndcY=(-along*sp+dz*cp)/(depth*Math.tan(Math.PI/6));
+            assert.ok(depth>0&&Math.abs(ndcX)<=.880001&&Math.abs(ndcY)<=.880001,
+              'all padded corners stay in the safe portrait frame');
+          }
+    }
+  }
+});
