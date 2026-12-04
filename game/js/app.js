@@ -60,6 +60,7 @@ let introEnabled = true,
   captureClean = false,
   resultElapsed = 0,
   outroEnabled = true;
+let storySelected = false;
 let running = false,
   started = false,
   speed = 1,
@@ -289,11 +290,11 @@ function updateAutoCamera(dt, now) {
       x += clamp((sim.hotX - x) * .22, -maxX * .6, maxX * .6);
       y += clamp((sim.hotY - y) * .22, -maxY * .6, maxY * .6);
     }
-    cameraCache = {
-      x,
-      y,
-      z
-    };
+    const cue = sim.story?.cameraCue(sim);
+    if (cue && cameraStyle !== 'wide') {
+      x=cue.x; y=cue.y; z=Math.min(cameraCap()*1.1,Math.max(z,Math.min(viewW()/520,viewH()/330)));
+    }
+    cameraCache = { x, y, z };
   }
   const f = cameraCache,
     k = 1 - Math.exp(-dt * 2.2),
@@ -321,7 +322,10 @@ function resetWorld() {
   sim.damageNumbers = damageNumbers;
   ink.clearRect(0, 0, stains.width, stains.height);
   arrowN = arrowHead = 0;
-  for (const p of plan) sim.formation(...p);
+  if (storySelected) {
+    // Preserve the recording canvas, audio stream and the chosen seed on restart.
+    sim.story = new DeathGateMission(sim);
+  } else for (const p of plan) sim.formation(...p);
   sim.rebuild();
   sim.captureDeployment();
   if (quality === 'auto') low = sim.n > 3500;
@@ -329,6 +333,7 @@ function resetWorld() {
   render(1);
 }
 function deploy(t, k, n, x, y, shape) {
+  if (storySelected) { notify('ฉากเนื้อเรื่องใช้กองทัพเฉพาะ · เลือกฉากปกติหรือสร้างกองทัพใหม่'); return; }
   if (running || started) {
     notify("เริ่มรบแล้ว · กดเริ่มใหม่ก่อนจัดทัพ");
     return;
@@ -355,6 +360,7 @@ function deploy(t, k, n, x, y, shape) {
   notify(`${fmt(n)} ${TYPES[k].name} · ${t ? 'ทัพแดง' : 'ทัพน้ำเงิน'} พร้อมแล้ว`);
 }
 function preset(i) {
+  storySelected = false;
   let p = PRESETS[i];
   for (let t = 0; t < 2; t++) {
     teamOrders[t] = "auto";
@@ -384,7 +390,18 @@ function preset(i) {
   syncBuilder();
   notify(p[0] + ' · พร้อมรบ');
 }
+function selectDeathGate() {
+  storySelected = true;
+  const c=DEATH_GATE;
+  plan=[[0,4,1,c.giantX,c.gateY,'block'],[0,1,12,c.mageX-80,c.gateY,'block'],[0,5,1,c.mageX,c.gateY,'block'],[1,0,c.total,c.gateX,c.gateY,'block']];
+  resetWorld();fitArmy();syncBuilder();
+  setAutoCamera(true);
+  if(battle3D?.ready)setDisplayMode('3d');
+  setView3D('director');
+  notify('ศึกปิดประตูมรณะ · คุ้มกันจอมเวทจนผนึกครบสามวง');
+}
 function canContinueBattle() {
+  if (sim.story) return sim.winner === null && !!sim.alive[sim.story.mage];
   return sim.winner === null && ((sim.count[0] > 0 && sim.count[1] > 0) ||
     (started && sim.shots.n > 0));
 }
@@ -467,6 +484,7 @@ function generateArmies() {
       j += n;
     }
   }
+  storySelected = false;
   plan = draft;
   resetWorld();
   fitArmy();
@@ -609,7 +627,7 @@ function updateButtons() {
   if ($("togglePanel")) $("togglePanel").setAttribute("aria-expanded", String(!document.body.classList.contains("collapsed") && (!started || document.body.classList.contains("editor-open") || sim.winner !== null)));
   if ($('outroToggle')) $('outroToggle').textContent = outroEnabled ? 'สรุปผลท้ายคลิป: เปิด' : 'สรุปผลท้ายคลิป: ปิด';
   $('orientation').textContent = canvas.width === canvas.height ? '1:1 □' : portrait() ? canvas.height / canvas.width < 1.5 ? '4:5 ↕' : '9:16 ↕' : '16:9 ↔';
-  $('directionNote').textContent = portrait() ? 'น้ำเงินอยู่ด้านบน ↓ · แดงอยู่ด้านล่าง ↑' : 'น้ำเงินอยู่ด้านซ้าย → · แดงอยู่ด้านขวา ←';
+  $('directionNote').textContent = sim.story ? 'คุ้มกันจอมเวท · ปิดประตูให้ครบ 3 วง' : portrait() ? 'น้ำเงินอยู่ด้านบน ↓ · แดงอยู่ด้านล่าง ↑' : 'น้ำเงินอยู่ด้านซ้าย → · แดงอยู่ด้านขวา ←';
   $('introToggle').textContent = introEnabled ? 'ฉากเปิด: เปิด' : 'ฉากเปิด: ปิด';
   $('introToggle').classList.toggle('active', introEnabled);
   $('start').textContent = running ? 'หยุดชั่วคราว' : sim.winner !== null ? 'เล่นใหม่' : started ? 'เล่นต่อ' : 'เริ่มรบ';
@@ -623,8 +641,8 @@ function updateButtons() {
   $('pan').classList.toggle('active', panMode);
   $('hud').textContent = hud ? 'ข้อมูลในภาพ: เปิด' : 'ข้อมูลในภาพ: ปิด';
   $('numbers').textContent = damageNumbers ? 'เลขความเสียหาย: เปิด' : 'เลขความเสียหาย: ปิด';
-  $('undo').disabled = started || !plan.length;
-  $('deploy').disabled = started;
+  $('undo').disabled = storySelected || started || !plan.length;
+  $('deploy').disabled = storySelected || started;
   $('start').disabled = sim.winner === null && !canContinueBattle();
   $('coach')?.classList.toggle('dismissed', started || hidden || captureClean);
   $('exitClean').hidden = !captureClean;
@@ -688,7 +706,7 @@ function loop(now) {
         running = false;
         acc = 0;
         resultElapsed = 0;
-        fitArmy();
+        if(!sim.story)fitArmy();
         updateButtons();
         break;
       }
@@ -987,6 +1005,11 @@ for (const [label, modes, counts] of [['หัวลูกศร vs กำแพ
   };
   $('presets').append(b);
 }
+{
+  const b=document.createElement('button');
+  b.id='deathGatePreset'; b.textContent='🎬 ศึกปิดประตูมรณะ · Story Battle';
+  b.onclick=selectDeathGate; $('presets').append(b);
+}
 $('blue').onclick = () => {
   selectedTeam = 0;
   updateButtons();
@@ -997,7 +1020,7 @@ $('red').onclick = () => {
 };
 $('deploy').onclick = () => deploy(selectedTeam, selectedType, +$('amount').value, selectedTeam ? W * .70 : W * .30, H / 2, $('shape').value);
 $('undo').onclick = () => {
-  if (!started && plan.length) {
+  if (!storySelected && !started && plan.length) {
     plan.pop();
     resetWorld();
     syncBuilder();
@@ -1009,6 +1032,7 @@ $('reset').onclick = () => {
   notify('คืนกองทัพเดิมแล้ว');
 };
 $('clear').onclick = () => {
+  storySelected = false;
   plan = [];
   resetWorld();
   fit();
@@ -1178,7 +1202,7 @@ function refreshDeck() {
   if (!$('liveBlue')) return;
   $('liveBlue').textContent = 'น้ำเงิน ' + fmt(sim.count[0]);
   $('liveRed').textContent = fmt(sim.count[1]) + ' แดง';
-  $('liveState').textContent = sim.winner !== null ? 'จบการแข่งขัน' : intro ? 'ฉากเปิด' : running ? 'กำลังรบ' : started ? 'หยุดพัก' : 'จัดกองทัพ';
+  $('liveState').textContent = sim.story ? 'ผนึก '+sim.story.rings+'/3 · ซอมบี้ '+sim.story.spawned+'/'+sim.story.config.total : sim.winner !== null ? 'จบการแข่งขัน' : intro ? 'ฉากเปิด' : running ? 'กำลังรบ' : started ? 'หยุดพัก' : 'จัดกองทัพ';
   const n = sim.count[0] + sim.count[1];
   $('liveMeter').firstChild.style.width = (n ? 100 * sim.count[0] / n : 50) + '%';
 }

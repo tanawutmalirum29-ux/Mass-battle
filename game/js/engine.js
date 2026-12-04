@@ -247,6 +247,7 @@ class Battle {
     this.reset();
   }
   reset() {
+    this.story = null;
     this.n = 0;
     this.alive.fill(0);
     this.count.fill(0);
@@ -495,6 +496,7 @@ class Battle {
       brace = this.tactic[i] === 1 && this.type[i] === 2 ? .82 : 1,
       dmg = d * (1 - s.armor) * brace;
     this.hp[i] -= dmg;
+    this.story?.onHit(this, i);
     this.flash[i] = .12;
     const resist = this.type[i] === 2 ? .35 : this.type[i] === 4 ? .16 : 1;
     const bracePush = this.tactic[i] === 1 ? .55 : 1;
@@ -583,7 +585,9 @@ class Battle {
     }
     this.tick++;
     this.time += dt;
+    this.story?.beforeTick(this, dt);
     this.rebuild();
+    this.story?.prepare(this);
     this.hotN = 0;
     for (let order = 0; order < this.n; order++) {
       let i = this.tick % 2 ? order : this.n - 1 - order;
@@ -605,6 +609,8 @@ class Battle {
         j = this.find(i);
         this.target[i] = j;
       }
+      const intent = this.story?.intent(this, i, j);
+      if (intent && intent.target !== undefined) j = intent.target;
       let vx = 0,
         vy = 0;
       if (j >= 0 && this.alive[j]) {
@@ -625,7 +631,10 @@ class Battle {
         }
         if (dist <= reach && this.cool[i] <= 0 && (!s.kind || dist > s.range * .20)) {
           let ok = true;
-          if (s.kind) ok = this.shoot(i, j);else if (this.type[i] === 4) this.blast(x + ux * 19, y + uy * 19, t, 59, s.dmg, 205, 0);else {
+          if (s.kind) ok = this.shoot(i, j);else if (this.type[i] === 4) {
+            this.blast(x + ux * 19, y + uy * 19, t, 59, s.dmg, 205, 0);
+            this.story?.onSlam(this, i);
+          } else {
             const charge = tactic === 5 && !this.charged[i] && Math.abs(x - this.homeX[i]) > 65;
             this.hit(j, s.dmg * (charge ? 1.25 : 1), ux, uy, charge ? 76 : 34, t);
             this.charged[i] = 1;
@@ -638,7 +647,7 @@ class Battle {
           }
         }
         // Orders influence movement, while melee attacks still require actual contact.
-        if (tactic === 1) {
+        if (!this.story && tactic === 1) {
           const hx = this.homeX[i] - x,
             hy = this.homeY[i] - y,
             leash = s.kind ? 75 : 42;
@@ -652,7 +661,7 @@ class Battle {
               vx = vy = 0;
             }
           }
-        } else if (tactic === 2 && !s.kind && this.route[i] < 2) {
+        } else if (!this.story && tactic === 2 && !s.kind && this.route[i] < 2) {
           const dir = t ? -1 : 1,
             wing = this.homeY[i] < this.spawnCY[t] ? -1 : 1,
             edge = clamp(this.spawnCY[1 - t] + wing * (this.spawnHalfY[1 - t] + 130), 50, H - 50);
@@ -665,7 +674,7 @@ class Battle {
             vx = (wx - x) / d * s.speed;
             vy = (wy - y) / d * s.speed;
           }
-        } else if ((tactic === 3 || tactic === 5) && !s.kind && dist > reach + 100 && this.time < 12) {
+        } else if (!this.story && (tactic === 3 || tactic === 5) && !s.kind && dist > reach + 100 && this.time < 12) {
           const dir = t ? -1 : 1,
             weight = tactic === 5 ? .62 : .36;
           vx = vx * (1 - weight) + dir * s.speed * weight;
@@ -675,6 +684,15 @@ class Battle {
             vy *= 1.13;
           }
         }
+      }
+      if (intent) {
+        if (intent.goal) {
+          const dx = intent.goal.x - x, dy = intent.goal.y - y, d = Math.hypot(dx,dy);
+          const v = Math.min(s.speed * (intent.speed || 1), d * 4);
+          vx = d > .01 ? dx / d * v : 0;
+          vy = d > .01 ? dy / d * v : 0;
+          if (d > 3 && (j < 0 || !this.alive[j])) this.angle[i] = Math.atan2(dy,dx);
+        } else if (intent.speed) { vx *= intent.speed; vy *= intent.speed; }
       }
       // Soft separation for both factions; capped neighbor traversal keeps dense cells bounded.
       let sx = this.sepX[i],
@@ -722,6 +740,7 @@ class Battle {
       }
       this.x[i] = clamp(x + (vx + sx + this.kx[i]) * dt, s.r, W - s.r);
       this.y[i] = clamp(y + (vy + sy + this.ky[i]) * dt, s.r, H - s.r);
+      this.story?.resolveObstacles(this, i, s.r);
       this.kx[i] *= .80;
       this.ky[i] *= .80;
     }
@@ -776,7 +795,10 @@ class Battle {
       }
     }
     this.updateEffects(dt);
-    if (this.n > 0 && (!this.count[0] || !this.count[1]) && !this.shots.n) {
+    if (this.story) {
+      this.story.afterTick(this, dt);
+      if (this.winner !== null) this.movingCount = 0;
+    } else if (this.n > 0 && (!this.count[0] || !this.count[1]) && !this.shots.n) {
       this.winner = this.count[0] ? 0 : this.count[1] ? 1 : 2;
       this.movingCount = 0;
     } else if (this.initial[0] && this.initial[1] && this.time - Math.max(this.lastHit, this.lastProgress) > 60 && !this.shots.n) {
