@@ -186,3 +186,12 @@ body.capture-clean #cameraPad,body.studio-hosted #cameraPad,body.hide #cameraPad
 }
 @media (max-width:400px) { #cameraPad { width:min(170px,48vw); } #cameraPad button { min-height:38px; } }
 @media (max-height:460px) { #cameraPad { bottom:4px; width:172px; } #cameraPad button { min-height:34px; } }
+
+/* Minimal placement flow: team, character, exact count, tap battlefield. */
+#editorPage1 .units button { min-height: 48px; font-weight: 650; }
+#editorPage1 .placement-amount { display: grid; gap: 4px; font-size: 12px; min-width: 0; }
+#editorPage1 #amount { width: 100%; min-height: 42px; font-size: 16px; text-align: center; }
+#editorPage1 .placement-extra { min-width: 0; align-self: center; padding: 5px; }
+#editorPage1 .placement-extra summary { cursor: pointer; font-size: 12px; }
+#editorPage1 .placement-extra select { width: 100%; margin-top: 6px; }
+#placementSummary { display: block; color: #a8d9ff; padding: 8px 10px; border-radius: 8px; background: #142c3b; font-weight: 600; }

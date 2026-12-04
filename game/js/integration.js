@@ -6,6 +6,7 @@ let recordingPrepared = false;
 let registeredWithSDK = false;
 
 function recordingPrepare() {
+  flushArmyEdit();
   resetWorld();
   if (!sim.count[0] || !sim.count[1]) {
     throw new Error('วางทหารอย่างน้อยหนึ่งตัวให้ครบทั้งสองฝ่ายก่อนบันทึก');
@@ -53,7 +54,7 @@ function battleStatus() {
 function buildSceneControls() {
   const groups = {
     camera: '01 · กล้อง 2D/3D', battle: '02 · การรบ',
-    blue: '03 · ทัพน้ำเงิน', red: '04 · ทัพแดง',
+    blue: '03 · จัดทัพน้ำเงิน', red: '04 · จัดทัพแดง',
     placement: '05 · วางทัพเอง', scenarios: '06 · ฉากสำเร็จรูป',
     visuals: '07 · ภาพและแนวจอ',
     cinematic: '08 · ฉากเปิด–จบและเสียง', diagnostics: '09 · สถานะ'
@@ -65,15 +66,17 @@ function buildSceneControls() {
   const toggle = (id, group, label, read, apply) => ({
     id, group: groups[group], label, kind: 'boolean', read, apply
   });
-  const number = (id, group, label, min, max, step, read, apply) => ({
+  const number = (id, group, label, min, max, step, read, apply, disabled) => ({
     id, group: groups[group], label, kind: 'number', min, max, step, read,
+    ...(disabled?{disabled,lockDuringRecording:true,input:'keypad'}:{}),
     apply(value) {
       if (!Number.isFinite(value) || value < min || value > max) throw new Error('ค่าอยู่นอกช่วงที่กำหนด');
       apply(value);
     }
   });
-  const select = (id, group, label, options, read, apply) => ({
+  const select = (id, group, label, options, read, apply, disabled) => ({
     id, group: groups[group], label, kind: 'select', options, read,
+    ...(disabled?{disabled,lockDuringRecording:true}:{}),
     apply(value) {
       if (!options.some(option => option.value === value)) throw new Error('ตัวเลือกไม่ถูกต้อง');
       apply(value);
@@ -89,7 +92,8 @@ function buildSceneControls() {
     element.onchange?.({ target: element });
   };
   const refresh = apply => value => { apply(value); updateButtons(); };
-  const placementLocked = () => started || running || sim.winner !== null;
+  const placementLocked = () => armyEditLocked();
+  const liveDeploymentAction=(id,group,label,apply,disabled)=>({...action(id,group,label,apply,disabled),lockDuringRecording:true});
   const controls = [
     status('battleStatus', 'battle', 'สถานะการรบ', battleStatus),
     status('liveCounts', 'battle', 'จำนวนที่รอด', () => `น้ำเงิน ${fmt(sim.count[0])} · แดง ${fmt(sim.count[1])}`),
@@ -98,37 +102,34 @@ function buildSceneControls() {
     action('restart', 'battle', 'เริ่มใหม่จากทัพเดิม', () => $('reset').click()),
     action('clear', 'battle', 'ล้างสนาม', () => $('clear').click()),
     select('speed', 'battle', 'ความเร็ว', options('speed'), () => String(speed), value => pick('speed', value)),
-    status('draftTotals', 'battle', 'จำนวนทหารที่กำหนด', () => $('armyTotal').textContent),
-    action('generate', 'battle', 'สร้างกองทัพทั้งสองฝ่าย', generateArmies, () => $('generate').disabled)
+    status('draftTotals', 'battle', 'จำนวนทหารก่อนเริ่มรบ', () => $('armyTotal').textContent),
+    liveDeploymentAction('generate', 'battle', 'จัดทัพอัตโนมัติใหม่', ()=>generateArmies(), () => deploymentLocked()||$('generate').disabled)
   ];
   for (let team = 0; team < 2; team++) {
     const group = team ? 'red' : 'blue';
     for (let kind = 0; kind < TYPES.length; kind++) {
       const id = `army${team}_${kind}`;
-      controls.push(number(id, group, TYPES[kind].name, 0, MAX, 1, () => {
-        const value = Number($(id).value);
-        return Number.isInteger(value) && value >= 0 && value <= MAX ? value : 0;
-      }, value => {
-        $(id).value = String(Math.floor(value));
-        updateArmyTotal();
-      }));
+      controls.push(number(id, group, TYPES[kind].name, 0, MAX, 1,
+        () => armyCounts()[team][kind],value=>editArmyCount(team,kind,value),armyEditLocked));
     }
     controls.push(
-      select(`formation${team}`, group, 'รูปขบวน', options(`formation${team}`), () => $(`formation${team}`).value, value => pick(`formation${team}`, value)),
+      select(`formation${team}`, group, 'รูปขบวน', options(`formation${team}`), () => $(`formation${team}`).value, value => {
+        if(armyEditLocked())throw Error('เริ่มใหม่ก่อนเปลี่ยนรูปขบวน');
+        if($(`formation${team}`).value!==value)pick(`formation${team}`,value);
+      },armyEditLocked),
       select(`order${team}`, group, 'คำสั่งการรบ', options(`order${team}`), () => $(`order${team}`).value, value => pick(`order${team}`, value))
     );
   }
   controls.push(
-    select('team', 'placement', 'เลือกทีม', [{ value: '0', label: 'น้ำเงิน' }, { value: '1', label: 'แดง' }], () => String(selectedTeam), value => {
-      panMode = false;
+    select('team', 'placement', '1 · ทีม', [{ value: '0', label: 'น้ำเงิน' }, { value: '1', label: 'แดง' }], () => String(selectedTeam), value => {
       $(value === '0' ? 'blue' : 'red').click();
-    }),
-    select('unit', 'placement', 'เลือกทหาร', TYPES.map((type, index) => ({ value: String(index), label: `${type.name} · ${type.role}` })), () => String(selectedType), value => $('unit' + value).click()),
-    select('amount', 'placement', 'จำนวนต่อการวาง', options('amount'), () => $('amount').value, value => pick('amount', value)),
-    select('shape', 'placement', 'รูปขบวนที่วาง', options('shape'), () => $('shape').value, value => pick('shape', value)),
-    action('deploy', 'placement', 'วางทหาร', () => $('deploy').click(), placementLocked),
-    action('undo', 'placement', 'ย้อนการวางครั้งล่าสุด', () => $('undo').click(), () => $('undo').disabled || placementLocked()),
-    status('placementHint', 'placement', 'การแตะสนาม', () => 'แตะหรือลากเพื่อวางทัพ · เปิดเลื่อนกล้องเพื่อเลื่อน · ใช้สองนิ้วซูม'),
+    },placementLocked),
+    select('unit', 'placement', '2 · ตัวละคร', TYPES.map((type, index) => ({ value: String(index), label: type.name })), () => String(selectedType), value => $('unit' + value).click(),placementLocked),
+    number('amount', 'placement', '3 · จำนวน', 1, MAX, 1, () => placementAmount, setPlacementAmount,placementLocked),
+    status('placementHint', 'placement', '4 · แตะสนามเพื่อวาง', () => placementLocked()?'เริ่มใหม่หรือเลือกฉากปกติก่อนวาง':`${selectedTeam?'แดง':'น้ำเงิน'} · ${TYPES[selectedType].name} × ${fmt(placementAmount)} · ${panMode?'เปิดโหมดวาง':'พร้อมวาง · ลากเพื่อเลื่อนกล้อง'}`),
+    liveDeploymentAction('deploy', 'placement', 'เปิดโหมดวาง', () => armPlacement(), placementLocked),
+    liveDeploymentAction('undo', 'placement', 'ย้อนการวางล่าสุด', () => $('undo').click(), () => $('undo').disabled || placementLocked()),
+    select('shape', 'placement', 'รูปขบวน (เพิ่มเติม)', options('shape'), () => $('shape').value, value => pick('shape', value),placementLocked),
     ...[...$('presets').querySelectorAll('button')].map((button, index) => action('preset' + index, 'scenarios', button.textContent, () => button.click())),
     select('displayMode','camera','มิติภาพ',[{value:'2d',label:'2D · มุมบน'},{value:'3d',label:'3D · สนามรบสามมิติ'}],()=>typeof displayMode==='undefined'?'2d':displayMode,value=>setDisplayMode(value)),
     select('view3D','camera','เลือกมุมกล้อง',[
