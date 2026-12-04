@@ -357,6 +357,7 @@ function render(alpha = 1) {
   worldTransform(z, ox, oy);
   ctx.drawImage(terrain, 0, 0, W, H);
   ctx.drawImage(stains, 0, 0, W, H);
+  if(sim.story)drawStoryGround((x,y,z)=>({x,y}),false);
   ctx.strokeStyle = '#d4ddaa60';
   ctx.lineWidth = 3;
   ctx.strokeRect(0, 0, W, H);
@@ -510,7 +511,8 @@ function render(alpha = 1) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!low) ctx.drawImage(screenShade,0,0,canvas.width,canvas.height);
-  if (intro) drawIntro(canvas.width, canvas.height);else if (sim.winner !== null && outroEnabled) drawResult(canvas.width, canvas.height);else if (hud) drawHud(canvas.width, canvas.height);
+  if(sim.story)drawStoryOverlay(canvas.width,canvas.height);
+  else if (intro) drawIntro(canvas.width, canvas.height);else if (sim.winner !== null && outroEnabled) drawResult(canvas.width, canvas.height);else if (hud) drawHud(canvas.width, canvas.height);
 }
 function drawHud(w, h) {
   const scale = h >= w ? w / 1080 : Math.min(w / 1600, h / 900),
@@ -621,5 +623,97 @@ function drawResult(w, h) {
   }
   line(h * .94);
   text('TOTAL LOSSES  ' + fmt(stats[0].lost + stats[1].lost), cx, h * .967, square ? 22 : 16, '#c1cecc');
+  ctx.restore();
+}
+
+
+// Mission scene art is projected from the same world coordinates in either renderer.
+// This first cinematic pass intentionally uses lightweight projected scenery.
+function drawStoryGround(project,is3d){
+  const m=sim.story;if(!m)return;
+  ctx.save();
+  function path(points,fill,stroke,width=1,close=true){
+    const p=points.map(v=>project(...v));
+    if(p.some(v=>!v))return;
+    ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);
+    for(let i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);
+    if(close)ctx.closePath();
+    if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
+  }
+  function ring(x,y,r,fill,stroke,width=1,z=.4,start=0,end=TAU){
+    const n=32,pts=Array.from({length:n+1},(_,i)=>{
+      const angle=start+(end-start)*i/n;return [x+Math.cos(angle)*r,y+Math.sin(angle)*r,z];
+    });path(pts,fill,stroke,width,end-start>=TAU-.001);
+  }
+  const width=is3d?Math.max(1,canvas.width/850):2;
+  if(!is3d){
+    path([[m.gate.x-65,m.gate.y-145,0],[m.altar.x+100,m.gate.y-145,0],[m.altar.x+100,m.gate.y+145,0],[m.gate.x-65,m.gate.y+145,0]],'#716c6155','#c5b29b88',3);
+    for(let x=m.gate.x-50;x<m.altar.x+100;x+=35)path([[x,m.gate.y-145,0],[x,m.gate.y+145,0]],null,'#282a293c',1,false);
+    ring(m.gate.x,m.gate.y,70,m.closed?'#242f35':'#722e2e88',m.closed?'#abc9d1':'#f17155',4);
+  }else{
+    const x=m.gate.x,y=m.gate.y;
+    path([[x,y-78,0],[x,y-78,95],[x,y-48,138],[x,y,150],[x,y+48,138],[x,y+78,95],[x,y+78,0]],m.closed?'#25313aee':'#721f27b8',m.closed?'#b5d6d9':'#e56c55',width*5);
+    path([[x,y-92,0],[x,y-92,100],[x,y-60,145],[x,y,167],[x,y+60,145],[x,y+92,100],[x,y+92,0]],null,'#b5aca0',width*6,false);
+  }
+  for(const o of m.obstacles){
+    ring(o.x,o.y,o.r,'#393d41a0','#b3aba0',width);
+    if(is3d)path([[o.x,o.y-o.r,0],[o.x,o.y-o.r,42],[o.x,o.y+o.r,35],[o.x,o.y+o.r,0]],'#706e65e6','#b7b1a0',width);
+  }
+  const x=m.altar.x,y=m.altar.y;
+  ring(x,y,45,'#262b32b0','#c0ad85',width*2);
+  for(let n=0;n<3;n++){
+    const rad=16+n*11;
+    ring(x,y,rad,null,n<m.rings?'#ffdc84':'#96836d99',width*(n<m.rings?2.6:1.1),1);
+    if(n===m.rings&&m.progress>0)ring(x,y,rad,null,m.channeling?'#fff1ae':'#e88869',width*3,1,-Math.PI/2,-Math.PI/2+TAU*m.progress);
+  }
+  if(m.channeling&&is3d){
+    const mx=sim.x[m.mage],my=sim.y[m.mage];
+    path([[mx,my,23],[x,y,8]],null,'#ffe4aabb',width*2,false);
+  }
+  ctx.restore();
+}
+function drawStoryOverlay(w,h){
+  const m=sim.story;if(!m)return;
+  const u=Math.min(w/720,h/720);
+  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+  function text(value,y,size,color){
+    ctx.font='800 '+Math.max(12,size*u)+'px system-ui,sans-serif';ctx.fillStyle=color;
+    ctx.fillText(value,w/2,y,w*.88);
+  }
+  if(intro){
+    const a=Math.min(1,intro.t*2)*Math.min(1,(intro.duration-intro.t)*2);
+    ctx.globalAlpha=Math.max(0,a);
+    const g=ctx.createLinearGradient(0,0,0,h*.45);g.addColorStop(0,'#071014e6');g.addColorStop(1,'#07101400');
+    ctx.fillStyle=g;ctx.fillRect(0,0,w,h*.45);
+    text('THE DEATH GATE',h*.105,48,'#f3d59b');
+    text('CAN THE GIANT HOLD THE LINE?',h*.165,20,'#fff5d9');
+    text('1 GIANT  ·  12 KNIGHTS  ·  1 MAGE',h*.215,15,'#c7e1f5');
+    text('VS  '+fmt(m.config.total)+' ZOMBIES',h*.25,18,'#ffb6a8');
+  }else if(sim.winner!==null&&outroEnabled){
+    // Leave the actual final battlefield visible before fading into the epilogue.
+    if(resultElapsed<2.2){ctx.restore();return;}
+    ctx.globalAlpha=Math.min(1,(resultElapsed-2.2)/.8);
+    ctx.fillStyle='#09141be8';ctx.fillRect(0,0,w,h);
+    text('THE DEATH GATE',h*.13,25,'#d7bd87');
+    text(m.result||'BATTLE OVER',h*.30,52,sim.winner===0?'#f4d18a':'#ff9d88');
+    text('SEALS COMPLETED  '+m.rings+' / 3',h*.43,24,'#f8f0dc');
+    text('GIANT  '+(sim.alive[m.giant]?'SURVIVED':'FALLEN'),h*.54,21,'#cce1ee');
+    text('KNIGHTS  '+m.knights.filter(i=>sim.alive[i]).length+' / 12',h*.60,21,'#cce1ee');
+    text('MAGE  '+(sim.alive[m.mage]?'SURVIVED':'FALLEN'),h*.66,21,'#cce1ee');
+    text('ZOMBIES DEFEATED  '+fmt(m.spawned-sim.count[1]),h*.76,20,'#e9c7bd');
+    text('BATTLE TIME  '+Math.round(sim.time)+'s',h*.84,18,'#b6c5c7');
+  }else if(started&&sim.winner===null){
+    // The only compulsory HUD: the objective, not technical combat counters.
+    const y=h*.085,spacing=29*u;
+    for(let i=0;i<3;i++){
+      const x=w/2+(i-1)*spacing;
+      ctx.beginPath();ctx.arc(x,y,8*u,0,TAU);
+      ctx.strokeStyle='#f5d38d';ctx.lineWidth=1.5*u;ctx.stroke();
+      if(i<m.rings){ctx.fillStyle='#f5d38d';ctx.fill();}
+      else if(i===m.rings&&m.progress>0){ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,8*u,-Math.PI/2,-Math.PI/2+m.progress*TAU);ctx.closePath();ctx.fillStyle=m.channeling?'#f5d38d':'#e78970';ctx.fill();}
+    }
+    if(hud)text('SEAL '+m.rings+'/3',y+22*u,13,'#e9d6ae');
+  }
   ctx.restore();
 }

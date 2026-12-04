@@ -567,6 +567,12 @@ function createBattle3D() {
       if(this.view==='orbit'){
         plan={...plan,target:[...this.desired],yaw:this.aimYaw,pitch:this.aimPitch,distance:this.aimDistance};
       }
+      if(this.view==='director'&&sim.story){
+        const m=sim.story,cue=m.cameraCue(sim),aspect=screen.width/screen.height;
+        if(!started||intro)plan={...plan,target:[(m.gate.x+m.altar.x)/2,m.altar.y,24],yaw:aspect<1?-.10:-1.05,pitch:.79,distance:Math.max(820,760/Math.min(1,aspect)),label:'เปิดศึกปิดประตู'};
+        else if(cue)plan={...plan,target:[cue.x,cue.y,24],yaw:aspect<1?-.18:-1.20,pitch:.48,distance:Math.max(310,250/Math.min(1,aspect)),label:'เหตุการณ์สำคัญของภารกิจ'};
+        else plan={...plan,target:[(m.hold.x+m.altar.x)/2,m.altar.y,20],yaw:aspect<1?-.15:-1.08,pitch:.64,distance:Math.max(650,500/Math.min(1,aspect)),label:'แนวป้องกันและแท่นผนึก'};
+      }
       this.shot=shot;this.shotLabel=plan.label;
       if(this.auto&&now>=this.manualUntil){
         this.desired=plan.target;this.aimYaw=plan.yaw;this.aimPitch=plan.pitch;this.aimDistance=plan.distance;
@@ -698,6 +704,7 @@ function drawBattle3D(alpha) {
   ctx.setTransform(1,0,0,1,0,0);
   ctx.globalAlpha=1;
   ctx.drawImage(battle3D.canvas,0,0,canvas.width,canvas.height);
+  if(sim.story)drawStoryGround((x,y,z)=>battle3D.project(x,y,z),true);
   const i=battle3D.selected;
   if(i>=0&&sim.alive[i]&&!intro&&sim.winner===null) {
     const p=battle3D.project(sim.x[i],sim.y[i],TYPES[sim.type[i]].r*3.7);
@@ -722,7 +729,8 @@ function drawBattle3D(alpha) {
     }
     ctx.restore();
   }
-  if(intro)drawIntro(canvas.width,canvas.height);
+  if(sim.story)drawStoryOverlay(canvas.width,canvas.height);
+  else if(intro)drawIntro(canvas.width,canvas.height);
   else if(sim.winner!==null&&outroEnabled)drawResult(canvas.width,canvas.height);
   else if(hud)drawHud(canvas.width,canvas.height);
   return true;

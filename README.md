@@ -1,6 +1,6 @@
 # Mass Battle · SimVerse Edition
 
-**เวอร์ชัน 2.3.1** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
+**เวอร์ชัน 2.4.0** — เกมจำลองการรบของทัพน้ำเงินและทัพแดง จัดทหารผสม เลือกรูปขบวน แล้วดูการต่อสู้พร้อมเสียงสนามรบ รองรับทหารรวมสูงสุด **10,000 นาย** และนำเข้า [SimVerse Studio](https://github.com/tanawutmalirum29-ux/SimVerse) ผ่าน GitHub Game Library ได้
 
 พัฒนาต่อจาก `Mass-Battle-SimVerse-v1.6(1).html` โดยแยกระบบรบ การวาด เสียง และการเชื่อมต่อ Studio ออกจากกัน เกมที่พร้อมเปิดอยู่ใน **`game/index.html`** ไม่ต้อง build ก่อนเล่น และไม่ใช้ CDN ฟอนต์ออนไลน์ หรือไฟล์เสียงที่ต้องดาวน์โหลดระหว่างเล่น
 
@@ -12,7 +12,7 @@
 4. แตะภายในสนามหรือปุ่มเปิดเสียงสด หากเบราว์เซอร์ยังรออนุญาตเสียง
 5. ใช้ **หยุด / เล่นต่อ** เพื่อพักเกม และ **เริ่มใหม่** เพื่อคืนกองทัพเดิมพร้อม Seed เดิม
 
-หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.3.1.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
+หากต้องการไฟล์เดียวสำหรับส่งต่อ ให้ใช้ `npm run build` แล้วเปิด `dist/Mass-Battle-SimVerse-v2.4.0.html` ได้โดยไม่ต้องมีไฟล์ประกอบ
 
 ## การจัดกองทัพและควบคุม
 
@@ -185,3 +185,15 @@ CI สาธารณะของ Mass Battle ตรวจเกม, Browser แ
 **Thai game controls are intentionally unchanged:** the army editor, presets, camera settings, instructions, toast notices and SimVerse Hosted Scene SDK labels remain in Thai for the operator. The implementation does not translate tactical data used by the simulation or change how commands are sent via SDK.
 
 **Verification:** browser regression tests capture actual Canvas `fillText` output at 16:9, 9:16, 1:1 and 4:5, assert no Thai glyphs in intro/HUD/result, and verify Thai unit names and SDK camera labels remain available. The WebGL selected-soldier label uses the same English unit-name map as the 2D intro. Existing 3D, audio and recording interfaces stay intact.
+
+
+## v2.4.0 — Story Battle: The Death Gate (first playable mission)
+
+- เลือก **จัดทัพ → ฉากสำเร็จรูป → ศึกปิดประตูมรณะ · Story Battle** ในเกมหรือ SimVerse Scene controls
+- ยักษ์ 1 ตัว อัศวิน 12 นาย จอมเวท 1 คน คุ้มกันการร่ายผนึก 3 วง; ซอมบี้ทยอยเกิดจากประตูสูงสุด 2,000 ตัวตามกฎที่กำหนดก่อนเริ่ม
+- องครักษ์แบ่งตำแหน่งคุ้มกันและส่งคนใกล้ที่สุดเข้าสกัดภัยที่เข้าถึงจอมเวท; ซอมบี้บางตัววิ่งผ่านช่องด้านข้าง; เสาหินขวางการเคลื่อนที่จริง
+- การร่ายหยุดเมื่อถูกโจมตีหรือออกนอกวง และวงที่สำเร็จแล้วไม่หาย จอมเวทล้มก่อนผนึกครบ = แพ้; ผนึกครบ = ชนะทันทีโดยไม่ลบศัตรูที่ยังรอด; จำกัดเวลา 120 วินาทีจำลอง
+- เหตุการณ์สำคัญจาก simulation tick ส่งให้กล้องอัตโนมัติทั้ง 2D/3D; ฉากเปิดและสรุปผลภาษาอังกฤษ ส่วนตัวเลือกฉากเป็นภาษาไทย
+- Restart/Recording Prepare สร้างภารกิจจาก Seed เดิม; เลือกฉากปกติหรือสร้างกองทัพใหม่เพื่อออกจาก Story Battle
+- ระยะต้น: ฉาก 3D ใช้ภาพสิ่งก่อสร้างแบบ lightweight projected scenery ยังไม่ใช่โมเดล 3D เต็มรูปแบบพร้อม depth occlusion; AI วิ่งอ้อมใช้ช่องทางเฉพาะฉาก ไม่ใช่ navmesh ทั่วไป; ยังไม่มีระบบจำลองล่วงหน้าสำหรับกำกับกล้อง, เกราะแตกแบบโมเดล, ชุดท่าใหม่ หรือเครื่องมือทดสอบ 100 Seed
+- ค่า 2,000 ตัวและ 12 วินาทีต่อวงเป็นค่าเริ่มต้นสำหรับปรับสมดุล ไม่ใช่ผลการพิสูจน์ว่าชนะ/แพ้ในสัดส่วนที่ต้องการ
