@@ -1,0 +1,303 @@
+'use strict';
+
+// The film has its own authored clock. Sampling a frame never advances combat,
+// rolls random numbers, or mutates a character. Seeking and recording therefore
+// reproduce the same blocking, dialogue, camera and animation at any timestamp.
+const STORY_FILM = Object.freeze({
+  id: 'gate-of-dawn',
+  title: 'ประตูแห่งรุ่งอรุณ',
+  subtitle: 'เมื่อกำแพงปกป้องเมือง แต่ความเมตตาปกป้องผู้คน',
+  duration: 300,
+  cast: Object.freeze([
+    {id:'king',name:'ราชาอัคริน',role:'king',description:'กษัตริย์ผู้เลือกปกป้องคนสุดท้าย แม้ต้องเสี่ยงเปิดประตูเมือง'},
+    {id:'queen',name:'ราชินีมาลินี',role:'queen',description:'ดูแลผู้ลี้ภัย โรงพยาบาล และขบวนเสบียงที่จะหยุดสงคราม'},
+    {id:'commander',name:'แม่ทัพศรัณย์',role:'commander',description:'ผู้บัญชาการแนวประตู ยอมออกจากที่ปลอดภัยเพื่อช่วยชาวบ้าน'},
+    {id:'scout',name:'ริน',role:'scout',description:'พลลาดตระเวนผู้นำข่าวและพาเด็กกลับเข้าเมือง'},
+    {id:'engineer',name:'ธาม',role:'engineer',description:'ช่างประตู ผู้รักษากลไกสำคัญและซ่อมเกวียนหลังการรบ'},
+    {id:'medic',name:'พิม',role:'healer',description:'หมอประจำเมือง รักษาคนเจ็บโดยไม่แบ่งฝ่าย'},
+    {id:'enemyCommander',name:'แม่ทัพคราม',role:'enemy-commander',description:'นำทัพเหนือมาหาอาหาร หลังน้ำท่วมตัดเส้นทางส่งเสบียง'},
+    {id:'mother',name:'สาย',role:'civilian',description:'ชาวบ้านบนเกวียนคันสุดท้าย ผู้ไม่ยอมปล่อยมือลูก'},
+    {id:'child',name:'มะลิ',role:'child',description:'เด็กที่ทำให้ทุกฝ่ายเห็นความหมายของการกลับบ้าน'},
+    {id:'woundedEnemy',name:'ทหารเหนือ',role:'enemy',description:'ทหารบาดเจ็บที่ได้รับความช่วยเหลือ และเป็นพยานของการสงบศึก'}
+  ].map(Object.freeze)),
+  scenes: Object.freeze([
+    {id:'living-city',title:'เมืองที่ยังมีชีวิต',start:0,end:24,location:'อรุณนคร · ตลาดและปราสาท',objective:'รับชาวบ้านกลับเข้ากำแพง ก่อนกองทัพเหนือมาถึง',summary:'เมืองตื่นรับวันใหม่ แต่เสียงระฆังและพลลาดตระเวนนำข่าวมาถึง'},
+    {id:'royal-choice',title:'คำสั่งที่มีราคา',start:24,end:46,location:'ลานบัญชาการในปราสาท',objective:'เปิดประตูรอจนชาวบ้านคนสุดท้ายเข้าเมือง',summary:'ราชาเลือกช่วยผู้ลี้ภัย แม่ทัพออกไปรักษาประตู'},
+    {id:'helping-hands',title:'มือที่เตรียมช่วย',start:46,end:70,location:'คลังอาหารและโรงพยาบาล',objective:'เตรียมอาหาร ทางอพยพ และที่รักษาคนเจ็บ',summary:'ราชินีเปิดคลังและให้ชาวเมืองช่วยกันเตรียมเสบียง'},
+    {id:'other-side',title:'อีกฝั่งของความกลัว',start:70,end:96,location:'ค่ายทัพเหนือ',objective:'เข้าใจว่าฝ่ายเหนือกำลังต่อสู้เพื่ออาหาร',summary:'ถนนขาดและเสบียงหมด แม่ทัพครามจึงสั่งเคลื่อนทัพ'},
+    {id:'way-home',title:'รักษาทางกลับบ้าน',start:96,end:120,location:'ประตูเมือง',objective:'รักษาถนนให้ผู้ลี้ภัยเดินผ่านได้',summary:'ทหารตั้งแนวโล่ ช่างเตรียมประตู แต่ยังมีเกวียนตกค้าง'},
+    {id:'last-wagon',title:'เกวียนคันสุดท้าย',start:120,end:146,location:'ถนนน้ำท่วมด้านนอก',objective:'ช่วยสายและมะลิ นำล้อเกวียนออกจากร่องถนน',summary:'รินพาเด็กลงจากเกวียน แม่ทัพและทหารช่วยกันออกแรง'},
+    {id:'leave-no-one',title:'ไม่ทิ้งใคร',start:146,end:174,location:'ถนนและสะพานเข้าสู่เมือง',objective:'นำครอบครัวสุดท้ายผ่านสะพานกลับเข้าเมือง',summary:'เกวียนเริ่มเคลื่อน รินจูงเด็ก ขณะที่ศรัณย์คุ้มกันด้านหลัง'},
+    {id:'under-the-gate',title:'ใต้เงาประตู',start:174,end:202,location:'แนวป้องกันประตู',objective:'ถอยแนวโล่และพาคนเจ็บเข้ากำแพง',summary:'ทุกคนเข้าถึงเมือง แต่เศษไม้จากการปะทะขัดกลไกประตู'},
+    {id:'last-seconds',title:'วินาทีก่อนกำแพงแตก',start:202,end:228,location:'กว้านประตูเมือง',objective:'งัดเศษไม้ หมุนกว้าน และปิดประตูให้ทัน',summary:'ธาม ริน และศรัณย์ร่วมแรงจนประตูปิดได้สำเร็จ'},
+    {id:'enemy-with-a-name',title:'ศัตรูที่มีชื่อ',start:228,end:252,location:'โรงพยาบาลและทางออกเมือง',objective:'รักษาทหารเหนือและเตรียมขบวนช่วยเหลือ',summary:'ราชินีเห็นทางยุติการรบจากคนเจ็บและอาหารที่เตรียมไว้'},
+    {id:'a-door-to-peace',title:'ประตูที่เปิดด้วยทางเลือก',start:252,end:278,location:'พื้นที่เจรจาหน้าประตู',objective:'ส่งคนเจ็บและอาหารกลับไป พร้อมหยุดการรบ',summary:'แม่ทัพครามเห็นการช่วยเหลือจริง จึงสั่งลดอาวุธ'},
+    {id:'dawn-after-bells',title:'รุ่งอรุณหลังเสียงระฆัง',start:278,end:300,location:'ประตูและลานแจกเสบียง',objective:'ทุกคนปลอดภัย · ส่งเสบียง · สงบศึกสำเร็จ',summary:'สองฝ่ายช่วยกันขนอาหาร ครอบครัวกลับมาพร้อมหน้า เมืองเริ่มต้นใหม่'}
+  ].map(Object.freeze))
+});
+
+const FILM_DIALOGUE = Object.freeze([
+  [8,13,'child','แม่ วันนี้เราจะได้กลับบ้านไหม?'],
+  [14,19,'mother','เข้าเมืองก่อนลูก แล้วเราค่อยกลับไปด้วยกัน'],
+  [20,24,'scout','เปิดทาง! ข้ามีข่าวถึงพระราชา!'],
+  [25,32,'scout','ทัพเหนือมาแล้ว ถนนน้ำท่วมยังมีชาวบ้านติดอยู่'],
+  [33,38,'commander','ถ้าประตูแตก ทั้งเมืองจะตกอยู่ในอันตราย'],
+  [39,46,'king','เปิดไว้จนคนสุดท้ายเข้า เราจะไม่ทิ้งใครนอกกำแพง'],
+  [49,56,'queen','เปิดคลังอาหาร เตรียมให้ชาวบ้านและคนจากเหนือด้วย'],
+  [58,64,'medic','เตียงพร้อมแล้ว แต่ต้องมีทางพาคนเจ็บเข้ามา'],
+  [65,70,'queen','เว้นถนนกลางไว้ ขบวนเสบียงต้องออกจากเมืองได้'],
+  [74,81,'woundedEnemy','เสบียงเหลือไม่ถึงคืนนี้แล้วขอรับ'],
+  [82,89,'enemyCommander','เรามาเอาอาหาร ไม่ใช่ชีวิตชาวบ้าน'],
+  [90,96,'enemyCommander','เข้าประตูให้ได้ ก่อนคนข้างหลังจะอดตาย'],
+  [99,106,'commander','รักษาแนวโล่ อย่ายิงใส่ถนน!'],
+  [108,114,'engineer','พร้อมปิดประตู เมื่อได้รับสัญญาณ'],
+  [115,120,'scout','ยังเหลืออีกคัน… เกวียนตรงทางน้ำ!'],
+  [123,130,'mother','ล้อมันไม่ขยับ! ช่วยลูกข้าก่อน!'],
+  [131,138,'scout','จับมือข้าไว้ ให้พวกเขาช่วยกันยกเกวียน'],
+  [139,146,'commander','ข้าจะบังให้ ลงแรงพร้อมกัน!'],
+  [150,158,'commander','ไปเลย! อย่าหยุดกลางถนน!'],
+  [160,166,'child','ท่านแม่ทัพยังไม่มา!'],
+  [168,174,'scout','เขากำลังตามมา จับมือข้าไว้!'],
+  [181,187,'scout','ชาวบ้านเข้าครบแล้ว!'],
+  [188,195,'commander','พาคนเจ็บเข้ามาด้วย เร็ว!'],
+  [196,202,'engineer','คานติด! ประตูยังลงไม่ได้!'],
+  [205,212,'king','รักษาแนวไว้ อีกเพียงครู่เดียว!'],
+  [213,219,'engineer','หลุดแล้ว! หมุนกว้าน!'],
+  [220,226,'commander','ทุกคนถอย!'],
+  [231,238,'woundedEnemy','ทำไม… ถึงช่วยข้า?'],
+  [239,246,'queen','เพราะเจ้าก็มีคนรอให้กลับบ้าน'],
+  [247,252,'queen','เตรียมเสบียง พาเขากลับไปพร้อมเรา'],
+  [258,265,'king','ถนนขาด อาหารจึงไปไม่ถึง เราจะส่งไปด้วยกัน'],
+  [266,272,'enemyCommander','ท่านช่วยแม้แต่คนของข้า…'],
+  [273,278,'enemyCommander','ลดอาวุธ ให้ทางขบวนเสบียง!'],
+  [285,291,'child','วันนี้เราชนะแล้วใช่ไหม?'],
+  [292,298,'commander','ใช่… เพราะวันนี้ทุกคนได้กลับบ้าน']
+].map(Object.freeze));
+
+const filmClamp = (value,low,high) => Math.min(high,Math.max(low,value));
+const filmMix = (a,b,t) => a+(b-a)*t;
+const filmEase = t => t*t*(3-2*t);
+const filmAngle = (a,b,t) => a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+const filmVector = (a,b,t) => a.map((v,i)=>filmMix(v,b[i],t));
+const filmTime = value => Number.isFinite(value) ? filmClamp(value,0,STORY_FILM.duration) : 0;
+
+// Every waypoint is [absolute seconds, east metres, north metres, optional z].
+// Streets y=12/y=-14 and the central x=0 road avoid the modeled buildings.
+// Bridge and gate crossings always stay inside the ten-metre gate opening.
+const FILM_PATHS = Object.freeze({
+  king:[[0,0,28],[181,0,28],[188,1.3,18],[201,1.3,-15],[208,1,-21],[246,1,-21],[252,2.6,-24],[258,2.6,-31],[278,2.6,-31],[290,4,-24],[300,4,-18]],
+  queen:[[0,3,25],[38,3,25],[42,0,18],[44,0,15],[49,-19,15],[51,-19,18],[55,-19,18],[58,-19,12],[68,18,12],[71,19.4,6],[238,19.4,6],[247,9.4,-2],[258,3.4,-16],[269,-2.2,-31],[284,-2.2,-31],[294,-1.8,-20],[300,-1.8,-14]],
+  commander:[[0,-3,26],[44,-3,26],[49,.8,18],[70,.8,-14],[91,2,-24],[119,2,-24],[126,2,-43],[134,4.2,-66],[136,0,-65.2],[143,0,-65.2],[146,-2.8,-65.2],[166,-2.8,-40],[179,0,-27.2],[190,0,-25.2],[202,-1.5,-23],[224,-1.5,-23],[246,4,-24],[258,4,-31],[278,4,-31],[281,4,-26],[285,-13,-26],[292,-13,-14],[300,-13,-14]],
+  scout:[[0,0,-23],[19,0,22],[24,0,24],[44,0,24],[48,-1.2,18],[72,-1.2,-10],[94,-1.2,-24],[112,-1.2,-24],[116,-1.2,-31],[126,-1.2,-60],[140,-1.2,-60],[146,1.8,-60],[168,1.8,-31],[180,1.8,-19],[183,2.5,-22],[188,-3,-24],[191,-3,-24],[195,-3,-22],[200,-5,-22],[204,-5,-23.1],[235,-5,-23.1],[244,-3.1,-21],[251,-3.1,-21],[256,-3.1,-25],[278,-3.1,-25],[289,-3.1,-21],[300,-3.1,-16]],
+  engineer:[[0,-4.25,-24.1],[24,-4.25,-24.1],[30,-5.4,-22],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.25,-24.1],[230,-4.25,-24.1],[240,-4,-16],[250,-9,-16],[300,-9,-16]],
+  medic:[[0,21,6],[58,21,6],[66,21,7.8],[206,21,7.8],[210,17,7.8],[215,17.3,6],[238,17.3,6],[247,7.3,-2],[258,1.3,-16],[269,-3.7,-31],[278,-3.7,-31],[290,-3.7,-40],[300,-3.7,-45]],
+  enemyCommander:[[0,0,-83],[96,0,-83],[139,0,-76],[146,0,-76],[173,0,-47],[244,0,-47],[251,-.5,-40],[258,-.5,-35],[278,-.5,-35],[290,0,-44],[300,6.5,-46]],
+  mother:[[0,-1.8,-61],[139,-1.8,-61],[146,-1.9,-61.5],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[300,-16,-14]],
+  child:[[0,1.5,-61.5],[137,1.5,-61.5],[146,2.6,-60],[168,2.6,-31],[180,2.6,-19],[186,2.6,-14],[194,-14,-14],[300,-14,-14]],
+  woundedEnemy:[[0,-1.1,-87],[82,-1.1,-83],[96,-1.1,-83],[118,-1.1,-80],[146,-1.1,-75],[173,-1.1,-40],[187,-1.1,-27],[189,-1.1,-27],[191,-1.1,-23],[195,0,-14],[204,0,12],[211,17,12],[215,18,6],[238,18,6],[247,8,-2],[258,2,-16],[269,-3,-31],[278,-3,-31],[290,-3,-40],[300,-3,-45]]
+});
+
+const FILM_ACTIONS = Object.freeze({
+  king:[{start:24,end:46,action:'talk',lookAt:'scout'},{start:205,end:212,action:'point',lookAt:'engineer'},{start:258,end:265,action:'talk',lookAt:'enemyCommander'},{start:272,end:278,action:'bow',lookAt:'enemyCommander'},{start:290,end:300,action:'wave'}],
+  queen:[{start:49,end:56,action:'point',lookAt:[-17,18,1]},{start:73,end:90,action:'work',heldItem:'sack'},{start:94,end:110,action:'kneel'},{start:220,end:238,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:278,action:'carry',heldItem:'sack',lookAt:'enemyCommander'},{start:290,end:300,action:'carry',heldItem:'sack'}],
+  commander:[{start:33,end:39,action:'point',lookAt:'king'},{start:99,end:107,action:'point',lookAt:[0,-30,1]},{start:135,end:146,action:'work',lookAt:[0,-63,1]},{start:146,end:179,action:'shield',lookAt:[0,-85,1]},{start:179,end:196,action:'shield',lookAt:'woundedEnemy'},{start:202,end:224,action:'shield',lookAt:[0,-33,1]},{start:258,end:273,action:'shield',lookAt:'enemyCommander'},{start:273,end:278,action:'bow',lookAt:'enemyCommander'},{start:292,end:300,action:'kneel',lookAt:'child'}],
+  scout:[{start:25,end:33,action:'point',lookAt:'king'},{start:115,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224,action:'pull',lookAt:[-4.95,-24.1,1.14]},{start:252,end:278,action:'wave',heldItem:'flag',lookAt:'enemyCommander'}],
+  engineer:[{start:0,end:24,action:'work'},{start:106,end:115,action:'point',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.95,-24.1,1.14]},{start:252,end:278,action:'work',lookAt:[-9,-14,.5]},{start:279,end:300,action:'work',lookAt:[-9,-14,.5]}],
+  medic:[{start:46,end:71,action:'work'},{start:215,end:238,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
+  enemyCommander:[{start:74,end:82,action:'talk',lookAt:'woundedEnemy'},{start:82,end:96,action:'point',lookAt:[0,-28,3]},{start:258,end:272,action:'talk',lookAt:'king'},{start:273,end:278,action:'wave',lookAt:[0,-55,1]},{start:280,end:300,action:'carry',heldItem:'sack'}],
+  mother:[{start:120,end:146,action:'work',lookAt:[0,-63,.5]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:278,end:300,action:'kneel',lookAt:'child'}],
+  child:[{start:0,end:19,action:'talk',lookAt:'mother'},{start:123,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:280,end:290,action:'wave',lookAt:'commander'},{start:290,end:300,action:'talk',lookAt:'commander'}],
+  woundedEnemy:[{start:74,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:191,action:'kneel'},{start:215,end:238,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic'},{start:269,end:278,action:'kneel',lookAt:'enemyCommander'}]
+});
+
+const FILM_CART_PATH = [[0,0,-63],[146,0,-63],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[195,-9,-14],[300,-9,-14]];
+const FILM_SUPPLY_PATH = [[0,-17,18],[245,-17,18],[248,-17,12],[255,0,12],[274,0,-20],[283,0,-20],[300,0,-48]];
+
+function filmPathSample(path,time,defaultHeading=Math.PI/2) {
+  let distance=0, heading=defaultHeading;
+  for(let i=0;i<path.length-1;i++) {
+    const a=path[i],b=path[i+1],dx=b[1]-a[1],dy=b[2]-a[2];
+    const length=Math.hypot(dx,dy),span=b[0]-a[0];
+    if(time<b[0] || i===path.length-2) {
+      const p=span>0?filmClamp((time-a[0])/span,0,1):1;
+      const direction=length>.001?Math.atan2(dy,dx):heading;
+      const x=filmMix(a[1],b[1],p),y=filmMix(a[2],b[2],p);
+      // The bridge deck sits 28 cm above the terrain; ramps blend smoothly.
+      const onBridge=Math.abs(x)<5.7?filmClamp(Math.min((y+44.8)/1.2,(-31.2-y)/1.2),0,1):0;
+      const z=filmMix(a[3]||0,b[3]||0,p)+.28*onBridge;
+      return {x,y,z,heading:filmAngle(heading,direction,filmEase(filmClamp((time-a[0])/.35,0,1))),travel:distance+length*p,speed:time>=b[0]?0:length/span,moving:length>.001&&time>=a[0]&&time<b[0],segmentStart:a[0]};
+    }
+    distance+=length;
+    if(length>.001)heading=Math.atan2(dy,dx);
+  }
+  const last=path[path.length-1];
+  return {x:last[1],y:last[2],z:last[3]||0,heading,travel:distance,speed:0,moving:false,segmentStart:last[0]};
+}
+
+function filmActorDefinitions() {
+  const actors=STORY_FILM.cast.map(c=>({...c,path:FILM_PATHS[c.id],actions:FILM_ACTIONS[c.id]||[],scale:c.role==='child'?.62:1,heading:c.id==='king'?-Math.PI/2:Math.PI/2}));
+  // Refugees traverse the real central road and turn only onto the clear lane.
+  for(let i=0;i<10;i++) {
+    const arrival=88+i*8,x=(i%2?1:-1)*3.55,finishX=i%2?14+i:-15-i;
+    actors.push({id:'citizen-'+i,name:'ชาวเมือง',role:'civilian',scale:i===3?.75:1,color:['#b87b50','#9675a7','#7e9f74','#be9f66'][i%4],path:[[0,x,-49-i*3.6],[arrival-15,x,-32],[arrival,x,-14],[arrival+10,finishX,-14],[arrival+14,finishX,-11.5],[300,finishX,-11.5]],actions:[{start:arrival+14,end:300,action:i%3===0?'carry':'idle',heldItem:i%3===0?'box':undefined}],heading:Math.PI/2});
+  }
+  // Gate defenders keep the center lane open until the final retreat.
+  for(let i=0;i<8;i++) {
+    const side=i%2?1:-1,row=Math.floor(i/2),x=side*4.7;
+    const path=i<2?[[0,side*2.8,-21],[120,side*2.8,-21],[129,side*2.8,-49],[134,side*2.8,-66],[136,side*1.55,-62.6],[146,side*1.55,-62.6],[168,side*2.3,-37],[179,side*2.3,-26.4],[211,side*2.3,-26.4],[224,side*5.7,-18],[300,side*5.7,-18]]:[[0,x,-32-row*2.2],[174,x,-32-row*2.2],[190,x,-7.8-row*2.2],[252,x,-7.8-row*2.2],[266,x,-27.8-row*2.2],[278,x,-27.8-row*2.2],[300,x,-7.8-row*2.2]];
+    actors.push({id:'guard-'+i,name:'ทหารอรุณนคร',role:'soldier',path,scale:1,heading:-Math.PI/2,actions:[{start:96,end:136,action:'shield',lookAt:[0,-75,1]},{start:136,end:146,action:i<2?'work':'shield',lookAt:[0,-63,1]},{start:146,end:225,action:'shield',lookAt:[0,-65,1]},{start:266,end:273,action:'shield',lookAt:'enemyCommander'},{start:273,end:279,action:'bow'},{start:280,end:300,action:i<2?'carry':'idle',heldItem:i<2?'sack':undefined}]});
+  }
+  // Northern troops stop outside the threshold before the portcullis closes.
+  for(let i=0;i<8;i++) {
+    const side=i%2?1:-1,row=Math.floor(i/2),x=side*(2.3+row*.4),stop=-28.4-row*2.1;
+    actors.push({id:'north-'+i,name:'ทหารเหนือ',role:'enemy',scale:1,path:[[0,x,-86-row*3],[95,x,-86-row*3],[146,x,-75-row*2],[181,x,stop],[211,x,stop],[224,x,-32-row*2.1],[247,x,-43-row*2],[278,x,-43-row*2],[300,side*(4.7+row*.8),-47-row*2]],heading:Math.PI/2,actions:[{start:181+i*.3,end:196+i*.3,action:i<2?'attack':'shield',lookAt:[x,-25,1]},{start:197,end:224,action:'shield',lookAt:[0,-25,1]},{start:273,end:279,action:'bow'},{start:280,end:300,action:i%2?'carry':'idle',heldItem:i%2?'sack':undefined}]});
+  }
+  // Store workers are visible before the resolution, establishing the supplies.
+  for(let i=0;i<3;i++){
+    const ox=i===0?-3.6:3.6,oy=i===2?-1.4:.4;
+    // Join a single file behind the wagon after its last corner. Distances stay
+    // fixed when it pauses, so porters cannot walk into the cart or one another.
+    const distance=[5.2,6.9,3.5][i];
+    const convoy=FILM_SUPPLY_PATH.filter(p=>p[0]>=245&&p[0]<=255).map(p=>[p[0],p[1]+ox,p[2]+oy]);
+    convoy.push([260,0,12-32*5/19+distance],[274,0,-20+distance],[283,0,-20+distance],[300,0,-48+distance]);
+    const approach=i===0?[[241,-20.6,15]]:[];
+    actors.push({id:'porter-'+i,name:'คนขนเสบียง',role:'civilian',scale:1,path:[[0,-15+i*1.3,16],[46,-15+i*1.3,16],[55,-15+i*1.3,18],[69,-15+i*1.3,16],[238,-15+i*1.3,16],...approach,...convoy],actions:[{start:46,end:300,action:'carry',heldItem:'sack'}],heading:Math.PI/2});
+  }
+  // Merchants and neighbours give the opening city a daily life of its own.
+  // Their market aisles are separated, then they wait safely behind the stalls.
+  for(let i=0;i<8;i++){
+    const x=-22.5+i*.82,y=-3.4+(i%3)*2.5;
+    actors.push({id:'town-'+i,name:i%2?'ชาวตลาด':'พ่อค้าแม่ค้า',role:'civilian',scale:1,color:['#7e9d74','#c1a06f','#ab7786','#7798a2'][i%4],path:[[0,x,y],[6,x,y],[14,x,y+.7],[22,x,y+.7],[29,x,y],[34,x,y],[65,x,-9.5],[278,x,-9.5],[294,x,y],[300,x,y]],actions:[{start:0,end:6,action:i%2?'talk':'work',heldItem:i%2?undefined:'box'},{start:14,end:22,action:i%2?'wave':'carry',heldItem:i%2?undefined:'box'},{start:70,end:278,action:'idle'},{start:294,end:300,action:'wave'}],heading:Math.PI/2});
+  }
+  return actors;
+}
+
+const FILM_ACTORS = filmActorDefinitions();
+
+// A shot owns its subject. A different speaker does not steal the camera.
+// A follow shot is evaluated from an actor's authored path, not frame-to-frame
+// smoothing state, so the first preview after a seek is already correct.
+const FILM_SHOTS = [
+  {start:0,end:8,eye:[64,-88,58],endEye:[40,-54,36],target:[0,4,7],endTarget:[-8,-3,2],fov:47,label:'ภาพเปิดเมือง · ปราสาท กำแพง และชีวิตผู้คน'},
+  {start:8,end:19,eye:[9,-73,5],target:[0,-62,1.2],fov:47,label:'แม่และลูก · ผู้คนที่เมืองต้องปกป้อง'},
+  {start:19,end:24,follow:'scout',offset:[9,-10,6],fov:45,label:'ติดตามรินนำข่าวเข้าปราสาท'},
+  {start:24,end:34,eye:[6,19,3.5],target:[0,25.5,1.3],fov:47,label:'ภาพกลุ่ม · ลานบัญชาการ'},
+  {start:34,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,label:'การตัดสินใจของราชา'},
+  {start:46,end:58,follow:'queen',offset:[7,-9,5],fov:48,label:'ติดตามราชินีเปิดคลังอาหาร'},
+  {start:58,end:65,eye:[30,-1,7],target:[19,6,1.2],fov:47,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
+  {start:65,end:70,follow:'queen',offset:[5,-6,3.5],fov:48,label:'เว้นทางให้คนเจ็บและขบวนอาหาร'},
+  {start:70,end:83,eye:[16,-101,8],endEye:[11,-97,6],target:[0,-83,1.3],fov:48,label:'ค่ายเหนือและเสบียงที่ร่อยหรอ'},
+  {start:83,end:96,follow:'enemyCommander',offset:[-6,8,4],fov:43,label:'แม่ทัพคราม · เหตุผลของการบุก'},
+  {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
+  {start:109,end:120,follow:'scout',offset:[8,4,5],fov:48,label:'รินพบเกวียนคันสุดท้าย'},
+  {start:120,end:133,eye:[9,-72,4.5],target:[0,-63,1.2],fov:45,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
+  {start:133,end:146,eye:[-9,-67,4],endEye:[-7.5,-66,3.7],target:[0,-62,1.1],fov:46,label:'ช่วยกันยกเกวียน'},
+  {start:146,end:160,follow:'child',offset:[9,2,4.5],fov:48,label:'ติดตามมะลิและรินกลับประตู'},
+  {start:160,end:174,eye:[3.5,-20,6],target:[0,-39,1.5],fov:51,label:'กล้องรอหน้าประตู · เห็นทุกคนข้ามสะพาน'},
+  {start:174,end:187,eye:[3,-20,8],target:[0,-31,1.5],fov:52,label:'ประตูและแนวป้องกันในภาพเดียว'},
+  {start:187,end:202,eye:[3.5,-36,3.1],target:[0,-26,1.3],fov:51,label:'แนวโล่ถอย · คนเจ็บผ่านธรณีประตู'},
+  {start:202,end:214,eye:[-7,-17,5],target:[-3.5,-24,1.2],fov:46,label:'กว้านประตู · ร่วมแรงงัดเศษไม้'},
+  {start:214,end:228,eye:[1,-18,7],endEye:[2,-16,8],target:[0,-28,1.2],fov:48,label:'ประตูปิด · เมืองรอดจากการบุก'},
+  {start:228,end:238,eye:[17,-2,3.2],target:[18.3,6,1.1],fov:46,label:'หมอและราชินีช่วยทหารเหนือ'},
+  {start:238,end:252,follow:'woundedEnemy',offset:[-6,-4,3.8],fov:50,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
+  {start:252,end:265,eye:[14,-43,7],target:[0,-31,1.3],fov:47,label:'กล้องประจำจุดเจรจา · ทั้งสองฝ่ายในภาพเดียว'},
+  {start:265,end:278,eye:[7,-38,3.5],endEye:[6,-38,3.2],target:[-.5,-33,1.35],fov:49,label:'การตัดสินใจของแม่ทัพคราม'},
+  {start:278,end:284,follow:'queen',offset:[9,-10,6],fov:50,label:'ส่งอาหาร · ลดอาวุธ'},
+  {start:284,end:294,eye:[-20,-20,3.4],target:[-14,-14,1.05],fov:46,label:'แม่ ลูก และแม่ทัพ · ได้กลับบ้าน'},
+  {start:294,end:300,eye:[26,-48,24],endEye:[59,-87,57],target:[0,-5,5],endTarget:[0,0,5],fov:48,label:'ภาพปิดเมือง · ประตูแห่งรุ่งอรุณ'}
+];
+
+const FILM_EFFECT_CUES = [
+  {at:144,duration:4,type:'dust',x:0,y:-63,z:.15,intensity:1.2},
+  {at:177,duration:2.5,type:'dust',x:0,y:-29,z:.3,intensity:.6},
+  {at:183,duration:1,type:'spark',x:2,y:-27,z:1.2,intensity:1},
+  {at:188,duration:1,type:'spark',x:-2,y:-27,z:1.1,intensity:.9},
+  {at:193,duration:3,type:'dust',x:-3.5,y:-26,z:.6,intensity:.7},
+  {at:211,duration:2,type:'dust',x:-3.5,y:-25.8,z:.3,intensity:.6},
+  {at:223,duration:4,type:'dust',x:0,y:-28,z:.25,intensity:1.4}
+];
+
+function filmSceneIndex(time) {
+  const found=STORY_FILM.scenes.findIndex(scene=>time<scene.end);
+  return found<0?STORY_FILM.scenes.length-1:found;
+}
+
+function filmLookTarget(target,positions) {
+  if(Array.isArray(target))return target.slice();
+  const subject=positions[target];
+  return subject?[subject.x,subject.y,subject.z+1.35]:null;
+}
+
+function filmActionAt(def,time,pos=filmPathSample(def.path,time,def.heading)) {
+  const clip=def.actions.find(c=>time>=c.start&&time<c.end);
+  const line=FILM_DIALOGUE.find(cue=>cue[2]===def.id&&time>=cue[0]&&time<cue[1]);
+  let action=clip?.action||(pos.moving?(pos.speed>2.2?'run':'walk'):'idle');
+  let start=clip?.start??pos.segmentStart;
+  if(!clip){
+    for(const previous of def.actions)if(previous.end<=time&&previous.end>start)start=previous.end;
+    if(!pos.moving)for(const spoken of FILM_DIALOGUE)if(spoken[2]===def.id&&spoken[1]<=time&&spoken[1]>start)start=spoken[1];
+  }
+  if(line&&!pos.moving&&action==='idle'){action='talk';start=Math.max(start,line[0]);}
+  // Stationary work/ceremonial clips must not freeze a moving lower body or
+  // make a character kneel while sliding along a path to their next mark.
+  if(pos.moving&&['kneel','bow','work','pull'].includes(action))action=pos.speed>2.2?'run':'walk';
+  return {action,start,clip,actionTime:Math.max(0,time-start)};
+}
+
+function filmFrameAt(value) {
+  const time=filmTime(value),sceneIndex=filmSceneIndex(time),scene=STORY_FILM.scenes[sceneIndex];
+  const line=FILM_DIALOGUE.find(cue=>time>=cue[0]&&time<cue[1]);
+  const subtitle=line?{speaker:line[2],text:line[3],start:line[0],end:line[1]}:null;
+  const positions={};
+  for(const def of FILM_ACTORS)positions[def.id]=filmPathSample(def.path,time,def.heading);
+  const actors=FILM_ACTORS.map(def=>{
+    const pos=positions[def.id],pose=filmActionAt(def,time,pos),clip=pose.clip,speaking=subtitle?.speaker===def.id;
+    const lookAt=filmLookTarget(clip?.lookAt,positions);
+    let heading=pos.heading;
+    if(lookAt&&(!pos.moving||pose.action==='shield')&&Math.hypot(lookAt[0]-pos.x,lookAt[1]-pos.y)>.1)heading=filmAngle(heading,Math.atan2(lookAt[1]-pos.y,lookAt[0]-pos.x),filmEase(filmClamp(pose.actionTime/.4,0,1)));
+    const previous=pose.start>0&&pose.actionTime<.28?filmActionAt(def,Math.max(0,pose.start-.001)):null;
+    const blend=previous&&previous.action!==pose.action?{previousAction:previous.action,previousActionTime:previous.actionTime}:{};
+    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,scale:def.scale,color:def.color,visible:true,speaking,lookAt,heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
+  });
+  const shot=FILM_SHOTS.find(s=>time<s.end)||FILM_SHOTS[FILM_SHOTS.length-1];
+  const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));
+  let eye,target;
+  if(shot.follow){
+    const subject=positions[shot.follow];
+    eye=[subject.x+shot.offset[0],subject.y+shot.offset[1],subject.z+shot.offset[2]];
+    target=[subject.x,subject.y,subject.z+1.2];
+  }else{
+    eye=filmVector(shot.eye,shot.endEye||shot.eye,p);
+    target=filmVector(shot.target,shot.endTarget||shot.target,p);
+  }
+  let gateOpen=1;
+  if(time>=211&&time<224)gateOpen=1-filmEase((time-211)/13);
+  else if(time>=224&&time<248)gateOpen=0;
+  else if(time>=248&&time<252)gateOpen=.68*filmEase((time-248)/4);
+  else if(time>=252&&time<278)gateOpen=.68;
+  else if(time>=278&&time<286)gateOpen=.68+.32*filmEase((time-278)/8);
+  const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmPathSample(FILM_SUPPLY_PATH,time);
+  const effects=FILM_EFFECT_CUES.flatMap((cue,i)=>time>=cue.at&&time<cue.at+cue.duration?[{id:'film-fx-'+i,type:cue.type,x:cue.x,y:cue.y,z:cue.z,age:time-cue.at,duration:cue.duration,intensity:cue.intensity,seed:i+1}]:[]);
+  return {
+    time,sceneIndex,scene,actors,camera:{eye,target,fov:shot.fov,label:shot.label},subtitle,objective:scene.objective,gateOpen,
+    cart:{x:wagon.x,y:wagon.y,z:wagon.z,rotation:wagon.heading,travel:wagon.travel,broken:time<146,loaded:time<185,visible:true},
+    supplyCart:{x:supplies.x,y:supplies.y,z:supplies.z,rotation:supplies.heading,travel:supplies.travel,broken:false,loaded:true,visible:true},
+    mood:time<96?'dawn':time<228?'tension':time<278?'hope':'peace',effects,
+    goalState:{civiliansSafe:time>=182,gateSecured:time>=224,woundedTreated:time>=238,truce:time>=278,suppliesDelivered:time>=294,complete:time>=300},
+    title:time>=297?STORY_FILM.title:null,finished:time>=STORY_FILM.duration
+  };
+}
+
+class CinematicStory {
+  constructor(){this.time=0;}
+  get duration(){return STORY_FILM.duration;}
+  get sceneIndex(){return filmSceneIndex(this.time);}
+  get finished(){return this.time>=STORY_FILM.duration;}
+  seek(seconds){this.time=filmTime(seconds);return this.sample();}
+  step(dt){if(Number.isFinite(dt)&&dt>0)this.time=filmTime(this.time+dt);return this.sample();}
+  sample(time=this.time){return filmFrameAt(time);}
+  restart(){return this.seek(0);}
+}
+
+globalThis.STORY_FILM=STORY_FILM;
+globalThis.CinematicStory=CinematicStory;

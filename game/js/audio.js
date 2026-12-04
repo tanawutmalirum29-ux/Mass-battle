@@ -25,7 +25,7 @@ function createBattleAudio({ canvas } = {}) {
   audioElement.hidden = true;
   unlockButton.id = 'unlock-audio';
   unlockButton.type = 'button';
-  unlockButton.setAttribute('aria-label', 'แตะเพื่ออนุญาตเสียงสนามรบ');
+  unlockButton.setAttribute('aria-label', 'แตะเพื่อเปิดเสียงประกอบ');
   unlockButton.style.cssText = 'position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(76px,env(safe-area-inset-bottom));z-index:50;max-width:calc(100% - 24px);padding:10px 14px;border:1px solid #d2bd8659;border-radius:24px;background:#14201eee;color:#ead9b2;font:12px system-ui,sans-serif;box-shadow:0 5px 20px #0005;cursor:pointer';
   // These controls must survive Hosted UI and never become part of Canvas capture.
   document.body.append(audioElement, unlockButton);
@@ -45,14 +45,14 @@ function createBattleAudio({ canvas } = {}) {
     if (disposed || context?.state === 'closed') return 'ระบบเสียงปิดแล้ว · โหลดเกมใหม่เพื่อคืนเสียง';
     if (!context || !capture) return errorMessage || 'เบราว์เซอร์นี้ไม่รองรับเสียง Web Audio';
     if (!trackReady()) return 'สตรีมเสียงไม่พร้อม · โหลดเกมใหม่เพื่อคืนเสียง';
-    if (context.state !== 'running') return 'แตะสนามเพื่อเปิดเสียง';
+    if (context.state !== 'running') return 'แตะภาพเพื่อเปิดเสียง';
     return livePlaying ? 'ระบบเสียงทำงาน · สตรีมบันทึกพร้อม' : 'ใช้ช่องเสียงสำรอง · แตะเพื่อเปิดเสียงสด';
   }
   function refreshPrompt() {
     const unavailable = !context || !capture || disposed || context.state === 'closed';
     unlockButton.disabled = unavailable;
     unlockButton.hidden = !unavailable && context.state === 'running' && livePlaying;
-    unlockButton.textContent = unavailable ? status() : '♫ แตะเพื่อเปิดเสียงสนามรบ';
+    unlockButton.textContent = unavailable ? status() : '♫ แตะเพื่อเปิดเสียงประกอบ';
     unlockButton.title = status();
   }
   function setLivePlaying(value) {
@@ -358,7 +358,7 @@ function createBattleAudio({ canvas } = {}) {
     }
     if (phase === 'playing' && !chargePlayed) {
       chargePlayed = true;
-      if (canPlay() && time < .3) horn(true);
+      if (canPlay() && time < .3 && !state.story) horn(true);
     }
     if (!canPlay()) return;
     if (!wind) wind = atmosphereVoice(brown, 380, .055, -.28);
