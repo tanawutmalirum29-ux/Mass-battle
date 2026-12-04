@@ -79,7 +79,8 @@ small, .muted { color: var(--muted); font-size: 11px; }
 #notice { margin: 0; min-height: 18px; color: #dfc996; font-size: 11px; }
 #stats { margin-left: auto; font-size: 10px; color: #89a1a5; font-variant-numeric: tabular-nums; }
 .units { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.units button { text-align: left; font-size: 13px; }
+.units button { position: relative; min-height: 52px; padding-inline-start: 48px; text-align: left; font-size: 13px; }
+.units canvas { position: absolute; inset-inline-start: 5px; top: 50%; transform: translateY(-50%); width: 39px; height: 39px; pointer-events: none; }
 .units small { display: block; margin-top: 3px; font-weight: 400; }
 .presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .presets button { text-align: left; padding: 12px; min-height: 52px; font-size: 12px; }

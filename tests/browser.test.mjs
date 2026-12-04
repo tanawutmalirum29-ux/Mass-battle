@@ -380,3 +380,47 @@ test('recorded canvas text is English in every aspect ratio while Thai game cont
     assert.deepEqual(result.overlay3D.labels.filter(x=>/[\u0E00-\u0E7F]/.test(x)),[]);
   }
 });
+
+test('every faction and class has a decodable atlas with visible, distinct action frames', {timeout:30000}, async t=>{
+  const page=await open(t);
+  const report=await page.evaluate(async()=>{
+    const result=[];
+    const tile=document.createElement('canvas');tile.width=tile.height=120;
+    const g=tile.getContext('2d',{willReadFrequently:true});
+    for(let k=0;k<TYPES.length;k++){
+      const samples=[];
+      for(let team=0;team<2;team++){
+        const sheet=figureSheet(k,team);await sheet.decode();
+        const art=FIGURE_ATLAS[k];
+        for(const row of art.frames){
+          if(row.length!==FIGURE_DIRECTIONS*6)throw Error('Missing heading for '+k);
+          for(let i=0;i<row.length;i+=6){
+            if(row[i]<0||row[i+1]<0||row[i+2]<1||row[i+3]<1||
+              row[i]+row[i+2]>sheet.naturalWidth||row[i+1]+row[i+3]>sheet.naturalHeight)throw Error('Atlas crop outside sheet');
+          }
+        }
+        const poses=[figureFrame('idle',0),figureFrame('walk',.2),figureFrame('attack',.5),figureFrame('fall',.5)];
+        const hashes=poses.map(frame=>{
+          const row=art.frames[frame],n=6;
+          g.clearRect(0,0,120,120);
+          g.drawImage(sheet,row[n],row[n+1],row[n+2],row[n+3],55+row[n+4],80+row[n+5],row[n+2],row[n+3]);
+          const pixels=g.getImageData(0,0,120,120).data;
+          let hash=0,count=0;
+          for(let p=0;p<pixels.length;p+=4)if(pixels[p+3]>64){
+            hash=Math.imul(31,hash)+p+pixels[p]*7+pixels[p+1]*3+pixels[p+2]|0;count++;
+          }
+          if(count<60)throw Error('Empty figure '+k);
+          return hash;
+        });
+        samples.push(hashes);
+      }
+      result.push(samples);
+    }
+    return result;
+  });
+  assert.equal(report.length,6);
+  for(const [blue,red] of report){
+    assert.equal(new Set(blue).size,4);assert.equal(new Set(red).size,4);
+    assert.ok(blue.every((hash,i)=>hash!==red[i]),'both palettes must retain faction colours');
+  }
+});

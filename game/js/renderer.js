@@ -160,108 +160,6 @@ function drawIntro(w, h) {
   ctx.fillText(q.orders[0] + '  ·  ' + q.orders[1], cx, h * .9);
   ctx.restore();
 }
-// Sprites are cached lazily by team, class, heading and pose. This keeps
-// large battles cheap while retaining readable equipment when the camera zooms.
-const SPRITE_DIRECTIONS = 16;
-const sprites = Array.from({length: 2}, () => TYPES.map(() =>
-  Array.from({length: SPRITE_DIRECTIONS}, () => [])));
-function sprite(team, kind, heading, pose) {
-  const radius = TYPES[kind].r;
-  const size = Math.ceil(radius * 6.8 + 12);
-  const bitmap = document.createElement('canvas');
-  const density = kind === 4 ? 1.5 : 2;
-  bitmap.width = bitmap.height = Math.ceil(size * density);
-  bitmap.logicalSize = size;
-  const g = bitmap.getContext('2d');
-  g.scale(density, density);
-  g.translate(size / 2, size / 2);
-  g.rotate(heading * TAU / SPRITE_DIRECTIONS);
-  const cloth = colors[team], edge = dark[team], r = radius;
-  const stride = pose === 1 ? 1 : -1;
-  const attacking = pose === 3;
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  function line(x, y, xx, yy, width, color) {
-    g.strokeStyle = color; g.lineWidth = width;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(xx, yy); g.stroke();
-  }
-  function ellipse(x, y, rx, ry, color) {
-    g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill();
-  }
-  function polygon(points, color) {
-    g.fillStyle = color; g.beginPath();
-    points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-    g.closePath(); g.fill();
-  }
-  // Boots and undercloth remain darker than helmets and team insignia.
-  line(-r * .44, -r * .43, -r * (.9 + stride * .14), -r * .48, r * .40, '#29312b');
-  line(-r * .44, r * .43, -r * (.9 - stride * .14), r * .48, r * .40, '#29312b');
-  ellipse(-r * .12, 0, r, r * .88, '#202d2b');
-  ellipse(-r * .19, -r * .04, r * .89, r * .78, edge);
-  ellipse(-r * .12, -r * .14, r * .70, r * .67, cloth);
-  if (kind === 0) {
-    const reach = attacking ? 1.4 : 1.05;
-    line(r * .03, -r * .62, r * reach, -r * .77, r * .35, '#839a68');
-    line(r * .03, r * .62, r * reach, r * .77, r * .35, '#839a68');
-    ellipse(r * .28, 0, r * .48, r * .43, '#b6c792');
-    line(r * .49, -r * .20, r * .6, -r * .20, r * .10, '#273728');
-    line(r * .49, r * .20, r * .6, r * .20, r * .10, '#273728');
-  } else if (kind === 1) {
-    ellipse(0, 0, r * .60, r * .63, '#c1cbc6');
-    line(r * .22, -.29 * r, r * .22, .29 * r, r * .13, '#35464c');
-    line(-r * .40, -r * .72, r * .35, -r * .88, r * .32, '#aab8b5');
-    const reach = attacking ? r * 2.1 : r * 1.55;
-    line(r * .35, -r * .82, reach, -r * (attacking ? .18 : .85), r * .19, '#e1e8e5');
-    line(r * .43, -r * 1.08, r * .43, -r * .57, r * .17, '#a18a4e');
-    polygon([[r * .47,r * .37],[r * .76,r * .87],[r * .30,r * 1.4],[-r * .38,r * 1.16],[-r * .40,r * .53]], '#223840');
-    polygon([[r * .40,r * .49],[r * .60,r * .86],[r * .24,r * 1.23],[-r * .24,r * 1.05],[-r * .26,r * .61]], cloth);
-    line(-r * .21,r * .82,r * .53,r * .82,r * .10,'#d4d0ac');
-    ellipse(r * .14,r * .82,r * .14,r * .14,'#e7d7ab');
-  } else if (kind === 2) {
-    const reach = attacking ? r * .38 : 0;
-    line(-r * 1.1 + reach,r * .69,r * 2.7 + reach,r * .50,r * .16,'#795635');
-    polygon([[r * 3.0 + reach,r * .48],[r * 2.45 + reach,r * .24],[r * 2.45 + reach,r * .76]],'#e6e5d6');
-    ellipse(r * .18,0,r * .46,r * .45,'#b9c3bb');
-    line(r * .39,-r * .25,r * .39,r * .25,r * .13,'#415459');
-    ellipse(r * .14,-r * .80,r * .35,r * .34,edge);
-  } else if (kind === 3) {
-    ellipse(r * .1,0,r * .54,r * .50,edge);
-    ellipse(r * .29,0,r * .32,r * .32,'#d5bd97');
-    g.strokeStyle = '#b18d55'; g.lineWidth = r * .19;
-    g.beginPath(); g.arc(r * .27,0,r * 1.10,-1.17,1.17); g.stroke();
-    const draw = attacking ? -r * .35 : r * .70;
-    line(r * .70,-r * 1.0,draw,0,r * .07,'#e6d8b8');
-    line(draw,0,r * .70,r * 1.0,r * .07,'#e6d8b8');
-    line(-r * .1,0,r * 1.50,0,r * .10,'#d3d7ca');
-    ellipse(-r * .75,-r * .55,r * .25,r * .43,'#80613b');
-  } else if (kind === 4) {
-    ellipse(0,-r * .83,r * .47,r * .42,'#9aaf87');
-    ellipse(0,r * .83,r * .47,r * .42,'#9aaf87');
-    ellipse(r * .20,0,r * .53,r * .48,'#c3c9a4');
-    line(r * .45,-r * .18,r * .65,-r * .18,r * .09,'#3d4937');
-    line(r * .45,r * .18,r * .65,r * .18,r * .09,'#3d4937');
-    line(r * .12,r * .8,r * (attacking ? 1.90 : 1.45),r * .98,r * .27,'#685237');
-    ellipse(r * (attacking ? 1.8 : 1.4),r * .98,r * .52,r * .35,'#79827b');
-    ellipse(r * (attacking ? 1.78 : 1.38),r * .87,r * .45,r * .22,'#adb3a4');
-    line(-r * .55,-r * .55,-r * .55,r * .55,r * .19,'#d6bd81');
-  } else {
-    polygon([[-r * 1.2,-r * .9],[r * .15,-r * .45],[r * .50,0],[r * .15,r * .45],[-r * 1.2,r * .9]],edge);
-    line(-r * .92,-r * .65,r * .13,-r * .22,r * .14,cloth);
-    ellipse(r * .22,0,r * .48,r * .44,'#d2c4ad');
-    line(-r * .83,r * .78,r * 1.60,r * .78,r * .16,'#90734b');
-    ellipse(r * 1.52,r * .78,r * .38,r * .38,attacking ? '#fff2c3' : '#eac175');
-    ellipse(r * 1.56,r * .72,r * .17,r * .17,'#fff1cc');
-  }
-  if (pose === 2) {
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = '#fff2ca8c'; g.fillRect(-size,-size,size * 2,size * 2);
-  }
-  return bitmap;
-}
-function unitSprite(team, kind, direction, pose) {
-  return sprites[team][kind][direction][pose] ||
-    (sprites[team][kind][direction][pose] = sprite(team,kind,direction,pose));
-}
 const fireGlow = document.createElement('canvas');
 fireGlow.width = fireGlow.height = 64;
 {
@@ -297,44 +195,44 @@ const raster = document.createElement('canvas'),
 let rasterImage = null,
   rasterPixels = null;
 const palette32 = [0xffd5ad68, 0xff7e8ee8];
-function drawCrowd(alpha, cw, ch, z, ox, oy) {
-  let rw = cw,
-    rh = ch;
-  if (raster.width !== rw || raster.height !== rh || !rasterImage) {
-    raster.width = rw;
-    raster.height = rh;
-    rasterImage = rctx.createImageData(rw, rh);
-    rasterPixels = new Uint32Array(rasterImage.data.buffer);
+function drawCrowd(alpha,z,ox,oy,L,T,R,B) {
+  const rw=canvas.width,rh=canvas.height,vertical=portrait(),time=figureTime(sim,alpha,resultElapsed);
+  if(raster.width!==rw || raster.height!==rh || !rasterImage) {
+    raster.width=rw;raster.height=rh;
+    rasterImage=rctx.createImageData(rw,rh);
+    rasterPixels=new Uint32Array(rasterImage.data.buffer);
   }
   rasterPixels.fill(0);
-  let sc = z;
-  for (let i = 0; i < sim.n; i++) {
-    if (!sim.alive[i]) continue;
-    let k = sim.type[i],
-      r = Math.max(1, Math.floor(TYPES[k].r * sc * .79)),
-      x = Math.round((sim.px[i] + (sim.x[i] - sim.px[i]) * alpha) * sc + ox),
-      y = Math.round((sim.py[i] + (sim.y[i] - sim.py[i]) * alpha) * sc + oy);
-    if (x + r < 0 || y + r < 0 || x - r >= rw || y - r >= rh) continue;
-    let col = sim.flash[i] > 0 ? 0xffeffaff : palette32[sim.team[i]],
-      a = Math.max(0, x - r),
-      b = Math.min(rw - 1, x + r);
-    for (let yy = Math.max(0, y - r); yy <= Math.min(rh - 1, y + r); yy++) {
-      let left = a,
-        right = b;
-      if (r >= 1 && (yy === y - r || yy === y + r)) {
-        left = Math.max(a, x - r + 1);
-        right = Math.min(b, x + r - 1);
+  orderFigures(alpha,time,vertical,L,T,R,B);
+  const left=vertical?rw-oy:ox, top=vertical?ox:oy;
+  for(const i of figureOrder) {
+    const k=sim.type[i],team=sim.team[i],radius=Math.max(1,Math.round(TYPES[k].r*z));
+    const x=Math.round(figureSide[i]*z+left),y=Math.round(figureDepth[i]*z+top);
+    const atlas=crowdSheet(k,team,radius);
+    if(!atlas) {
+      if(x>=0 && x<rw && y>=0 && y<rh)rasterPixels[y*rw+x]=palette32[team];
+      continue;
+    }
+    const frame=sampleFigure(sim,i,time,alpha);
+    if(frame<0)continue;
+    const angle=figureHeading(sim,i,sim.alive[i]?alpha:1)+(vertical?Math.PI*.5:0);
+    const heading=(Math.round(angle*8/TAU)+8)%8;
+    const tile=atlas.tiles[crowdFrameFor[Math.round(frame)]*8+heading], tx=x+tile.dx,ty=y+tile.dy;
+    const minX=Math.max(0,-tx), maxX=Math.min(tile.w,rw-tx);
+    const maxY=Math.min(tile.h,rh-ty);
+    const hit=sim.alive[i]&&sim.flash[i]>.065;
+    for(let row=Math.max(0,-ty);row<maxY;row++) {
+      let dst=(ty+row)*rw+tx+minX, src=(tile.y+row)*atlas.width+tile.x+minX;
+      for(let col=minX;col<maxX;col++,dst++,src++) {
+        const rgba=atlas.pixels[src];
+        if((rgba>>>24)>80)rasterPixels[dst]=hit?0xffcce5ee:rgba;
       }
-      let off = yy * rw;
-      for (let xx = left; xx <= right; xx++) rasterPixels[off + xx] = yy === y + r && r > 1 ? sim.team[i] ? 0xff4048ad : 0xffaa702c : col;
     }
   }
-  rctx.putImageData(rasterImage, 0, 0);
-  viewTransform();
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(raster, 0, 0, cw, ch);
-  ctx.imageSmoothingEnabled = true;
-  worldTransform(z, ox, oy);
+  rctx.putImageData(rasterImage,0,0);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.drawImage(raster,0,0);
+  worldTransform(z,ox,oy);
 }
 function visible(x, y, r, L, T, R, B) {
   return x + r >= L && x - r <= R && y + r >= T && y - r <= B;
@@ -382,39 +280,11 @@ function render(alpha = 1) {
     }
     ctx.stroke();
   }
-  // Low-zoom units are grouped into color batches; zoomed units use cached sprites.
+  // The wide shot keeps the bounded raster path for field-sized formations.
   if (z < .22 || low && z < .75 || quality === 'auto' && sim.count[0] + sim.count[1] > 3500 && z < .55) {
-    drawCrowd(alpha, cw, ch, z, ox, oy);
+    drawCrowd(alpha,z,ox,oy,L,T,R,B);
   } else {
-    for (let i = 0; i < sim.n; i++) {
-      if (!sim.alive[i]) continue;
-      let x = sim.px[i] + (sim.x[i] - sim.px[i]) * alpha,
-        y = sim.py[i] + (sim.y[i] - sim.py[i]) * alpha,
-        k = sim.type[i],
-        r = TYPES[k].r;
-      if (!visible(x, y, r * 3, L, T, R, B)) continue;
-      let d = (Math.round(sim.angle[i] * SPRITE_DIRECTIONS / TAU) + SPRITE_DIRECTIONS) % SPRITE_DIRECTIONS,
-        moving = Math.abs(sim.x[i] - sim.px[i]) + Math.abs(sim.y[i] - sim.py[i]) > .12,
-        pose = sim.flash[i] > 0 ? 2 : sim.attack[i] > .07 ? 3 : running && moving && ((sim.tick + i % 11) / 5 | 0) % 2 ? 1 : 0,
-        s = unitSprite(sim.team[i], k, d, pose),
-        sh = shadows[k];
-      if (!low) ctx.drawImage(sh, x - sh.width / 2 + 2, y - sh.height / 2 + 3);
-      ctx.drawImage(s, x - s.logicalSize / 2, y - s.logicalSize / 2, s.logicalSize, s.logicalSize);
-      if (!low && z > .65 && sim.attack[i] > 0 && !TYPES[k].kind) {
-        let a = sim.angle[i];
-        ctx.strokeStyle = '#fff0cba0';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(x, y, r * 1.8 + 3, a - .65, a + .65);
-        ctx.stroke();
-      }
-      if (z > 1.3 && sim.hp[i] < TYPES[k].hp) {
-        ctx.fillStyle = '#172421bb';
-        ctx.fillRect(x - r, y - r - 5, r * 2, 2);
-        ctx.fillStyle = colors[sim.team[i]];
-        ctx.fillRect(x - r, y - r - 5, r * 2 * Math.max(0, sim.hp[i] / TYPES[k].hp), 2);
-      }
-    }
+    drawFigures(alpha,z,ox,oy,L,T,R,B);
   }
   let a = sim.shots.a;
   for (let i = 0; i < sim.shots.n; i++) {
@@ -425,7 +295,10 @@ function render(alpha = 1) {
     const length = Math.hypot(dx,dy) || 1;
     const x = a.sx[i] + dx * f, y = a.sy[i] + dy * f;
     const lift = Math.sin(f * Math.PI) * (a.kind[i] === 1 ? 28 : 20);
-    const px = x - (portrait() ? lift : 0), py = y - (portrait() ? 0 : lift);
+    const release=FIGURE_RELEASE[a.kind[i]], carry=(1-f)/length;
+    const handX=(dx*release[0]-dy*release[1])*carry, handY=(dy*release[0]+dx*release[1])*carry;
+    const elevation=lift+release[2]*(1-f)*.613;
+    const px=x+(portrait()?handX*.79-elevation:handX), py=y+(portrait()?handY:handY*.79-elevation);
     if (!visible(x,y,44,L,T,R,B)) continue;
     const ux = dx / length, uy = dy / length;
     if (!low && z > .3) {
