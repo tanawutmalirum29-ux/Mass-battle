@@ -424,3 +424,36 @@ test('every faction and class has a decodable atlas with visible, distinct actio
     assert.ok(blue.every((hash,i)=>hash!==red[i]),'both palettes must retain faction colours');
   }
 });
+
+test('portrait 3D director opens on a closer tilted shot with both default armies visible', {timeout:45000}, async t=>{
+  const page=await open(t,{width:390,height:844},true);
+  const report=await page.evaluate(()=>{
+    setIntro(false);setResolution('1080x1920');setDisplayMode('3d');
+    if(displayMode!=='3d')return {fallback:true};
+    setView3D('director');setAutoCamera(true);
+    render(1);
+    battle3D.manualUntil=0;
+    const now=performance.now();
+    for(let i=1;i<=100;i++)battle3D.updateCamera(now+i*80);
+    const bounds=battleFilmBounds(sim);
+    const old=battleFilmPlan(bounds,9/16,'establish',sim,-1,false);
+    const visible=[0,0],total=[0,0];
+    for(let i=0;i<sim.n;i++)if(sim.alive[i]){
+      total[sim.team[i]]++;
+      const p=battle3D.project(sim.x[i],sim.y[i],TYPES[sim.type[i]].r*2.15);
+      if(p&&p.x>=canvas.width*.03&&p.x<=canvas.width*.97&&
+        p.y>=canvas.height*.03&&p.y<=canvas.height*.97)visible[sim.team[i]]++;
+    }
+    const result={fallback:false,shot:battle3D.shot,pitch:battle3D.pitch,ratio:battle3D.distance/old.distance,visible,total};
+    setDisplayMode('2d');return result;
+  });
+  if(report.fallback){
+    assert.equal(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2')),false);
+    return;
+  }
+  assert.equal(report.shot,'establish');
+  assert.ok(Math.abs(report.pitch-1.07)<.005);
+  assert.ok(report.ratio<.93&&report.ratio>=.79,'closer than the legacy overhead framing');
+  assert.deepEqual(report.total,[100,100]);
+  assert.deepEqual(report.visible,report.total,'both complete formations remain in the actual WebGL frame');
+});

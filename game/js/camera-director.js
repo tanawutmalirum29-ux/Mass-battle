@@ -11,13 +11,15 @@ const BATTLE_SHOT_LABELS={
   hero:'ติดตามทหาร',
   aftermath:'ภาพรวมหลังการรบ'
 };
+const BATTLE_FILM_RADII=[5,7,6,5.5,19,6.5];
 function battleFilmBounds(battle) {
-  let x0=4000,y0=2600,x1=0,y1=0,alive=0;
+  let x0=4000,y0=2600,x1=0,y1=0,alive=0,modelRadius=7;
   const teams=[{x:0,y:0,n:0},{x:0,y:0,n:0}];
   for(let i=0;i<battle.n;i++){
     if(!battle.alive[i])continue;
     const x=battle.x[i],y=battle.y[i],t=battle.team[i],r=20;
     if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+    modelRadius=Math.max(modelRadius,BATTLE_FILM_RADII[battle.type[i]]||7);
     x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);
     y0=Math.min(y0,y-r);y1=Math.max(y1,y+r);
     teams[t].x+=x;teams[t].y+=y;teams[t].n++;alive++;
@@ -42,7 +44,7 @@ function battleFilmBounds(battle) {
   else if(contact)phase='clash';
   else if(shots>0)phase='ranged';
   else if(battle.time>3)phase='approach';
-  return {x0,x1,y0,y1,width,height,center,teams,separation,hot,contact,shots,remaining,survivors,phase};
+  return {x0,x1,y0,y1,width,height,center,teams,separation,hot,contact,shots,remaining,survivors,phase,modelRadius};
 }
 function battleFilmDistance(bounds,aspect,coverage=.88) {
   const a=Math.max(.34,Math.min(3.2,aspect||1.6));
@@ -50,6 +52,25 @@ function battleFilmDistance(bounds,aspect,coverage=.88) {
   // Fit a bounding circle inside the smaller perspective FOV.
   const radius=Math.hypot(bounds.width,bounds.height)*.52+38;
   return Math.max(280,Math.min(9600,radius/Math.max(.13,Math.min(vertical,horizontal)*Math.max(.4,coverage))));
+}
+// Fit the padded army box in the actual tilted perspective frustum, rather
+// than a sphere sized to the narrower axis. Include height and weapon clearance.
+function battleFilmFrustumDistance(bounds,aspect,target,yaw,pitch,coverage=.88) {
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const radius=bounds.modelRadius||7,pad=Math.max(0,radius*3-20)+4;
+  const v=Math.tan(Math.PI/6)*coverage,h=v*Math.max(.34,aspect);
+  let required=280;
+  for(const x of [bounds.x0-pad,bounds.x1+pad])
+    for(const y of [bounds.y0-pad,bounds.y1+pad])
+      for(const z of [0,radius*4.6]) {
+        const dx=x-target[0],dy=y-target[1],dz=z-target[2];
+        const along=dx*cy+dy*sy;
+        const depth=along*cp+dz*sp;
+        const right=-dx*sy+dy*cy,up=-along*sp+dz*cp;
+        // Perspective depth is distance-depth. Every corner must fit both axes.
+        required=Math.max(required,depth+Math.abs(right)/h,depth+Math.abs(up)/v,depth+2);
+      }
+  return required;
 }
 function battleFilmShot(phase,age=0,previous='') {
   // Editing the battlefield and true aftermath are always wide enough to be understood.
@@ -63,14 +84,21 @@ function battleFilmShot(phase,age=0,previous='') {
   if(phase==='finale')return ['hero','impact','aftermath'][cycle%3];
   return previous||'establish';
 }
-function battleFilmPlan(bounds,aspect,shot,battle,hero=-1) {
+function battleFilmPlan(bounds,aspect,shot,battle,hero=-1,cinematicOverview=true) {
   const fit=battleFilmDistance(bounds,aspect);
   const center=bounds.center,hot=bounds.hot;
   let target=[center.x,center.y,18],yaw=-.85,pitch=.76,distance=fit;
   switch(shot) {
     case 'establish':
     case 'aftermath':
-      yaw=-.68;pitch=1.21;distance=fit*(shot==='aftermath'?1.1:1.02);target=[center.x,center.y,15];break;
+      yaw=-.68;pitch=1.21;distance=fit*(shot==='aftermath'?1.1:1.02);target=[center.x,center.y,15];
+      if(shot==='establish'&&cinematicOverview&&aspect<1) {
+        // Portrait director: lower the camera by 8 degrees and dolly 20% closer.
+        // Turn slightly toward the formation axis to use the tall frame.
+        yaw=-.56;pitch=1.07;
+        distance=Math.max(distance*.80,battleFilmFrustumDistance(bounds,aspect,target,yaw,pitch));
+      }
+      break;
     case 'flank':
       yaw=-1.11;pitch=.61;distance=fit*.96;break;
     case 'side':

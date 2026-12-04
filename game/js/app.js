@@ -1215,7 +1215,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.5.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.5.1</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   top.append(show);
   show.textContent = 'ซ่อน UI';

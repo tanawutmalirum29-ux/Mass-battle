@@ -314,8 +314,20 @@ function createBattle3D() {
       this.hero=best;return best;
     },
     fit(){
-      const b=this.bounds||battleFilmBounds(sim);
-      const d=battleFilmDistance(b,screen.width/screen.height);
+      const b=battleFilmBounds(sim),aspect=canvas.width/canvas.height;
+      if(this.auto&&this.view==='director'&&!started&&!sim.story&&aspect<1) {
+        const plan=battleFilmPlan(b,aspect,'establish',sim);
+        this.desired=[...plan.target];this.aimYaw=plan.yaw;
+        this.aimPitch=plan.pitch;this.aimDistance=plan.distance;
+        // Entering 3D should start on the composed shot, not a distant default.
+        if(!this.last){
+          this.target=[...plan.target];this.yaw=plan.yaw;
+          this.pitch=plan.pitch;this.distance=plan.distance;
+          this.manualUntil=0;
+        }else this.manualUntil=performance.now()+1150;
+        return;
+      }
+      const d=battleFilmDistance(b,aspect);
       this.desired=[b.center.x,b.center.y,17];
       this.aimDistance=Math.max(380,Math.min(9400,d));
       if(this.roaming)this.setView('overhead');
@@ -493,7 +505,7 @@ function createBattle3D() {
       if(shot!=='hero')this.hero=-1;
       if(this.view==='follow'&&!(this.selected>=0&&sim.alive[this.selected]))this.selectNext();
       const hero=this.view==='follow'?this.selected:this.hero;
-      let plan=battleFilmPlan(framed,screen.width/screen.height,shot,sim,hero);
+      let plan=battleFilmPlan(framed,screen.width/screen.height,shot,sim,hero,this.view==='director');
       if(this.view==='director'&&['impact','projectile','ground','hero','flank','side'].includes(shot)){
         const point=hero>=0&&shot==='hero'?{x:sim.x[hero],y:sim.y[hero]}:focus;
         const side=sim.count[0]>=sim.count[1]?1:-1;
