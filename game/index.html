@@ -17,10 +17,10 @@
 <button id="show" title="H: toggle interface">H · UI</button>
 <aside id="panel">
 <h1>MASS BATTLE</h1>
-<small>SIMVERSE EDITION · v2.5.1</small>
+<small>SIMVERSE EDITION · v2.6.0</small>
 <details id="builder" open>
 <summary>AUTO ARMY BUILDER</summary>
-<small>Set any mix, then generate both armies.</small>
+<small>เปลี่ยนจำนวนหรือรูปขบวนเพื่อจัดทัพทันที</small>
 <div class="army-grid" id="armyGrid">
 </div>
 <div id="armyTotal" class="army-total">
@@ -42,13 +42,8 @@
 </div>
 <div class="label">03 / DEPLOYMENT</div>
 <div class="row">
-<select id="amount" aria-label="Units per stamp">
-<option>1</option>
-<option>10</option>
-<option selected>100</option>
-<option>500</option>
-<option>1000</option>
-</select>
+<label class="placement-amount">จำนวนต่อครั้ง<input id="amount" type="number" min="1" max="10000" step="1" value="1" inputmode="numeric" aria-label="จำนวนต่อการวาง"></label>
+<details class="placement-extra"><summary>รูปขบวนเพิ่มเติม</summary>
 <select id="shape" aria-label="Formation">
 <option value="block">Block</option>
 <option value="line">Line</option>
@@ -60,9 +55,9 @@
 <option value="pincer">Double wing</option>
 <option value="echelon">Echelon</option>
 <option value="loose">Loose ranks</option>
-</select>
+</select></details>
 </div>
-<small>แตะวางทัพ · ลากวางต่อเนื่อง · ใช้สองนิ้วเพื่อซูม</small>
+<small id="placementSummary" role="status">เลือกตัวและจำนวน จากนั้นแตะสนามเพื่อวาง</small>
 <div class="row" style="margin-top:5px">
 <button id="deploy">Deploy</button>
 <button id="undo">Undo</button>

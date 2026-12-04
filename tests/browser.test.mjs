@@ -93,7 +93,7 @@ test('portrait touch placement maps to the displayed battlefield and can be undo
   const page = await open(t, { width: 390, height: 844 }, true);
   await page.locator('#togglePanel').click();
   await page.locator('#editorTab1').click();
-  await page.locator('#amount').selectOption('1');
+  await page.locator('#amount').fill('1');
   await page.locator('#blue').click();
   await page.locator('#unit2').click();
   await page.locator('#togglePanel').click();

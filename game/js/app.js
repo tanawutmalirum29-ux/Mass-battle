@@ -34,7 +34,7 @@ function setResolution(value) {
   cameraCache = null;
   brush = gesture = null;
   pointers.clear();
-  for (let team = 0; team < 2; team++) $('formation' + team)?.onchange();
+  for (let team = 0; team < 2; team++) $('formation' + team)?.refreshPreview?.();
   updateButtons();
   render(1);
   notify('เปลี่ยนแนวภาพแล้ว · กองทัพและการรบยังอยู่ต่อเนื่อง');
@@ -97,6 +97,7 @@ const arrows = new Float32Array(1800 * 4),
   pointers = new Map();
 let brush = null,
   gesture = null;
+let armyEditTimer=null,manualPlacements=0,placementAmount=1;
 function notify(s) {
   $('notice').textContent = s;
   noticeUntil = performance.now() + 5000;
@@ -305,6 +306,7 @@ function updateAutoCamera(dt, now) {
   if(auto2DReturnPending&&Math.abs(cam.x-f.x)<.8&&Math.abs(cam.y-f.y)<.8&&Math.abs(cam.z-f.z)<.002)auto2DReturnPending=false;
 }
 function resetWorld() {
+  cancelArmyEdit();
   recordingPrepared = false;
   battleAudio.reset(seed);
   setCaptureClean(false);
@@ -329,6 +331,7 @@ function resetWorld() {
   sim.rebuild();
   sim.captureDeployment();
   if (quality === 'auto') low = sim.n > 3500;
+  syncBuilder();
   updateButtons();
   render(1);
 }
@@ -346,15 +349,20 @@ function deploy(t, k, n, x, y, shape) {
     notify('กดเริ่มใหม่ก่อนจัดกองทัพ');
     return;
   }
-  n = Math.min(n, MAX - sim.n);
-  if (!n) {
-    notify('ครบ 10,000 ตัวแล้ว · ลดจำนวนหรือเริ่มจัดทัพใหม่');
+  if (deploymentLocked()) return;
+  flushArmyEdit();
+  if (!Number.isInteger(n) || n<1 || n>MAX-sim.n) {
+    notify('จำนวนไม่ถูกต้องหรือเกิน 10,000 ตัว · ลดจำนวนต่อครั้ง');
     return;
   }
-  plan.push([t, k, n, x, y, shape]);
-  sim.formation(t, k, n, x, y, shape);
+  const placed=sim.formation(t, k, n, x, y, shape);
+  if(!placed)return;
+  plan.push([t, k, placed, x, y, shape]);
+  manualPlacements++;
   sim.rebuild();
-  if (!started) sim.captureDeployment();
+  sim.captureDeployment();
+  if(battle3D)battle3D.boundsAt=-Infinity;
+  cameraCache=null;
   syncBuilder();
   updateButtons();
   notify(`${fmt(n)} ${TYPES[k].name} · ${t ? 'ทัพแดง' : 'ทัพน้ำเงิน'} พร้อมแล้ว`);
@@ -367,10 +375,11 @@ function preset(i) {
     if ($("order" + t)) $("order" + t).value = "auto";
     if ($("formation" + t)) {
       $("formation" + t).value = "balanced";
-      $("formation" + t).onchange();
+      $("formation" + t).refreshPreview();
     }
   }
   plan = [];
+  manualPlacements=0;
   if (p[1] < 0) {
     for (let t = 0; t < 2; t++) {
       let x = t ? 2950 : 1050;
@@ -392,6 +401,7 @@ function preset(i) {
 }
 function selectDeathGate() {
   storySelected = true;
+  manualPlacements=0;
   const c=DEATH_GATE;
   plan=[[0,4,1,c.giantX,c.gateY,'block'],[0,1,12,c.mageX-80,c.gateY,'block'],[0,5,1,c.mageX,c.gateY,'block'],[1,0,c.total,c.gateX,c.gateY,'block']];
   resetWorld();fitArmy();syncBuilder();
@@ -414,6 +424,10 @@ function start() {
   setPaused(running);
 }
 function setPaused(v) {
+  if(!v&&!started&&!recordingPrepared){
+    flushArmyEdit();
+    if(!storySelected&&!updateArmyTotal()){notify('แก้จำนวนทหารให้ถูกต้องก่อนเริ่มรบ');return;}
+  }
   const canRun = !v && canContinueBattle();
   if (canRun) recordingPrepared = false;
   if (canRun && !started && introEnabled && !intro) prepareIntro(false);
@@ -433,30 +447,84 @@ function armyCounts() {
   for (const p of plan) a[p[0]][p[1]] += p[2];
   return a;
 }
+function deploymentLocked() {
+  return started||running||recordingPrepared||captureClean||sim.winner!==null;
+}
+function armyEditLocked(){return deploymentLocked()||storySelected;}
 function readBuilder() {
   return [0, 1].map(t => TYPES.map((_, k) => {
-    const v = Number($('army' + t + '_' + k).value);
-    return Number.isInteger(v) && v >= 0 && v <= MAX ? v : NaN;
+    const raw=$('army'+t+'_'+k).value.trim(),v=Number(raw);
+    return raw!==''&&Number.isInteger(v)&&v>=0&&v<=MAX?v:NaN;
   }));
+}
+function cancelArmyEdit(){
+  if(armyEditTimer!==null)clearTimeout(armyEditTimer);
+  armyEditTimer=null;
+}
+function flushArmyEdit(){
+  if(armyEditTimer===null)return;
+  cancelArmyEdit();
+  if(!armyEditLocked())commitArmyEdit();
+}
+function commitArmyEdit(){
+  cancelArmyEdit();
+  if(armyEditLocked()||!updateArmyTotal())return false;
+  const actual=armyCounts(),next=readBuilder();
+  if(next.every((team,t)=>team.every((n,k)=>n===actual[t][k])))return true;
+  return generateArmies();
+}
+function scheduleArmyEdit(){
+  cancelArmyEdit();
+  if(!armyEditLocked()&&updateArmyTotal())
+    armyEditTimer=setTimeout(commitArmyEdit,160);
+}
+function editArmyCount(team,kind,value){
+  if(armyEditLocked())throw Error('เริ่มใหม่หรือเลือกฉากปกติก่อนจัดทัพ');
+  if(!Number.isInteger(value)||value<0||value>MAX)throw Error('กรอกจำนวนเต็ม 0–10,000');
+  const counts=armyCounts();
+  if(counts[team][kind]===value)return;
+  counts[team][kind]=value;
+  if(counts.flat().reduce((sum,n)=>sum+n,0)>MAX)throw Error('จำนวนทหารรวมต้องไม่เกิน 10,000');
+  cancelArmyEdit();
+  for(let t=0;t<2;t++)for(let k=0;k<6;k++)$('army'+t+'_'+k).value=String(counts[t][k]);
+  generateArmies();
+}
+function armPlacement(){
+  if(armyEditLocked())return false;
+  flushArmyEdit();
+  if(displayMode==='3d'&&battle3D?.roaming)setView3D('director');
+  if(hidden)hideUI(false);
+  panMode=false;
+  updateButtons();
+  return true;
+}
+function setPlacementAmount(value){
+  if(!Number.isInteger(value)||value<1||value>MAX)throw Error('จำนวนต่อครั้งต้องเป็นจำนวนเต็ม 1–10,000');
+  if(armyEditLocked())throw Error('เริ่มใหม่หรือเลือกฉากปกติก่อนวางทัพ');
+  placementAmount=value;
+  $('amount').value=String(value);
+  armPlacement();
 }
 function updateArmyTotal() {
   const a = readBuilder(),
     b = a[0].reduce((x, y) => x + y, 0),
     r = a[1].reduce((x, y) => x + y, 0),
     n = b + r,
-    valid = Number.isFinite(n) && n <= MAX && b > 0 && r > 0;
-  $('armyTotal').textContent = Number.isFinite(n) ? `น้ำเงิน ${fmt(b)} · แดง ${fmt(r)} · รวม ${fmt(n)} / 10,000` : 'กรอกจำนวนเต็ม 0–10,000';
+    valid = Number.isFinite(n) && n <= MAX;
+  $('armyTotal').textContent = !Number.isFinite(n)?'กรอกจำนวนเต็ม 0–10,000':n>MAX?'ทหารรวมเกิน 10,000 · ลดจำนวนก่อน':`น้ำเงิน ${fmt(b)} · แดง ${fmt(r)} · รวม ${fmt(n)} / 10,000`;
   $('armyTotal').classList.toggle('invalid', !valid);
-  $('generate').disabled = !valid;
+  $('generate').disabled = !valid||deploymentLocked();
   return valid;
 }
 function syncBuilder() {
+  cancelArmyEdit();
   const a = armyCounts();
   for (let t = 0; t < 2; t++) for (let k = 0; k < 6; k++) $('army' + t + '_' + k).value = a[t][k];
   updateArmyTotal();
 }
-function generateArmies() {
-  if (!updateArmyTotal()) return;
+function generateArmies({force=false}={}) {
+  cancelArmyEdit();
+  if ((!force&&deploymentLocked())||!updateArmyTotal()) return false;
   const a = readBuilder(),
     draft = [];
   let compact = false;
@@ -485,11 +553,13 @@ function generateArmies() {
     }
   }
   storySelected = false;
+  manualPlacements=0;
   plan = draft;
   resetWorld();
   fitArmy();
   syncBuilder();
-  notify(compact ? 'จัดทัพแล้ว · ลดระยะห่างเพื่อให้กองทัพขนาดใหญ่พอดีสนาม' : 'จัดทัพพร้อมแล้ว · กดเริ่มรบได้เลย');
+  notify(compact ? 'จัดทัพแล้ว · ลดระยะห่างเพื่อให้กองทัพขนาดใหญ่พอดีสนาม' : 'อัปเดตกองทัพแล้ว');
+  return true;
 }
 function initTactics() {
   const host = $('tacticalGrid');
@@ -527,7 +597,13 @@ function initTactics() {
         preview.append(dot);
       }
     };
-    formation.onchange = refresh;
+    formation.refreshPreview=refresh;
+    formation.onchange=()=>{
+      refresh();
+      if(armyEditLocked())return;
+      if(!updateArmyTotal())syncBuilder();
+      generateArmies();
+    };
     orders.onchange = () => {
       teamOrders[t] = orders.value;
       refresh();
@@ -603,6 +679,7 @@ function previewIntro() {
     notify('เริ่มใหม่ก่อนดูตัวอย่างฉากเปิด');
     return;
   }
+  flushArmyEdit();
   if (!prepareIntro(true)) {
     notify('จัดกองทัพให้ครบสองฝ่ายก่อน');
     return;
@@ -641,8 +718,17 @@ function updateButtons() {
   $('pan').classList.toggle('active', panMode);
   $('hud').textContent = hud ? 'ข้อมูลในภาพ: เปิด' : 'ข้อมูลในภาพ: ปิด';
   $('numbers').textContent = damageNumbers ? 'เลขความเสียหาย: เปิด' : 'เลขความเสียหาย: ปิด';
-  $('undo').disabled = storySelected || started || !plan.length;
-  $('deploy').disabled = storySelected || started;
+  const editLocked=armyEditLocked();
+  $('undo').disabled = editLocked || !manualPlacements;
+  $('deploy').disabled = editLocked;
+  $('blue').disabled=$('red').disabled=$('amount').disabled=$('shape').disabled=editLocked;
+  for(let t=0;t<2;t++){
+    $('formation'+t).disabled=editLocked;
+    for(let k=0;k<6;k++)$('army'+t+'_'+k).disabled=editLocked;
+  }
+  for(let k=0;k<6;k++)$('unit'+k).disabled=editLocked;
+  updateArmyTotal();
+  if($('placementSummary'))$('placementSummary').textContent=editLocked?'เริ่มใหม่หรือเลือกฉากปกติก่อนวาง':`${selectedTeam?'แดง':'น้ำเงิน'} · ${TYPES[selectedType].name} × ${fmt(placementAmount)} · ${panMode?'เลือกเปิดโหมดวาง':'แตะสนามเพื่อวาง'}`;
   $('start').disabled = sim.winner === null && !canContinueBattle();
   $('coach')?.classList.toggle('dismissed', started || hidden || captureClean);
   $('exitClean').hidden = !captureClean;
@@ -789,7 +875,7 @@ function zoom(f, p = {
 function stamp(p) {
   let q = world(p);
   if (q.x < 0 || q.x > W || q.y < 0 || q.y > H) return;
-  deploy(selectedTeam, selectedType, +$('amount').value, q.x, q.y, $('shape').value);
+  deploy(selectedTeam, selectedType, placementAmount, q.x, q.y, $('shape').value);
 }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => {
@@ -815,7 +901,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (pointers.size > 2) return;
-  let mode = e.button !== 0 || panMode || hidden || captureClean || started ? 'pan' : 'paint';
+  let mode = e.button !== 0 || panMode || hidden || armyEditLocked() ? 'pan' : 'paint';
   if(displayMode==='3d' && started)mode='pan';
   brush = {
     id: e.pointerId,
@@ -827,12 +913,9 @@ canvas.addEventListener('pointerdown', e => {
     at: performance.now(),
     pending: mode === 'paint',
     moved: false,
+    clientX:e.clientX,clientY:e.clientY,
     start: p
   };
-  if (mode === 'paint' && e.pointerType !== 'touch') {
-    stamp(p);
-    brush.pending = false;
-  }
 });
 canvas.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
@@ -857,6 +940,10 @@ canvas.addEventListener('pointermove', e => {
     return;
   }
   if (!brush || brush.id !== e.pointerId) return;
+  // A tap places one group. Dragging or pinching never sprays extra units.
+  if(brush.mode==='paint'&&Math.hypot(e.clientX-brush.clientX,e.clientY-brush.clientY)>8){
+    brush.mode='pan';brush.pending=false;brush.moved=true;
+  }
   if (brush.mode === 'pan') {
     if(Math.hypot(p.x-brush.start.x,p.y-brush.start.y)>9)brush.moved=true;
     if(displayMode==='3d'&&battle3D) {
@@ -868,21 +955,6 @@ canvas.addEventListener('pointermove', e => {
       cam.x -= (p.x - brush.p.x) / cam.z;
       cam.y -= (p.y - brush.p.y) / cam.z;
       updateButtons();
-    }
-  } else {
-    let q = world(p);
-    brush.x = q.x;
-    brush.y = q.y;
-    let n = +$('amount').value,
-      spacing = Math.max(20, Math.sqrt(n) * (TYPES[selectedType].r * 2.5 + 2) * cam.z * .72);
-    if (Math.hypot(p.x - brush.stamp.x, p.y - brush.stamp.y) > spacing && performance.now() - brush.at > 55) {
-      if (brush.pending) {
-        stamp(brush.stamp);
-        brush.pending = false;
-      }
-      stamp(p);
-      brush.stamp = p;
-      brush.at = performance.now();
     }
   }
   brush.p = p;
@@ -961,11 +1033,20 @@ for (let k = 0; k < 6; k++) {
     el.id = 'army' + t + '_' + k;
     el.setAttribute('aria-label', (t ? 'Red ' : 'Blue ') + TYPES[k].name + ' count');
     el.inputMode = 'numeric';
-    el.oninput = updateArmyTotal;
+    el.oninput = scheduleArmyEdit;
+    el.onchange = commitArmyEdit;
     armyGrid.append(el);
   }
 }
-$('generate').onclick = generateArmies;
+$('generate').onclick = ()=>generateArmies();
+$('amount').oninput=()=>{
+  const raw=$('amount').value.trim(),n=Number(raw);
+  if(raw&&Number.isInteger(n)&&n>=1&&n<=MAX&&!armyEditLocked()){
+    placementAmount=n;armPlacement();
+  }
+};
+$('amount').onchange=()=>{$('amount').value=String(placementAmount);};
+$('shape').onchange=()=>armPlacement();
 $('introToggle').onclick = () => setIntro(!introEnabled);
 $('introLength').onchange = e => {
   introDuration = +e.target.value;
@@ -975,13 +1056,10 @@ for (let i = 0; i < 6; i++) {
   let b = document.createElement('button');
   b.id = 'unit' + i;
   b.textContent = TYPES[i].name;
-  let sm = document.createElement('small');
-  sm.textContent = TYPES[i].role + ' · ' + TYPES[i].hp + ' HP';
-  b.append(sm);
-  b.title = `DMG ${TYPES[i].dmg} · SPD ${TYPES[i].speed} · CD ${TYPES[i].cd}s`;
+  b.title = TYPES[i].role+' · '+TYPES[i].hp+' HP';
   b.onclick = () => {
     selectedType = i;
-    updateButtons();
+    armPlacement();
   };
   $('units').append(b);
 }
@@ -1000,9 +1078,9 @@ for (const [label, modes, counts] of [['หัวลูกศร vs กำแพ
       $('formation' + t).value = modes[t];
       $('order' + t).value = 'auto';
       teamOrders[t] = 'auto';
-      $('formation' + t).onchange();
+      $('formation' + t).refreshPreview();
     }
-    generateArmies();
+    generateArmies({force:true});
   };
   $('presets').append(b);
 }
@@ -1013,18 +1091,21 @@ for (const [label, modes, counts] of [['หัวลูกศร vs กำแพ
 }
 $('blue').onclick = () => {
   selectedTeam = 0;
-  updateButtons();
+  armPlacement();
 };
 $('red').onclick = () => {
   selectedTeam = 1;
-  updateButtons();
+  armPlacement();
 };
-$('deploy').onclick = () => deploy(selectedTeam, selectedType, +$('amount').value, selectedTeam ? W * .70 : W * .30, H / 2, $('shape').value);
+$('deploy').onclick = () => {
+  if(armPlacement())notify('เลือกตำแหน่งบนสนามเพื่อวางทหาร');
+};
 $('undo').onclick = () => {
-  if (!storySelected && !started && plan.length) {
+  if (!armyEditLocked() && manualPlacements>0 && plan.length) {
     plan.pop();
+    manualPlacements--;
     resetWorld();
-    syncBuilder();
+    notify('ย้อนการวางครั้งล่าสุดแล้ว');
   }
 };
 $('start').onclick = start;
@@ -1035,6 +1116,7 @@ $('reset').onclick = () => {
 $('clear').onclick = () => {
   storySelected = false;
   plan = [];
+  manualPlacements=0;
   resetWorld();
   fit();
   syncBuilder();
@@ -1122,7 +1204,7 @@ function setupEditor() {
       tabs.children[j].setAttribute('aria-selected', String(i === j));
       tabs.children[j].tabIndex = i === j ? 0 : -1;
     }
-    panMode = i !== 1;
+    if(i===1&&!armyEditLocked())armPlacement();else panMode=true;
     if ($("builderActions")) $("builderActions").hidden = i !== 0;
     updateButtons();
     panel.scrollTop = 0;
@@ -1154,7 +1236,7 @@ function setupEditor() {
     page.append(el);
   }
   const labelText = ['เลือกทีม', 'ประเภททหาร', 'จำนวนและรูปขบวน', 'ฉากสำเร็จรูป', 'ฉากเปิดคลิป', 'ภาพและการแสดงผล'];
-  const help = ['กำหนดจำนวนแต่ละฝ่าย เลือกรูปขบวน แล้วกดสร้างกองทัพ', 'เลือกทีมและทหาร จากนั้นแตะหรือลากบนสนามเพื่อวางทัพ', 'เลือกคู่ต่อสู้พร้อมใช้ ระบบจัดสนามให้ทันที', 'ตั้งแนวจอ กล้อง และฉากเปิด–ปิดก่อนเริ่มอัดคลิป'];
+  const help = ['เปลี่ยนจำนวนหรือรูปขบวน สนามจะจัดทัพให้ทันที', 'เลือกทีม · เลือกตัว · จำนวน · แตะสนาม', 'เลือกคู่ต่อสู้พร้อมใช้ ระบบจัดสนามให้ทันที', 'ตั้งแนวจอ กล้อง และฉากเปิด–ปิดก่อนเริ่มอัดคลิป'];
   pages.forEach((p, i) => {
     const text = document.createElement('p');
     text.textContent = help[i];
@@ -1162,7 +1244,7 @@ function setupEditor() {
   });
   builder.open = true;
   builder.querySelector('small').textContent = 'จำนวนทหารทั้งสองฝั่ง (สูงสุดรวม 10,000)';
-  builder.querySelector('small:last-child').textContent = 'สร้างใหม่จะแทนกองทัพปัจจุบัน';
+  builder.querySelector('small:last-child').textContent = 'แก้ได้ก่อนเริ่มรบ · จัดรูปขบวนใหม่ทั้งสองฝ่าย';
   builder.querySelector('#tacticNote').textContent = 'เลือกแผนการรบแยกสองทีม หรือใช้คำสั่งอัตโนมัติ';
   const result = document.createElement('button');
   result.id = 'outroToggle';
@@ -1186,9 +1268,9 @@ function setupEditor() {
   $('reset').textContent = 'เริ่มใหม่';
   $('clear').textContent = 'ล้างสนาม';
   $('fit').textContent = 'เห็นทั้งทัพ';
-  $('deploy').textContent = 'วางทัพ';
+  $('deploy').textContent = 'เปิดโหมดวาง';
   $('undo').textContent = 'ย้อนกลับ';
-  $('generate').textContent = 'สร้างกองทัพ';
+  $('generate').textContent = 'จัดทัพอัตโนมัติใหม่';
   $('introPreview').textContent = '▶ ดูฉากเปิด';
   $('show').textContent = 'ซ่อน UI · H';
   $('togglePanel').onclick = () => {
@@ -1215,7 +1297,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.5.1</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.6.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   top.append(show);
   show.textContent = 'ซ่อน UI';
@@ -1358,8 +1440,6 @@ function redesignWorkspace() {
   $('generate').onclick = () => {
     if ($('generate').disabled) return;
     gen();
-    document.body.classList.add('collapsed');
-    document.body.classList.remove('editor-open');
     updateButtons();
   };
   for (const b of $('presets').querySelectorAll('button')) {
