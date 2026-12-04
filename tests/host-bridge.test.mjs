@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 // Optional compatibility test against the *actual* Studio runtime source.
 // SIMVERSE_BRIDGE_FILE=/path/to/SimVerse/src/runtime/frame-bridge.js node --test tests/host-bridge.test.mjs
-// The private Studio source is deliberately not copied into this game repository.
+// Studio source is deliberately not copied into this game repository.
 const bridgeFile = process.env.SIMVERSE_BRIDGE_FILE;
 const gameDirectory = fileURLToPath(new URL('../game/', import.meta.url));
 
@@ -38,21 +38,22 @@ async function inlineGame(bridge, origin) {
   return html.replace('<head>', () => `<head><script>${boot.replace(/<\/script/gi, '<\\/script')}</script>`);
 }
 
-test('actual Studio bridge accepts scene controls and records restart/current-scene lifecycles in an opaque iframe', {
+test('actual Studio bridge accepts film controls and records restart/current-scene lifecycles in an opaque iframe', {
   skip: !bridgeFile,
-  timeout: 60000
+  timeout: 90000
 }, async t => {
   const bridge = await readFile(bridgeFile, 'utf8');
-  assert.match(bridge, /version:\s*['"]9['"]/);
+  const version = Number(bridge.match(/version:\s*['"](\d+)['"]/)?.[1]);
+  assert.ok(version >= 9, 'Audio-ready Studio SDK v9 or later is required');
   const server = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    response.end('<!doctype html><html><head><title>Mass Battle SDK compatibility</title></head><body style="margin:0"><iframe id="game-frame" sandbox="allow-scripts allow-downloads" allow="autoplay" style="border:0;width:100vw;height:100vh"></iframe></body></html>');
+    response.end('<!doctype html><html><head><title>Story film SDK compatibility</title></head><body style="margin:0"><iframe id="game-frame" sandbox="allow-scripts allow-downloads" allow="autoplay" style="border:0;width:100vw;height:100vh"></iframe></body></html>');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || (existsSync('/usr/lib/chromium/chromium') ? '/usr/lib/chromium/chromium' : undefined);
-  const browser = await playwright().chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
+  const browser = await playwright().chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'], ...(executablePath ? { executablePath } : {}) });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1080, height: 800 } });
   const errors = [];
@@ -66,7 +67,7 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
     });
     document.querySelector('iframe').srcdoc = source;
   }, html);
-  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.length > 50));
+  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.some(control => control.id === 'storyStatus')));
   const frame = page.frames().find(frame => frame.parentFrame());
   assert.ok(frame);
   const send = payload => page.evaluate(payload => {
@@ -81,41 +82,61 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
     assert.equal(result.ok, true, `${id}: ${result.message || 'command failed'}`);
     return result;
   };
-  const initial = await frame.evaluate(() => ({ n: sim.n, time: sim.time, x: sim.x[0], y: sim.y[0], context: battleAudio.context.state, stream: battleAudio.capture.stream.id }));
-  assert.ok(initial.n > 0);
+  const initial = await frame.evaluate(() => ({
+    count: storyPlayer.frame.actors.length, time: storyPlayer.film.time,
+    actors: JSON.stringify(storyPlayer.frame.actors), stream: battleAudio.capture.stream.id
+  }));
+  assert.ok(initial.count > 20);
+  assert.equal(initial.time, 0);
+  const controls = await page.evaluate(() => bridgeMessages.find(message =>
+    message.type === 'scene' && message.controls.some(control => control.id === 'storyStatus')).controls);
+  const ids = controls.map(control => control.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length <= 96);
+  for (const id of ['start', 'pause', 'restart', 'chapter', 'storyTime', 'storyCamera', 'storyActor',
+    'storyAction', 'storyActionDuration', 'storyAddCue', 'storyCaptions', 'resolution', 'audioStatus']) {
+    assert.ok(ids.includes(id), 'Actual SDK exposes story control ' + id);
+  }
+  assert.ok(!ids.some(id => /^(?:army|preset|generate|deploy|formation|view3D)/.test(id)),
+    'The film host surface does not offer the removed army experience');
+
   await send({ type: 'host-ui', enabled: true });
   await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
-  await command('resolution', '1080x1920');
-  assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), [1080, 1920]);
-  assert.deepEqual(await frame.evaluate(() => [sim.n, sim.time, sim.x[0], sim.y[0], battleAudio.capture.stream.id]), [initial.n, initial.time, initial.x, initial.y, initial.stream]);
-  await command('resolution', '1080x1080');
-  assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), [1080, 1080]);
-  await command('resolution', '1280x720');
-  await command('speed', '2');
-  // These controls must be visible and functional through the actual opaque-frame SDK.
-  const cameraControls=await page.evaluate(()=>bridgeMessages.find(message=>message.type==='scene'&&message.controls.some(c=>c.id==='view3D'))?.controls.filter(c=>['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'].includes(c.id)).map(c=>c.id));
-  for(const id of ['displayMode','view3D','auto','shotDirector','shotSide','shotGround','filmStatus'])assert.ok(cameraControls?.includes(id),'SDK camera control '+id);
-  await command('view3D','side');
-  // Walking is exposed to Hosted Studio as synchronous Scene SDK commands.
-  await command('view3D','walk');
-  const freeBefore=await frame.evaluate(()=>displayMode==='3d'&&battle3D?.roaming?[...battle3D.freeEye]:null);
-  if(freeBefore){
-    await command('walkForward',null);
-    const freeAfter=await frame.evaluate(()=>[...battle3D.freeEye]);
-    assert.ok(Math.hypot(freeAfter[0]-freeBefore[0],freeAfter[1]-freeBefore[1])>5);
+  assert.equal(await frame.locator('#storyTop').isVisible(), false);
+  for (const resolution of ['1080x1920', '1080x1080', '1280x720']) {
+    await command('resolution', resolution);
+    assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), resolution.split('x').map(Number));
+    assert.deepEqual(await frame.evaluate(() => [storyPlayer.film.time, JSON.stringify(storyPlayer.frame.actors), battleAudio.capture.stream.id]),
+      [initial.time, initial.actors, initial.stream]);
   }
-  await command('view3D','director');
-  await command('displayMode','2d');
-  await command('cameraStyle', 'wide');
   await command('quality', 'low');
-  await command('theme', 'sand');
-  await command('introLength', '3');
-  await command('intro', true);
-  await command('hud', true);
+  await command('speed', '2');
+  await command('chapter', '2');
+  assert.equal(await frame.evaluate(() => storyPlayer.film.sceneIndex), 2);
+  await command('storyTime', 32);
+  await command('storyActor', 'queen');
+  await command('storyCamera', 'follow');
+  await frame.waitForFunction(() => storyPlayer.frame.camera.label.includes('ติดตาม'));
+  assert.equal(await frame.evaluate(() => storyPlayer.actor), 'queen');
+  await command('storyCamera', 'overview');
+  await frame.waitForFunction(() => storyPlayer.frame.camera.label.includes('มุมกว้าง'));
+  await command('storyCamera', 'scripted');
+  await command('storyAction', 'wave');
+  await command('storyActionDuration', 3);
+  await command('storyAddCue', null);
+  await command('storyTime', 33);
+  assert.equal(await frame.evaluate(() => storyDirectionFrame().actors.find(actor => actor.id === 'queen').action), 'wave');
+  await command('storyClearCues', null);
+  assert.equal(await frame.evaluate(() => storyPlayer.cues.length), 0);
+  await command('storyCaptions', false);
+  assert.equal(await frame.evaluate(() => storyPlayer.captions), false);
+  await command('storyCaptions', true);
   await command('pause', true);
+  const beforeHostToggle = await frame.evaluate(() => storyPlayer.film.time);
   await send({ type: 'host-ui', enabled: false });
   await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
-  assert.equal(await frame.evaluate(() => sim.n), initial.n);
+  assert.equal(await frame.evaluate(() => storyPlayer.film.time), beforeHostToggle);
+  assert.equal(await frame.locator('#storyTop').isVisible(), true);
   await send({ type: 'host-ui', enabled: true });
   await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
 
@@ -124,13 +145,19 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
   await frame.waitForFunction(() => battleAudio.context.state === 'running');
   await command('restart', null);
   await frame.evaluate(() => recordingPrepare());
-  const prepared = await frame.evaluate(() => ({ prepared: recordingPrepared, running, time: sim.time, introTime: intro?.t }));
-  assert.deepEqual(prepared, { prepared: true, running: false, time: 0, introTime: 0 });
+  const prepared = await frame.evaluate(() => ({ prepared: recordingPrepared, running,
+    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex }));
+  assert.deepEqual(prepared, { prepared: true, running: false, time: 0, scene: 0 });
   await page.waitForTimeout(180);
-  assert.deepEqual(await frame.evaluate(() => ({ prepared: recordingPrepared, running, time: sim.time, introTime: intro?.t })), prepared);
+  assert.deepEqual(await frame.evaluate(() => ({ prepared: recordingPrepared, running,
+    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex })), prepared);
 
   const waitState = async (runId, state) => {
-    await page.waitForFunction(({ runId, state }) => bridgeMessages.some(message => message.type === 'state' && message.runId === runId && message.state === state), { runId, state });
+    await page.waitForFunction(({ runId, state }) => bridgeMessages.some(message => message.runId === runId &&
+      (message.type === 'error' || message.type === 'state' && message.state === state)), { runId, state });
+    const problems = await page.evaluate(runId => bridgeMessages.filter(message => message.runId === runId &&
+      message.type === 'error').map(message => message.message), runId);
+    assert.deepEqual(problems, [], `Recorder ${runId} must reach ${state} without errors`);
   };
   const record = async (runId, mode) => {
     await send({ type: 'start', runId, mode, resume: true, audio: true, fps: 24, limit: 5, videoBitsPerSecond: 2000000 });
@@ -149,38 +176,46 @@ test('actual Studio bridge accepts scene controls and records restart/current-sc
     assert.ok(result.bytes > 0, 'Native recorder should return a nonempty video');
     assert.match(result.mime, /^video\/(webm|mp4)/);
   };
-  // This simulates cancelling a prepared restart then choosing current-scene resume.
+  // Cancelling a prepared restart then recording the current scene launches once.
   await record('prepared-current', 'current');
-  await frame.waitForFunction(() => intro?.t > 0.05);
+  await frame.waitForFunction(() => storyPlayer.film.time > .05);
   assert.equal(await frame.evaluate(() => recordingPrepared), false);
   await finish('prepared-current');
   await command('pause', true);
-  const beforeResume = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, n: sim.n }));
+  await command('storyTime', 71);
+  const beforeResume = await frame.evaluate(() => ({ time: storyPlayer.film.time,
+    count: storyPlayer.frame.actors.length, scene: storyPlayer.film.sceneIndex }));
   await record('resume-current', 'current');
-  const resumed = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, n: sim.n }));
-  assert.equal(resumed.n, beforeResume.n);
-  assert.ok(resumed.time >= beforeResume.time);
-  if (beforeResume.introTime !== null && resumed.introTime !== null) assert.ok(resumed.introTime >= beforeResume.introTime);
+  const resumed = await frame.evaluate(() => ({ time: storyPlayer.film.time,
+    count: storyPlayer.frame.actors.length, scene: storyPlayer.film.sceneIndex }));
+  assert.equal(resumed.count, beforeResume.count);
+  assert.ok(resumed.time >= beforeResume.time, 'Current-scene recording must not return to the opening');
+  assert.equal(resumed.scene, beforeResume.scene);
   await finish('resume-current');
   await record('restart-scene', 'restart');
-  assert.equal(await frame.evaluate(() => sim.time), 0);
+  assert.ok(await frame.evaluate(() => storyPlayer.film.time < 5), 'Restart recording begins in the opening shot');
+  assert.equal(await frame.evaluate(() => storyPlayer.film.sceneIndex), 0);
   assert.equal(await frame.evaluate(() => recordingPrepared), false);
   await finish('restart-scene');
   assert.equal(await frame.evaluate(() => battleAudio.capture.stream.id), initial.stream);
   await command('pause', true);
-  const pausedPhase = await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, x: cam.x, y: cam.y }));
+  const paused = await frame.evaluate(() => ({ time: storyPlayer.film.time,
+    camera: JSON.stringify(storyPlayer.frame.camera), actors: JSON.stringify(storyPlayer.frame.actors) }));
   await command('resolution', '1080x1920');
-  assert.deepEqual(await frame.evaluate(() => ({ time: sim.time, introTime: intro?.t ?? null, x: cam.x, y: cam.y })), pausedPhase);
-  const zoomBefore = await frame.evaluate(() => cam.z);
+  assert.deepEqual(await frame.evaluate(() => ({ time: storyPlayer.film.time,
+    camera: JSON.stringify(storyPlayer.frame.camera), actors: JSON.stringify(storyPlayer.frame.actors) })), paused);
   await frame.locator('#game').hover();
   await page.mouse.wheel(0, -120);
-  await frame.waitForFunction(previous => cam.z > previous, zoomBefore);
-  assert.equal(await frame.evaluate(() => captureClean), true, 'Clean view remains presentation-only while camera input works');
+  await page.waitForTimeout(100);
+  assert.equal(await frame.evaluate(() => JSON.stringify(storyPlayer.frame.camera)), paused.camera,
+    'Wheel input does not disturb the authored recording camera');
+  assert.equal(await frame.evaluate(() => captureClean), true);
   await send({ type: 'host-ui', enabled: false });
   await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
   await frame.locator('#exitClean').click();
   assert.equal(await frame.evaluate(() => captureClean), false);
   assert.equal(await frame.evaluate(() => running), false);
+  assert.equal(await frame.locator('#storyControls').isVisible(), true);
   assert.deepEqual(errors, []);
-  t.diagnostic('Real v9 bridge, opaque iframe, trusted click and native video capture passed. This does not certify audible device speakers or listening to an exported video.');
+  t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, and native restart/current-scene video capture. Device speakers and exported-video listening were not certified.');
 });

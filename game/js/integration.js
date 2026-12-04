@@ -6,6 +6,14 @@ let recordingPrepared = false;
 let registeredWithSDK = false;
 
 function recordingPrepare() {
+  if (typeof filmMode !== 'undefined' && filmMode) {
+    resetStoryFilm();
+    setCaptureClean(true);
+    recordingPrepared = true;
+    running = false; acc = 0; last = 0;
+    updateButtons(); render(1);
+    return;
+  }
   flushArmyEdit();
   resetWorld();
   if (!sim.count[0] || !sim.count[1]) {
@@ -45,6 +53,7 @@ function audioStatus() {
 }
 
 function battleStatus() {
+  if (typeof filmMode !== 'undefined' && filmMode) return storyFilmStatus();
   if (sim.winner !== null) return sim.winner === 2 ? 'เสมอ' : sim.winner === 0 ? 'ทัพน้ำเงินชนะ' : 'ทัพแดงชนะ';
   if (recordingPrepared) return 'เตรียมฉากแล้ว · รอเริ่มบันทึก';
   if (intro) return running ? 'ฉากเปิด' : 'พักฉากเปิด';
@@ -52,6 +61,7 @@ function battleStatus() {
 }
 
 function buildSceneControls() {
+  if (typeof filmMode !== 'undefined' && filmMode) return buildStorySceneControls();
   const groups = {
     camera: '01 · กล้อง 2D/3D', battle: '02 · การรบ',
     blue: '03 · จัดทัพน้ำเงิน', red: '04 · จัดทัพแดง',

@@ -238,6 +238,7 @@ function visible(x, y, r, L, T, R, B) {
   return x + r >= L && x - r <= R && y + r >= T && y - r <= B;
 }
 function render(alpha = 1) {
+  if (filmMode) { renderStoryFilm(); return; }
   if(displayMode==='3d' && battle3D && drawBattle3D(alpha))return;
   let cw = viewW(),
     ch = viewH(),

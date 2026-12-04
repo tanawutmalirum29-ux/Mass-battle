@@ -61,6 +61,9 @@ let introEnabled = true,
   resultElapsed = 0,
   outroEnabled = true;
 let storySelected = false;
+// The authored film has its own clock. The battle simulator stays isolated so
+// random combat can never change a character's blocking or the film's ending.
+let filmMode = false;
 let running = false,
   started = false,
   speed = 1,
@@ -306,6 +309,7 @@ function updateAutoCamera(dt, now) {
   if(auto2DReturnPending&&Math.abs(cam.x-f.x)<.8&&Math.abs(cam.y-f.y)<.8&&Math.abs(cam.z-f.z)<.002)auto2DReturnPending=false;
 }
 function resetWorld() {
+  if (filmMode) { resetStoryFilm(); return; }
   cancelArmyEdit();
   recordingPrepared = false;
   battleAudio.reset(seed);
@@ -368,6 +372,7 @@ function deploy(t, k, n, x, y, shape) {
   notify(`${fmt(n)} ${TYPES[k].name} · ${t ? 'ทัพแดง' : 'ทัพน้ำเงิน'} พร้อมแล้ว`);
 }
 function preset(i) {
+  if (filmMode) leaveStoryFilm();
   storySelected = false;
   let p = PRESETS[i];
   for (let t = 0; t < 2; t++) {
@@ -400,6 +405,7 @@ function preset(i) {
   notify(p[0] + ' · พร้อมรบ');
 }
 function selectDeathGate() {
+  if (filmMode) leaveStoryFilm();
   storySelected = true;
   manualPlacements=0;
   const c=DEATH_GATE;
@@ -411,11 +417,17 @@ function selectDeathGate() {
   notify('ศึกปิดประตูมรณะ · คุ้มกันจอมเวทจนผนึกครบสามวง');
 }
 function canContinueBattle() {
+  if (filmMode) return !storyPlayer.film.finished;
   if (sim.story) return sim.winner === null && !!sim.alive[sim.story.mage];
   return sim.winner === null && ((sim.count[0] > 0 && sim.count[1] > 0) ||
     (started && sim.shots.n > 0));
 }
 function start() {
+  if (filmMode) {
+    if (storyPlayer.film.finished) resetStoryFilm();
+    setPaused(running);
+    return;
+  }
   if (sim.winner !== null) resetWorld();
   if (!canContinueBattle()) {
     notify('วางทหารอย่างน้อยหนึ่งตัวให้ครบทั้งสองฝ่าย');
@@ -424,6 +436,13 @@ function start() {
   setPaused(running);
 }
 function setPaused(v) {
+  if (filmMode) {
+    running = !v && !storyPlayer.film.finished;
+    if (running) { started = true; recordingPrepared = false; }
+    acc = 0; last = 0;
+    updateStoryAudio(); updateButtons();
+    return;
+  }
   if(!v&&!started&&!recordingPrepared){
     flushArmyEdit();
     if(!storySelected&&!updateArmyTotal()){notify('แก้จำนวนทหารให้ถูกต้องก่อนเริ่มรบ');return;}
@@ -450,7 +469,7 @@ function armyCounts() {
 function deploymentLocked() {
   return started||running||recordingPrepared||captureClean||sim.winner!==null;
 }
-function armyEditLocked(){return deploymentLocked()||storySelected;}
+function armyEditLocked(){return filmMode||deploymentLocked()||storySelected;}
 function readBuilder() {
   return [0, 1].map(t => TYPES.map((_, k) => {
     const raw=$('army'+t+'_'+k).value.trim(),v=Number(raw);
@@ -696,6 +715,7 @@ function setIntro(v) {
   updateButtons();
 }
 function updateButtons() {
+  if (filmMode) { updateStoryControls(); return; }
   document.body.classList.toggle('battle-active', started && sim.winner === null);
   if ($('cameraStyle')) $('cameraStyle').value = cameraStyle;
   if ($('displayMode')) $('displayMode').value = displayMode;
@@ -739,6 +759,7 @@ function updateButtons() {
   for (let i = 0; i < 6; i++) $('unit' + i).classList.toggle('active', i === selectedType);
 }
 function updateBattleAudio() {
+  if (filmMode) { updateStoryAudio(); return; }
   battleAudio.update({
     phase: intro ? 'intro' : sim.winner !== null ? 'finished' : started ? 'playing' : 'deployment',
     running, time: sim.time, introTime: intro?.t || 0,
@@ -749,6 +770,11 @@ function loop(now) {
   let raw = last ? (now - last) / 1000 : 0,
     dt = Math.min(.12, raw);
   last = now;
+  if (filmMode) {
+    updateStoryLoop(now, dt, raw);
+    requestAnimationFrame(loop);
+    return;
+  }
   if (sim.winner !== null) {
     resultElapsed = Math.min(30, resultElapsed + dt);
     sim.updateEffects?.(dt);
@@ -864,6 +890,7 @@ function zoom(f, p = {
   x: viewW() / 2,
   y: viewH() / 2
 }) {
+  if (filmMode) return;
   if(displayMode==='3d' && battle3D){battle3D.zoom(f);updateButtons();return;}
   let q = world(p);
   if(auto){auto2DHoldUntil=performance.now()+1850;auto2DReturnPending=true;}
@@ -885,6 +912,7 @@ canvas.addEventListener('wheel', e => {
   passive: false
 });
 canvas.addEventListener('pointerdown', e => {
+  if (filmMode) return;
   if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
   let p = canvasPoint(e);
   if (p.x < 0 || p.x > viewW() || p.y < 0 || p.y > viewH()) return;
@@ -918,6 +946,7 @@ canvas.addEventListener('pointerdown', e => {
   };
 });
 canvas.addEventListener('pointermove', e => {
+  if (filmMode) return;
   if (!pointers.has(e.pointerId)) return;
   let p = canvasPoint(e);
   pointers.set(e.pointerId, p);
@@ -960,6 +989,7 @@ canvas.addEventListener('pointermove', e => {
   brush.p = p;
 });
 function endPointer(e) {
+  if (filmMode) return;
   if(displayMode==='3d'&&battle3D&&brush&&brush.id===e.pointerId&&!brush.moved&&brush.mode==='pan'&&e.type==='pointerup'&&started){
     const p=portrait()?{x:canvas.width-brush.p.y,y:brush.p.x}:brush.p;
     if(battle3D.selectAt(p.x,p.y)>=0){$('view3D').value='follow';updateButtons();}
@@ -999,9 +1029,9 @@ window.addEventListener('keydown', e => {
   if (k === ' ') start();
   if (k === 'h') hideUI();
   if (k === 'escape') hideUI(false);
-  if (k === 'f') {if(displayMode==='3d'&&battle3D)battle3D.fit();else fitArmy();}
-  if (k === 'v') setDisplayMode(displayMode==='2d'?'3d':'2d');
-  if (k === 'c' && displayMode==='3d') nextFollow();
+  if (k === 'f' && !filmMode) {if(displayMode==='3d'&&battle3D)battle3D.fit();else fitArmy();}
+  if (k === 'v' && !filmMode) setDisplayMode(displayMode==='2d'?'3d':'2d');
+  if (k === 'c' && !filmMode && displayMode==='3d') nextFollow();
 });
 $('exitClean').onclick = () => {setCaptureClean(false); hideUI(false);};
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -1297,7 +1327,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">MASS BATTLE<small>SIMVERSE · v2.6.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<div id="brand">เนื้อเรื่อง<small>SIMVERSE · v3.0.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   top.append(show);
   show.textContent = 'ซ่อน UI';

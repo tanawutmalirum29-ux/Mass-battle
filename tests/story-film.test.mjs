@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const context=vm.createContext({});
+vm.runInContext(readFileSync(new URL('../game/js/story-film.js',import.meta.url),'utf8')+'\nglobalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHOTS,actors:FILM_ACTORS};',context);
+const {STORY_FILM,CinematicStory,filmInternals}=context;
+const plain=value=>JSON.parse(JSON.stringify(value));
+const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
+const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull']);
+
+test('the complete five-minute film has twelve adjacent scenes and a distinct named cast',()=>{
+  assert.equal(STORY_FILM.duration,300);
+  assert.equal(STORY_FILM.scenes.length,12);
+  assert.equal(STORY_FILM.scenes[0].start,0);
+  assert.equal(STORY_FILM.scenes.at(-1).end,STORY_FILM.duration);
+  const ids=new Set();
+  for(let i=0;i<STORY_FILM.scenes.length;i++){
+    const scene=STORY_FILM.scenes[i];
+    assert.ok(scene.end>scene.start);
+    assert.ok(scene.title&&scene.location&&scene.objective&&scene.summary);
+    assert.ok(!ids.has(scene.id));ids.add(scene.id);
+    if(i)assert.equal(scene.start,STORY_FILM.scenes[i-1].end);
+  }
+  assert.equal(new Set(STORY_FILM.cast.map(c=>c.id)).size,10);
+  for(const role of ['king','queen','commander','scout','engineer','healer','child','enemy-commander'])assert.ok(STORY_FILM.cast.some(c=>c.role===role),role);
+});
+
+test('preview starts at the first scene and seek/sample never depend on play history',()=>{
+  const film=new CinematicStory();
+  assert.equal(film.time,0);
+  assert.equal(film.sceneIndex,0);
+  assert.equal(film.finished,false);
+  const opening=plain(film.sample());
+  const middle=plain(film.sample(167.25));
+  assert.equal(film.time,0,'reading a preview must not change the playback clock');
+  for(let i=0;i<800;i++)film.step(.25);
+  assert.deepEqual(plain(film.sample(167.25)),middle);
+  film.seek(297);film.seek(17);film.seek(167.25);
+  assert.deepEqual(plain(film.sample()),middle);
+  assert.deepEqual(plain(film.restart()),opening);
+  assert.equal(film.finished,false);
+  const mutated=film.sample(170);mutated.actors[0].x=999;mutated.camera.eye[0]=999;
+  assert.notEqual(film.sample(170).actors[0].x,999);
+  assert.notEqual(film.sample(170).camera.eye[0],999);
+});
+
+test('every sampled frame has finite geometry, a readable camera and renderer-supported actions',()=>{
+  const film=new CinematicStory();
+  for(let t=0;t<=STORY_FILM.duration;t+=.5){
+    const frame=film.sample(t);
+    assert.equal(frame.time,t);
+    assert.equal(frame.scene,STORY_FILM.scenes[frame.sceneIndex]);
+    assert.ok(frame.gateOpen>=0&&frame.gateOpen<=1);
+    assert.ok(frame.camera.fov>=30&&frame.camera.fov<=65);
+    assert.ok(frame.camera.label);
+    for(const values of [frame.camera.eye,frame.camera.target])assert.ok(values.length===3&&values.every(Number.isFinite));
+    assert.ok(Math.hypot(...frame.camera.eye.map((v,i)=>v-frame.camera.target[i]))>1);
+    assert.equal(new Set(frame.actors.map(a=>a.id)).size,frame.actors.length);
+    for(const a of frame.actors){
+      for(const key of ['x','y','z','heading','scale','actionTime','travel'])assert.ok(Number.isFinite(a[key]),`${a.id}.${key} at ${t}`);
+      assert.ok(allowedActions.has(a.action),`${a.id}: ${a.action}`);
+      assert.ok(a.actionTime>=0&&a.travel>=0&&a.scale>0);
+      if(a.previousAction)assert.ok(allowedActions.has(a.previousAction)&&Number.isFinite(a.previousActionTime));
+    }
+    for(const cart of [frame.cart,frame.supplyCart])for(const key of ['x','y','z','rotation','travel'])assert.ok(Number.isFinite(cart[key]));
+  }
+});
+
+test('camera shots cover the timeline without gaps and subtitles identify exactly one actor',()=>{
+  const film=new CinematicStory();
+  let end=0;
+  for(const shot of filmInternals.shots){assert.equal(shot.start,end);assert.ok(shot.end>shot.start);end=shot.end;}
+  assert.equal(end,STORY_FILM.duration);
+  let lastLineEnd=0;
+  for(const [start,end,speaker,text] of filmInternals.dialogue){
+    assert.ok(start>=lastLineEnd,'dialogue must not overlap');
+    assert.ok(end-start>=4,'a line needs a readable on-screen duration');
+    assert.ok(text.length>0&&STORY_FILM.cast.some(c=>c.id===speaker));
+    const frame=film.sample((start+end)/2);
+    assert.equal(frame.subtitle.speaker,speaker);
+    assert.equal(frame.subtitle.text,text);
+    assert.equal(frame.actors.filter(a=>a.speaking).length,1);
+    assert.equal(actor(frame,speaker).speaking,true);
+    lastLineEnd=end;
+  }
+});
+
+test('actors never teleport between scenes or waypoints, and remain on the authored streets',()=>{
+  const film=new CinematicStory(),cuts=new Set(STORY_FILM.scenes.slice(1).map(s=>s.start));
+  for(const def of filmInternals.actors)for(const point of def.path)if(point[0]>0&&point[0]<300)cuts.add(point[0]);
+  for(const time of cuts){
+    const before=film.sample(time-.00001),after=film.sample(time+.00001);
+    for(let i=0;i<before.actors.length;i++){
+      const a=before.actors[i],b=after.actors[i];
+      assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001,`${a.id} jumps at ${time}`);
+    }
+  }
+  for(let time=0;time<=300;time+=.25){
+    const frame=film.sample(time);
+    for(const a of [...frame.actors,frame.cart,frame.supplyCart]){
+      if(Math.abs(a.y+28)<.8)assert.ok(Math.abs(a.x)<4.9,`wall crossed by ${a.id||'cart'} at ${time}`);
+      if(frame.gateOpen<.3)assert.ok(Math.abs(a.y+28)>.65,`closed gate crossed at ${time}`);
+      if(a.y>=-42.8&&a.y<=-33.2){
+        assert.ok(Math.abs(a.x)<5.7,`river crossed outside bridge at ${time}`);
+        assert.ok(Math.abs(a.z-.28)<.00001,`bridge elevation missing at ${time}`);
+      }
+      // Solid structures; their forecourts and the y=12 / y=-14 lanes are open.
+      assert.ok(!(a.x>-28&&a.x<-18&&a.y>20.5&&a.y<27.5),'inside granary');
+      assert.ok(!(a.x>19.4&&a.x<28.6&&a.y>13.95&&a.y<20.05),'inside infirmary building');
+      assert.ok(!(Math.abs(a.x)>9.3&&Math.abs(a.x)<11.1&&a.y>22.5&&a.y<33),'inside castle side wall');
+    }
+  }
+});
+
+test('rescue, gate repair, treatment and peace happen in visible causal order',()=>{
+  const film=new CinematicStory();
+  assert.equal(film.sample(145).cart.broken,true);
+  assert.equal(film.sample(147).cart.broken,false);
+  assert.ok(film.sample(154).cart.y>film.sample(146).cart.y);
+  const safe=film.sample(182);
+  assert.ok(safe.goalState.civiliansSafe);
+  for(const a of safe.actors.filter(a=>a.id.startsWith('citizen-')||a.id==='mother'||a.id==='child'))assert.ok(a.y>-27.5,`${a.id} not inside`);
+  assert.equal(actor(film.sample(207),'engineer').action,'work');
+  assert.equal(actor(film.sample(219),'scout').action,'pull');
+  assert.equal(film.sample(225).gateOpen,0);
+  assert.ok(film.sample(225).goalState.gateSecured);
+  assert.equal(actor(film.sample(235),'medic').action,'kneel');
+  assert.equal(actor(film.sample(242),'woundedEnemy').bandaged,true);
+  assert.equal(actor(film.sample(260),'scout').heldItem,'flag');
+  assert.equal(film.sample(277).goalState.truce,false);
+  assert.equal(film.sample(278).goalState.truce,true);
+  assert.equal(film.sample(294).goalState.suppliesDelivered,true);
+  assert.equal(film.sample(300).gateOpen,1);
+  assert.ok(Object.values(film.sample(300).goalState).every(Boolean));
+});
+
+test('pose transitions can blend deterministically and playback ends safely',()=>{
+  const film=new CinematicStory();
+  const transition=actor(film.sample(204.1),'scout');
+  assert.equal(transition.action,'pull');
+  assert.ok(transition.previousAction);
+  assert.ok(transition.actionTime<.28);
+  film.seek(299.75);film.step(1);
+  assert.equal(film.time,300);assert.equal(film.finished,true);
+  assert.equal(film.sceneIndex,11);assert.equal(film.sample().finished,true);
+  film.step(-20);assert.equal(film.time,300);
+  film.step(NaN);assert.equal(film.time,300);
+  film.seek(-200);assert.equal(film.time,0);
+  film.seek(NaN);assert.equal(film.time,0);
+  film.seek(900);assert.equal(film.time,300);
+});
+
+test('authored blocking keeps bodies and wagons separated throughout the film',()=>{
+  const film=new CinematicStory();
+  assert.equal(film.sample(0).actors.length,47);
+  for(let tick=0;tick<=3000;tick++){
+    const time=tick/10,frame=film.sample(time);
+    for(let i=0;i<frame.actors.length;i++){
+      const a=frame.actors[i];
+      for(let j=i+1;j<frame.actors.length;j++){
+        const b=frame.actors[j];
+        assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=.55,`${a.id}/${b.id} overlap at ${time}`);
+      }
+      for(const key of ['cart','supplyCart']){
+        const wagon=frame[key],dx=a.x-wagon.x,dy=a.y-wagon.y,c=Math.cos(wagon.rotation),s=Math.sin(wagon.rotation);
+        const longitudinal=dx*c+dy*s,lateral=-dx*s+dy*c;
+        assert.ok(Math.abs(longitudinal)>=1.8||Math.abs(lateral)>=1.1,`${a.id} walks through ${key} at ${time}`);
+      }
+    }
+    if(time>238&&time<269){
+      const patient=actor(frame,'woundedEnemy'),healer=actor(frame,'medic');
+      assert.ok(Math.abs(Math.hypot(patient.x-healer.x,patient.y-healer.y)-.7)<.00001,'healer stays beside the patient');
+      assert.ok(patient.speed<=1.5,'the injured patient walks rather than racing ahead');
+      assert.equal(patient.handWith,'medic');
+    }
+    if(time>146&&time<180){
+      const guide=actor(frame,'scout'),child=actor(frame,'child');
+      assert.equal(guide.handWith,'child');
+      assert.equal(child.handWith,'scout');
+      assert.ok(Math.abs(Math.hypot(guide.x-child.x,guide.y-child.y)-.8)<.00001);
+      assert.ok(guide.moving&&child.moving);
+    }
+  }
+});

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "enabled": true,
-  "title": "Mass Battle",
-  "version": "2.6.0",
+  "title": "เนื้อเรื่อง",
+  "version": "3.0.0",
   "source": {
     "type": "directory",
     "root": "game",
