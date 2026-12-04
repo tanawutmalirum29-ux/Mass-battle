@@ -24,6 +24,14 @@ test('each miniature keeps its rig and equipment through all levels of detail',(
       for(let i=7;i<mesh.vertices.length;i+=8)joints.add(mesh.vertices[i]);
       for(const joint of [JOINT.chest,JOINT.head,JOINT.rightThigh,JOINT.leftThigh,JOINT.rightForearm,JOINT.leftForearm])assert.ok(joints.has(joint));
       if(k!==0)assert.ok(joints.has(JOINT.weapon));
+      if(k===4) {
+        const strike=figurePose(k,'attack',FIGURE_IMPACT)[JOINT.weapon];
+        let sole=Infinity;
+        for(let i=0;i<mesh.vertices.length;i+=8)if(mesh.vertices[i+7]===JOINT.weapon) {
+          sole=Math.min(sole,figurePoint(strike,mesh.vertices.subarray(i,i+3))[2]);
+        }
+        assert.ok(sole>=-.01&&sole<.09,'the hammerhead contacts the floor at every detail level');
+      }
     }
     const table=figurePoseTable(k);
     assert.ok(table.every(p=>p.length===JOINT_COUNT&&p.flat().every(Number.isFinite)));
