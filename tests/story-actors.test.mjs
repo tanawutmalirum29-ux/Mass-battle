@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+for(const file of ['story-gait','story-film','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 vm.runInContext('globalThis.actorTest={storyActorPose,drawStoryActors};',context);
 const {storyActorPose,drawStoryActors}=context.actorTest;
 
@@ -94,7 +94,7 @@ test('adult and child holding hands meet at one world-space point without liftin
 
 test('all film roles and context actions produce finite geometry at both detail levels',()=>{
   const roles=['king','queen','commander','enemy-commander','scout','engineer','healer','civilian','child','enemy','soldier','guard','merchant','archer'];
-  const actions=['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull'];
+  const actions=['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect'];
   for(const detail of [0,1])for(const role of roles)for(const action of actions){
     const actor={id:role==='civilian'?'mother':role,role,action,x:12,y:-39,z:.28,heading:.72,scale:role==='child'?.62:1,
       actionTime:.17,previousAction:'idle',previousActionTime:2,travel:4.3,speaking:action==='talk',lookAt:[3,-20,1.3],
@@ -102,6 +102,90 @@ test('all film roles and context actions produce finite geometry at both detail 
     const mesh=geometryRecorder();drawStoryActors(mesh,[actor],3.17);
     assert.ok(mesh.triangles>0,`${role}/${action} must be visible`);
     assert.deepEqual(mesh.invalid,[],`${role}/${action}/detail ${detail} contains non-finite geometry`);
+  }
+});
+
+test('authored gestures preserve arm lengths and a straight wrist through the whole motion',()=>{
+  const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  for(const action of ['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect']){
+    for(let frame=0;frame<=100;frame++){
+      const time=frame/25,actor={id:'reach-check',role:'commander',action,actionTime:time,travel:time*1.2,
+        heldItem:['carry','pickup','setdown'].includes(action)?'sack':undefined};
+      const pose=storyActorPose(actor,time);
+      if(action==='shield')context.storyGearPose({...actor,gear:{sword:frame/100,shield:frame/100}},pose);
+      for(let side=0;side<2;side++){
+        const arm=context.storyActorArm(pose.shoulders[side],pose.hands[side],side);
+        assert.ok(Math.abs(distance(pose.shoulders[side],arm.elbow)-.32)<1e-8,`${action}: the upper arm must not stretch`);
+        assert.ok(Math.abs(distance(arm.elbow,arm.wrist)-.315)<1e-8,`${action}: the forearm must not stretch`);
+        const forearm=arm.wrist.map((v,i)=>v-arm.elbow[i]);
+        const hand=pose.hands[side].map((v,i)=>v-arm.wrist[i]);
+        const dot=forearm.reduce((sum,v,i)=>sum+v*hand[i],0)/(Math.hypot(...forearm)*Math.hypot(...hand));
+        assert.ok(dot>.999999,`${action}: wrist and palm must follow the forearm without a reverse bend`);
+        for(const vector of [arm.elbow,arm.wrist,arm.forward,arm.palm,arm.thumb])assert.ok(vector.every(Number.isFinite));
+      }
+    }
+  }
+  for(const target of [[0,0,0],[0,1,0],[0,-1,0],[0,0,-1],[0,0,1]]){
+    assert.ok(context.storyActorJoint([0,0,0],target,.32,.37,[0,1,0]).every(Number.isFinite),'parallel IK poles remain well defined');
+  }
+});
+
+test('cloth keeps its attachment fixed and repeats exactly after a reverse seek',()=>{
+  const actor={id:'queen',role:'queen',action:'walk',actionTime:4,travel:5,moving:true,speed:1.2};
+  const pose=storyActorPose(actor,4);
+  for(const across of [-1,-.5,0,.5,1]){
+    for(const time of [0,.01,4,30,240,299.9]){
+      assert.ok(context.storyActorFabric(pose,time,across,0).every(v=>v===0),'the collar/waist edge cannot move away from its attachment');
+      const hem=context.storyActorFabric(pose,time,across,1);
+      assert.ok(Math.hypot(...hem)<.19,'free fabric motion stays bounded near the body');
+    }
+  }
+  const first=context.storyActorFabric(pose,4,.35,1);
+  const later=context.storyActorFabric(pose,4.1,.35,1);
+  context.storyActorFabric(pose,240,.35,1);
+  assert.deepEqual(context.storyActorFabric(pose,4,.35,1),first,'fabric uses the screenplay clock, not accumulated frame history');
+  assert.notDeepEqual(later,first,'the free edge has visible secondary motion');
+  const before=context.storyActorFabric(pose,3.9999,.35,1),after=context.storyActorFabric(pose,4.0001,.35,1);
+  assert.ok(Math.hypot(...after.map((v,i)=>v-before[i]))<.0001,'cloth must not snap between neighbouring frames');
+});
+
+test('the authored escort pairs approach, hold and release without changing hands or stretching',()=>{
+  const film=new context.CinematicStory(),distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  for(const [start,end,left,right,sides]of [[146,180,'scout','child',[0,1]],[238,269,'medic','woundedEnemy',[1,0]]]){
+    const times=new Set();
+    for(let time=start;time<end;time+=.25)times.add(time);
+    for(const boundary of [start,end])for(let frame=-1;frame<=65;frame++)times.add(boundary+(boundary===end?-frame:frame)/120);
+    let previous;
+    for(const time of [...times].sort((a,b)=>a-b)){
+      const frame=film.sample(time),pair=[left,right].map(id=>frame.actors.find(a=>a.id===id));
+      const poses=pair.map((person,i)=>storyActorPose({...person,handTarget:person.handWith?pair[1-i]:null},time));
+      for(let i=0;i<2;i++)if(pair[i].gear)context.storyGearPose(pair[i],poses[i]);
+      const hands=pair.map((person,i)=>worldPoint(person,poses[i].hands[sides[i]]));
+      for(let person=0;person<2;person++)for(let side=0;side<2;side++){
+        assert.ok(distance(poses[person].shoulders[side],poses[person].hands[side])<.69001,
+          `${pair[person].id} arm is reachable at ${time.toFixed(4)}`);
+      }
+      if(pair.every(person=>person.handWith&&person.handholdWeight===1))assert.ok(distance(hands[0],hands[1])<1e-8,'both palms meet the identical world point once the grip closes');
+      if(previous&&time-previous.time<.009)for(let i=0;i<2;i++){
+        assert.ok(distance(previous.hands[i],hands[i])<.08,`${pair[i].id} cannot swap hands or snap at a handoff`);
+      }
+      previous={time,hands};
+    }
+    // Even an immediate full grip at the initial corner is reachable: its
+    // common height is selected from both arm spans, rather than stretching Rin.
+    const initial=film.sample(start).actors,pair=[left,right].map(id=>initial.find(a=>a.id===id));
+    const poses=pair.map((person,i)=>storyActorPose({...person,handTarget:pair[1-i],handholdWeight:1},start));
+    for(let i=0;i<2;i++)assert.ok(distance(poses[i].shoulders[sides[i]],poses[i].hands[sides[i]])<=.683001);
+    assert.ok(distance(worldPoint(pair[0],poses[0].hands[sides[0]]),worldPoint(pair[1],poses[1].hands[sides[1]]))<1e-8);
+  }
+});
+
+test('the hospital cast rises smoothly before the escort starts',()=>{
+  const film=new context.CinematicStory();
+  for(const id of ['medic','woundedEnemy','queen']){
+    const at=time=>storyActorPose(film.sample(time).actors.find(a=>a.id===id),time).hip[2];
+    assert.ok(Math.abs(at(237.001)-at(236.999))<.001,`${id} cannot jump from kneeling to standing`);
+    assert.ok(at(237.5)>.90,`${id} stands before the walking cue`);
   }
 });
 

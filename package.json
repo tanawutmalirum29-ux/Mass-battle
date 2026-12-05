@@ -1,12 +1,12 @@
 {
   "name": "mass-battle-simverse",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "private": true,
   "description": "Army placement, simulated battles and a Thai film library for SimVerse",
   "scripts": {
     "art": "node scripts/bake-characters.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node --test tests/engine.test.mjs tests/audio.test.mjs tests/integration.test.mjs tests/camera-director.test.mjs tests/story.test.mjs tests/characters.test.mjs tests/story-film.test.mjs tests/story-actors.test.mjs",
+    "test": "node --test tests/engine.test.mjs tests/audio.test.mjs tests/integration.test.mjs tests/camera-director.test.mjs tests/story.test.mjs tests/characters.test.mjs tests/story-film.test.mjs tests/story-actors.test.mjs tests/story-stage-motion.test.mjs tests/story-framing.test.mjs",
     "test:browser": "node --test --test-concurrency=1 tests/browser.test.mjs tests/story-browser.test.mjs",
     "test:host": "node --test tests/host-bridge.test.mjs",
     "build": "node scripts/build.mjs"

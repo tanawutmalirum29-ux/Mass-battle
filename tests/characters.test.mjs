@@ -6,10 +6,10 @@ import vm from 'node:vm';
 const source=['engine','story','character-motion','character-models'].map(name=>
   readFileSync(new URL('../game/js/'+name+'.js',import.meta.url),'utf8')).join('\n');
 const {Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_GAITS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,
-  FIGURE_IMPACT,FIGURE_RELEASE,makeFigureMesh,figurePose,figurePoint,figurePoseTable,
+  FIGURE_IMPACT,FIGURE_RELEASE,FIGURE_BOW_TIPS,FIGURE_CAPE_LENGTH,FIGURE_CAPE_SECTIONS,makeFigureMesh,figurePose,figurePoint,figurePoseTable,
   figureFrame,figureTime,sampleFigure,figureHeading,setupDeathGate}=vm.runInNewContext(source+
   '\n;({Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_GAITS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,'+
-  'FIGURE_IMPACT,FIGURE_RELEASE,makeFigureMesh,figurePose,figurePoint,figurePoseTable,'+
+  'FIGURE_IMPACT,FIGURE_RELEASE,FIGURE_BOW_TIPS,FIGURE_CAPE_LENGTH,FIGURE_CAPE_SECTIONS,makeFigureMesh,figurePose,figurePoint,figurePoseTable,'+
   'figureFrame,figureTime,sampleFigure,figureHeading,setupDeathGate})');
 const close=(a,b)=>Math.abs(a-b)<1e-5;
 const separation=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -34,6 +34,7 @@ test('each miniature keeps its rig and equipment through all levels of detail',(
     for(const level of [0,1,2]) {
       const mesh=makeFigureMesh(k,level),count=mesh.vertices.length/8,joints=new Set();
       assert.ok(mesh.indices.length>previous);previous=mesh.indices.length;
+      assert.ok(mesh.indices.length/3<(level===0?200:3500),'distant armies retain a small mesh budget');
       assert.ok(count<65536&&mesh.indices.every(i=>i<count));
       assert.ok(mesh.vertices.every(Number.isFinite));
       for(let i=7;i<mesh.vertices.length;i+=8)joints.add(mesh.vertices[i]);
@@ -59,6 +60,64 @@ test('each miniature keeps its rig and equipment through all levels of detail',(
     const walk=figurePose(k,'walk',0);
     assert.ok(walk[JOINT.leftFoot][11]>walk[JOINT.rightFoot][11]+.10);
   }
+});
+
+test('folded cape sections keep sewn edges together while the hem follows with a delay',()=>{
+  const bones=[JOINT.cape,JOINT.capeMid,JOINT.capeHem];
+  for(const kind of [1,3,5]) {
+    const vertices=makeFigureMesh(kind,2).vertices,length=FIGURE_CAPE_LENGTH[kind];
+    for(let section=0;section<2;section++) {
+      const seam=(bone,z)=>{
+        const result=[];
+        for(let i=0;i<vertices.length;i+=8)if(vertices[i+7]===bone&&Math.abs(vertices[i])<1e-6&&Math.abs(vertices[i+2]-z)<1e-6)
+          result.push(Array.from(vertices.subarray(i,i+3)));
+        return result;
+      };
+      const lower=seam(bones[section],-length*FIGURE_CAPE_SECTIONS[section]),upper=seam(bones[section+1],0);
+      assert.ok(lower.length>=7&&upper.length>=7,'each hinge retains its full-width fabric edge');
+      for(const time of [0,.17,.39,.62,.83,1]) {
+        const pose=figurePose(kind,'walk',time),next=upper.map(p=>figurePoint(pose[bones[section+1]],p));
+        for(const point of lower)assert.ok(next.some(other=>separation(figurePoint(pose[bones[section]],point),other)<1e-6),'no slit can open between cloth sections');
+      }
+    }
+    const pose=figurePose(kind,'walk',.5);
+    const direction=bone=>figurePoint(pose[bone],[0,0,1]).map((v,i)=>v-figurePoint(pose[bone],[0,0,0])[i]);
+    assert.ok(separation(direction(JOINT.cape),direction(JOINT.capeHem))>.08,'the hem bends independently of the collar');
+  }
+});
+
+test('grips meet the forearm and spear without stretching the articulated arms',()=>{
+  for(let kind=0;kind<6;kind++)for(const clip of ['idle','walk','attack',...(kind===5?['channel']:[])])for(let step=0;step<=20;step++) {
+    const pose=figurePose(kind,clip,step/20),size=kind===4?1.30:1;
+    for(let side=0;side<2;side++) {
+      const arm=JOINT.rightArm+side*3,grips=(kind!==0&&!side)||(kind===2&&side)||(kind===3&&side);
+      for(const bone of [arm,arm+1])assert.ok(Math.hypot(pose[bone][2],pose[bone][6],pose[bone][10])<=(kind===4?.721:.575),'weapons remain inside the arm reach');
+      if(grips)assert.ok(separation(figurePoint(pose[arm+1],[0,0,1]),figurePoint(pose[arm+2],[0,0,.20*size]))<1e-6,'the wrist stays connected to the hand');
+    }
+    if(kind===2) {
+      const hand=figurePoint(pose[JOINT.leftHand],[0,0,0]),shaft=pose[JOINT.weapon];
+      const origin=figurePoint(shaft,[0,0,0]),axis=figurePoint(shaft,[1,0,0]).map((v,i)=>v-origin[i]);
+      const along=hand.reduce((sum,v,i)=>sum+(v-origin[i])*axis[i],0);
+      assert.ok(separation(hand,origin.map((v,i)=>v+along*axis[i]))<1e-6,'the forward hand actually encloses the spear');
+    }
+  }
+});
+
+test('every bow detail level uses a drawn string tied to the fingers and both tips',()=>{
+  for(const level of [0,1,2]) {
+    const vertices=makeFigureMesh(3,level).vertices,bones=new Set(Array.from(vertices).filter((_,i)=>i%8===7));
+    assert.ok(bones.has(JOINT.stringTop)&&bones.has(JOINT.stringBottom),'the distant bow must retain its animated string');
+  }
+  for(const time of [0,.1,.2,.3,.4]) {
+    const pose=figurePose(3,'attack',time),hand=figurePoint(pose[JOINT.rightHand],[0,0,0]);
+    for(const [index,bone] of [JOINT.stringTop,JOINT.stringBottom].entries()) {
+      assert.ok(separation(figurePoint(pose[bone],[0,0,0]),hand)<1e-6,'the drawing fingers never leave the string');
+      assert.ok(separation(figurePoint(pose[bone],[0,0,1]),figurePoint(pose[JOINT.weapon],FIGURE_BOW_TIPS[index]))<1e-6,'both string tips remain attached to the bow');
+    }
+    assert.ok(separation(figurePoint(pose[JOINT.arrow],[0,0,0]),hand)<1e-6,'the arrow nock follows the same contact');
+  }
+  const ready=figurePose(3,'idle',0),recovered=figurePose(3,'attack',1);
+  assert.ok(separation(figurePoint(ready[JOINT.rightHand],[0,0,0]),figurePoint(recovered[JOINT.rightHand],[0,0,0]))<1e-6,'recovery reaches the next ready grip');
 });
 
 test('a real strike selects the contact pose and recovery, then a fall retires the visual only',()=>{

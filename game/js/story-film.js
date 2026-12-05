@@ -102,15 +102,15 @@ const FILM_PATHS = Object.freeze({
 
 const FILM_ACTIONS = Object.freeze({
   king:[{start:24,end:46,action:'talk',lookAt:'scout'},{start:205,end:212,action:'point',lookAt:'engineer'},{start:258,end:265,action:'talk',lookAt:'enemyCommander'},{start:272,end:278,action:'bow',lookAt:'enemyCommander'},{start:290,end:300,action:'wave'}],
-  queen:[{start:49,end:56,action:'point',lookAt:[-17,18,1]},{start:73,end:90,action:'work',heldItem:'sack'},{start:94,end:110,action:'kneel'},{start:220,end:238,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:278,action:'carry',heldItem:'sack',lookAt:'enemyCommander'},{start:290,end:300,action:'carry',heldItem:'sack'}],
+  queen:[{start:49,end:56,action:'point',lookAt:[-17,18,1]},{start:73,end:90,action:'work',heldItem:'sack'},{start:94,end:110,action:'kneel'},{start:220,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:278,action:'carry',heldItem:'sack',lookAt:'enemyCommander'},{start:290,end:300,action:'carry',heldItem:'sack'}],
   commander:[{start:33,end:39,action:'point',lookAt:'king'},{start:99,end:107,action:'point',lookAt:[0,-30,1]},{start:135,end:146,action:'work',lookAt:[0,-63,1]},{start:146,end:179,action:'shield',lookAt:[0,-85,1]},{start:179,end:196,action:'shield',lookAt:'woundedEnemy'},{start:202,end:224,action:'shield',lookAt:[0,-33,1]},{start:258,end:273,action:'shield',lookAt:'enemyCommander'},{start:273,end:278,action:'bow',lookAt:'enemyCommander'},{start:292,end:300,action:'kneel',lookAt:'child'}],
-  scout:[{start:25,end:33,action:'point',lookAt:'king'},{start:115,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224,action:'pull',lookAt:[-4.95,-24.1,1.14]},{start:252,end:278,action:'wave',heldItem:'flag',lookAt:'enemyCommander'}],
+  scout:[{start:25,end:33,action:'point',lookAt:'king'},{start:115,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',handSide:0,lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224,action:'pull',lookAt:[-4.95,-24.1,1.14]},{start:252,end:278,action:'wave',heldItem:'flag',lookAt:'enemyCommander'}],
   engineer:[{start:0,end:24,action:'work'},{start:106,end:115,action:'point',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.95,-24.1,1.14]},{start:252,end:278,action:'work',lookAt:[-9,-14,.5]},{start:279,end:300,action:'work',lookAt:[-9,-14,.5]}],
-  medic:[{start:46,end:58,action:'work'},{start:58,end:63,action:'talk',lookAt:[16.5,2.8,1.3]},{start:63,end:65,action:'point',lookAt:[17.2,7.3,.7]},{start:65,end:71,action:'idle',lookAt:'queen'},{start:215,end:238,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
+  medic:[{start:46,end:58,action:'work'},{start:58,end:63,action:'talk',lookAt:[16.5,2.8,1.3]},{start:63,end:65,action:'point',lookAt:[17.2,7.3,.7]},{start:65,end:71,action:'idle',lookAt:'queen'},{start:215,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',handSide:1,lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
   enemyCommander:[{start:70,end:78,action:'idle',lookAt:[-3.6,-86.25,.3]},{start:78,end:84,action:'talk',lookAt:'woundedEnemy'},{start:84,end:88,action:'point',lookAt:[0,-28,3]},{start:88,end:96,action:'talk',lookAt:[0,-28,3]},{start:258,end:272,action:'talk',lookAt:'king'},{start:273,end:278,action:'wave',lookAt:[0,-55,1]},{start:280,end:300,action:'carry',heldItem:'sack'}],
   mother:[{start:120,end:146,action:'work',lookAt:[0,-63,.5]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:278,end:300,action:'kneel',lookAt:'child'}],
-  child:[{start:0,end:19,action:'talk',lookAt:'mother'},{start:123,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:280,end:290,action:'wave',lookAt:'commander'},{start:290,end:300,action:'talk',lookAt:'commander'}],
-  woundedEnemy:[{start:70,end:73,action:'inspect',lookAt:[-3.6,-86.25,.3]},{start:76,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:191,action:'kneel'},{start:215,end:238,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic'},{start:269,end:278,action:'kneel',lookAt:'enemyCommander'}]
+  child:[{start:0,end:19,action:'talk',lookAt:'mother'},{start:123,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',handSide:1,lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:280,end:290,action:'wave',lookAt:'commander'},{start:290,end:300,action:'talk',lookAt:'commander'}],
+  woundedEnemy:[{start:70,end:73,action:'inspect',lookAt:[-3.6,-86.25,.3]},{start:76,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:191,action:'kneel'},{start:215,end:237,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic',handSide:0},{start:269,end:278,action:'kneel',lookAt:'enemyCommander'}]
 });
 
 const FILM_CART_PATH = [[0,0,-63],[146,0,-63],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[195,-9,-14],[300,-9,-14]];
@@ -234,7 +234,11 @@ const FILM_SHOTS = [
   {start:202,end:214,eye:[-7,-17,5],target:[-3.5,-24,1.2],fov:46,label:'กว้านประตู · ร่วมแรงงัดเศษไม้'},
   {start:214,end:228,eye:[1,-18,7],endEye:[2,-16,8],target:[0,-28,1.2],fov:48,label:'ประตูปิด · เมืองรอดจากการบุก'},
   {start:228,end:238,eye:[17,-2,3.2],target:[18.3,6,1.1],fov:46,label:'หมอและราชินีช่วยทหารเหนือ'},
-  {start:238,end:252,follow:'woundedEnemy',offset:[-2.2,-3.8,1.85],fov:53,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
+  // Start west of the hospital tree, then dolly around the trio only after
+  // clearing its crown. The eastern end keeps the gate guards out of the
+  // patient/medic sightline; the lower target leaves both soles above captions.
+  {start:238,end:252,follow:'woundedEnemy',offset:[-2.2,-4.2,2.65],endOffset:[2.6,-4.2,2.65],
+    moveStart:245.5,moveEnd:248.5,targetOffset:[.25,0,.97],fov:53,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
   {start:252,end:265,eye:[14,-43,7],target:[0,-31,1.3],fov:47,label:'กล้องประจำจุดเจรจา · ทั้งสองฝ่ายในภาพเดียว'},
   {start:265,end:278,eye:[7,-38,3.5],endEye:[6,-38,3.2],target:[-.5,-33,1.35],fov:49,label:'การตัดสินใจของแม่ทัพคราม'},
   {start:278,end:284,follow:'queen',offset:[9,-10,6],fov:50,label:'ส่งอาหาร · ลดอาวุธ'},
@@ -328,15 +332,18 @@ function filmFrameAt(value) {
     const heading=filmFacing(def,time,pos,pose,lookAt),footwork=storyStepsAt(def.steps,time,pos,heading,def.scale);
     const previous=pose.start>0&&pose.actionTime<.28?filmActionAt(def,Math.max(0,pose.start-.001)):null;
     const blend=previous&&previous.action!==pose.action?{previousAction:previous.action,previousActionTime:previous.actionTime}:{};
-    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,scale:def.scale,color:def.color,visible:true,speaking,lookAt,heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
+    const handholdWeight=clip?.handWith?filmEase(filmClamp(Math.min((time-clip.start)/.45,(clip.end-time)/.35),0,1)):undefined;
+    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,visible:true,speaking,lookAt,heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
   });
   const shot=FILM_SHOTS.find(s=>time<s.end)||FILM_SHOTS[FILM_SHOTS.length-1];
   const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));
   let eye,target;
   if(shot.follow){
     const subject=positions[shot.follow];
-    eye=[subject.x+shot.offset[0],subject.y+shot.offset[1],subject.z+shot.offset[2]];
-    target=[subject.x,subject.y,subject.z+1.2];
+    const move=filmEase(filmClamp((time-(shot.moveStart??shot.start))/((shot.moveEnd??shot.end)-(shot.moveStart??shot.start)),0,1));
+    const offset=filmVector(shot.offset,shot.endOffset||shot.offset,move),aim=shot.targetOffset||[0,0,1.2];
+    eye=[subject.x+offset[0],subject.y+offset[1],subject.z+offset[2]];
+    target=[subject.x+aim[0],subject.y+aim[1],subject.z+aim[2]];
   }else{
     eye=filmVector(shot.eye,shot.endEye||shot.eye,p);
     target=filmVector(shot.target,shot.endTarget||shot.target,p);
