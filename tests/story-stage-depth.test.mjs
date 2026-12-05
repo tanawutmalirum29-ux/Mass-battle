@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const context=vm.createContext({});
+for(const file of ['story-gait','story-film','story-stage'])
+  vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+const api=vm.runInContext('({StoryMesh,buildStorySet,storyStageFloorPieces,filmFrameAt,storyStageNear,storyStagePerspective,storyStageLookAt,storyStageMultiply})',context);
+const mesh=new api.StoryMesh(),floors=api.buildStorySet(mesh);
+const surfaceAt=(x,y)=>floors.filter(r=>x>r.x0+1e-7&&x<r.x1-1e-7&&y>r.y0+1e-7&&y<r.y1-1e-7);
+const area=rects=>rects.reduce((total,r)=>total+(r.x1-r.x0)*(r.y1-r.y0),0);
+
+test('the actual city floor mesh has a single surface at every road, paving and grass overlap',()=>{
+  assert.ok(floors.length>500,'inspect the complete city, including individual paving stones');
+  assert.ok(mesh.data.length/27<115000,'surface partitioning must preserve the city geometry budget');
+  for(let i=0;i<floors.length;i++)for(let j=i+1;j<floors.length;j++) {
+    const a=floors[i],b=floors[j];
+    const width=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0);
+    const depth=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);
+    assert.ok(width<=1e-7||depth<=1e-7,`floor ${i} at ${a.z} overlaps floor ${j} at ${b.z}`);
+  }
+  for(const [x,y,z,colour]of [
+    [-43,12,.028,'#b4ac90'],[43,68,.028,'#b1aa90'],[43,36,.028,'#aaa48b'],
+    [0,-70,.025,'#b6a88b'],[10,-70,0,'#738360'],
+    [-4.8,-30,.032,'#c6bfa6'],[-4.8,-29.2,.025,'#bab39a'],
+    [0,24.1,.049,'#3e6c77'],[22,6.7,.04,'#cdcbb6']
+  ]) {
+    const surfaces=surfaceAt(x,y);
+    assert.equal(surfaces.length,1,`one exposed surface at ${x},${y}`);
+    assert.equal(surfaces[0].z,z,`retain the physical walking elevation at ${x},${y}`);
+    assert.equal(surfaces[0].colour,colour,`retain the exposed material at ${x},${y}`);
+  }
+});
+
+test('floor partitioning conserves coverage, removes buried layers and resolves coplanar junctions',()=>{
+  const layers=[
+    {x0:0,x1:12,y0:0,y1:12,z:0,colour:'grass'},
+    {x0:4,x1:8,y0:0,y1:12,z:.028,colour:'avenue'},
+    {x0:0,x1:12,y0:4,y1:8,z:.028,colour:'cross street'},
+    {x0:5,x1:7,y0:5,y1:7,z:.032,colour:'paving'},
+    {x0:5.5,x1:6.5,y0:5.5,y1:6.5,z:.016,colour:'buried shadow'}
+  ];
+  const pieces=api.storyStageFloorPieces(layers);
+  assert.equal(area(pieces),144,'cutouts must not leave holes or duplicate covered area');
+  assert.equal(area(pieces.filter(p=>p.colour==='cross street')),44,'the later coplanar road owns the junction except for paving');
+  assert.equal(area(pieces.filter(p=>p.colour==='avenue')),32);
+  assert.equal(area(pieces.filter(p=>p.colour==='paving')),4);
+  assert.equal(pieces.some(p=>p.colour==='buried shadow'),false);
+  assert.equal(layers.length,5,'baking does not mutate the source surface list');
+});
+
+test('the software painter retains the same exposed materials without fragmented flat-fog seams',()=>{
+  const sourceFloors=api.buildStorySet({quad(){},tri(){},box(){},cylinder(){},ellipsoid(){}},{partitionFloors:false});
+  assert.ok(sourceFloors.length<600,'the painter uses the original broad polygons, not thousands of fog strips');
+  assert.equal(sourceFloors.filter(f=>f.z===0).length,2,'both broad grass planes remain continuous');
+  for(let i=0;i<sourceFloors.length;i++)for(let j=i+1;j<sourceFloors.length;j++) {
+    const a=sourceFloors[i],b=sourceFloors[j];
+    if(a.z!==b.z)continue;
+    const width=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0);
+    const depth=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);
+    assert.ok(width<=1e-7||depth<=1e-7,'equal-height road intersections must not depend on painter depth order');
+  }
+  for(const floor of floors) {
+    const x=(floor.x0+floor.x1)/2,y=(floor.y0+floor.y1)/2;
+    const visible=sourceFloors.map((r,order)=>({...r,order}))
+      .filter(r=>x>r.x0&&x<r.x1&&y>r.y0&&y<r.y1)
+      .sort((a,b)=>b.z-a.z||b.order-a.order)[0];
+    assert.ok(visible,'every partition has a source surface in the software renderer');
+    assert.equal(floor.z,visible.z);
+    assert.equal(floor.colour,visible.colour);
+  }
+});
+
+test('the river bank is exposed and its land and water meet the real slope boundaries',()=>{
+  assert.equal(surfaceAt(20,-43).length,0,'flat grass must not extend over the sloped south bank');
+  assert.equal(surfaceAt(20,-44.1)[0].z,0);
+  assert.equal(surfaceAt(20,-41.9)[0].z,-.68);
+  assert.equal(surfaceAt(20,-34.1)[0].z,-.68);
+  assert.equal(surfaceAt(20,-33).length,0,'the north bank also remains a slope');
+  assert.equal(surfaceAt(20,-31.9)[0].z,0);
+});
+
+test('aerial depth precision separates water highlights through the opening camera move without clipping close shots',()=>{
+  const levels=2**24-1;
+  for(let i=0;i<150;i++) {
+    const camera=api.filmFrameAt(i/30).camera,near=api.storyStageNear(camera);
+    assert.ok(near>.9&&near<=2);
+    const p=api.storyStageMultiply(api.storyStagePerspective(16/9,camera.fov,near),api.storyStageLookAt(camera.eye,camera.target));
+    for(const x of [-110,-50,0,50,110]) {
+      const depth=z=>.5+.5*(p[2]*x+p[6]*-38+p[10]*z+p[14])/(p[3]*x+p[7]*-38+p[11]*z+p[15]);
+      assert.ok(Math.abs(depth(-.654)-depth(-.68))*levels>4,'water and highlight need multiple depth values, even between camera keyframes');
+    }
+  }
+  for(const time of [6,10,20,27,38,61,68,130,231,238,242]) {
+    const camera=api.filmFrameAt(time).camera;
+    if(camera.eye[2]<44)assert.equal(api.storyStageNear(camera),.12,'street and interior views retain the close near plane');
+  }
+});

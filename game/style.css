@@ -60,6 +60,19 @@ body.story-mode #storyUI { display:contents; }
 #storyClearCues { margin:8px 0; }
 #storyNotice { flex:none; font-size:11px; color:#e2c588; width:100%; max-width:1280px; margin:0 auto; padding:6px 0; min-height:27px; border-top:1px solid #d2bb8b22; }
 #storyControls { order:3; flex:none; background:#111f28; padding:11px max(24px,env(safe-area-inset-right)) max(11px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left)); border-top:1px solid #e2c58c22; }
+#storyShotMonitor { max-width:1040px; min-width:0; margin:0 auto 10px; padding-bottom:8px; border-bottom:1px solid #d2bb8b22; }
+.story-shot-heading { display:flex; align-items:center; gap:10px; min-width:0; }
+#storyShotPosition { color:#f1d598; font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.story-shot-note { color:#91a7ad; font-size:10px; }
+.story-shot-nav { display:flex; gap:5px; margin-left:auto; flex:none; }
+.story-shot-nav button { min-height:34px; padding:4px 9px; font-size:11px; }
+.story-shot-nav button:first-child,.story-shot-nav button:last-child { min-width:34px; font-size:20px; line-height:1; }
+#storyShotLabel { margin:3px 0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; color:#d4dfdc; }
+#storyShotTiming { margin:2px 0 4px; font-size:11px; color:#e2c589; font-variant-numeric:tabular-nums; }
+.story-shot-details { display:grid; grid-template-columns:1fr 1fr; gap:1px 16px; max-height:53px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; font-size:11px; color:#b5c8ca; }
+.story-shot-details p { margin:0; overflow-wrap:anywhere; }
+#storyShotCast { grid-column:1/-1; }
+.story-playback { min-width:0; }
 .story-transport { display:flex; justify-content:center; gap:9px; max-width:690px; margin:auto; }
 .story-transport button { min-height:44px; flex:1; }
 .story-transport #storyPlay { flex:1.7; }
@@ -86,20 +99,35 @@ body.studio-hosted #storyRestore { display:none !important; }
   .story-brand { min-width:73px; }.story-brand > span { font-size:19px; }.story-brand small { font-size:6px; }
   .story-now strong { font-size:13px; }.story-now span { font-size:9px; }
   #storyClean { font-size:10px; padding:8px; }
-  #storyPanel { padding:0 10px; max-height:50%; }
+  #storyPanel { padding:0 10px; max-height:min(40%,calc(100dvh - 345px)); }
   .story-tabs { gap:3px; padding:7px 0; }.story-tabs button { padding:7px 2px; font-size:11px; }
   .story-chapters { grid-template-columns:1fr; }.story-chapter { min-height:56px; }
   .story-cast { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #storyControls { padding:10px 10px max(8px,env(safe-area-inset-bottom)); }
+  #storyShotMonitor { margin-bottom:7px; padding-bottom:6px; }
+  .story-shot-heading { gap:5px; }.story-shot-note { display:none; }
+  #storyShotPosition { font-size:13px; }#storyShotLabel { font-size:11px; }
+  #storyShotTiming { font-size:10px; }
+  .story-shot-details { display:block; max-height:58px; font-size:11px; }
+  .story-shot-details p + p { margin-top:2px; }
   .story-transport { gap:5px; }.story-transport button { padding:8px 4px; font-size:11px; }.story-speed { flex-basis:64px; }
   .story-timeline { margin-top:7px; gap:8px; }
 }
 @media(max-height:480px) and (orientation:landscape) {
   #storyTop { min-height:43px; padding-block:5px; }.story-brand > span { font-size:17px; }.story-brand small { font-size:6px; }
-  #storyPanel { max-height:49%; }.story-tabs { padding:4px 0; }.story-tabs button { min-height:32px; padding:4px; }
+  #storyPanel { max-height:min(35%,calc(100dvh - 230px)); }.story-tabs { padding:4px 0; }.story-tabs button { min-height:32px; padding:4px; }
   #storyControls { display:flex; align-items:center; gap:20px; padding-block:6px; }
-  .story-transport { flex:1; min-width:310px; }.story-transport button { min-height:36px; }
-  .story-timeline { flex:1; margin:0; }
+  #storyShotMonitor { flex:1; margin:0; padding:0; border:0; }
+  .story-shot-note { display:none; }.story-shot-details { display:block; max-height:35px; font-size:10px; }
+  #storyShotLabel { font-size:10px; }#storyShotTiming { font-size:10px; }
+  .story-playback { flex:0 1 350px; }
+  .story-transport { min-width:285px; gap:5px; }.story-transport button { min-height:36px; padding:6px 4px; font-size:11px; }
+  .story-speed { flex-basis:60px; }
+  .story-timeline { margin:7px 0 0; }
+}
+@media(max-width:680px) and (max-height:480px) and (orientation:landscape) {
+  #storyControls { gap:12px; padding-inline:10px; }
+  .story-playback { flex-basis:285px; }.story-transport { min-width:0; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
