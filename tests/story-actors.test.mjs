@@ -78,6 +78,71 @@ test('a walk cue at a stationary mark keeps both soles down and the hands free',
   assert.equal(last.movement,false);
 });
 
+test('uniformed people walk at ease unless their current cue requests a formation',()=>{
+  for(const role of ['soldier','guard','enemy','commander','enemy-commander','archer']){
+    const actor={role,action:'walk',moving:true,speed:1.2};
+    assert.equal(context.storyGaitStyle(actor),'walk',`${role} should not parade while off duty`);
+    assert.equal(context.storyGaitStyle({...actor,formation:true}),'march');
+    assert.equal(context.storyGaitStyle({...actor,formation:true,heldItem:'sack'}),'carry','a load still governs the footwork');
+  }
+});
+
+test('independent walkers have individual footfalls while every stance remains planted',()=>{
+  const path=[[0,0,0],[8,8,0],[9,8,0]];
+  const state=(time,style='walk')=>({x:time,y:0,z:0,heading:0,speed:1,style});
+  const plan=(id,style='walk')=>context.storyPlanSteps(path,'soldier',1,0,time=>state(time,style),id);
+  const plans=['town-0','town-1','town-2','town-3'].map(id=>plan(id));
+  const rhythms=plans.map(bouts=>Array.from(bouts[0].beats,beat=>beat.end.toFixed(4)).join(','));
+  assert.equal(new Set(rhythms).size,plans.length,'neighbours walking the same distance do not share a footfall clock');
+  for(const [i,bouts]of plans.entries()){
+    for(let time=.04;time<7.96;time+=.031){
+      const first=context.storyStepsAt(bouts,time,state(time),0,1);
+      const later=context.storyStepsAt(bouts,time+.01,state(time+.01),0,1);
+      assert.ok(first.feet.some((foot,side)=>Math.hypot(
+        foot[0]+time-later.feet[side][0]-time-.01,foot[1]-later.feet[side][1],foot[2]-later.feet[side][2])<1e-8),
+      `walker ${i} must have a fixed supporting sole at ${time}`);
+    }
+    assert.deepEqual(plan('town-'+i),bouts,'replanning after another actor must reproduce the same footprints');
+    assert.equal(context.storyStepsAt(bouts,8,state(8),0,1),null,'both feet finish at the rest mark');
+  }
+  assert.deepEqual(plan('rank-a','march'),plan('rank-b','march'),'intentional formations can retain a regular common step');
+});
+
+test('relaxed waiting and greetings vary between people, pause naturally and survive reverse seeking',()=>{
+  const base={role:'civilian',action:'idle',moving:false,speed:0,x:0,y:0,heading:0};
+  const poses=Array.from({length:8},(_,i)=>storyActorPose({...base,id:'town-'+i},8));
+  assert.ok(Math.max(...poses.map(p=>p.hip[1]))-Math.min(...poses.map(p=>p.hip[1]))>.02,'waiting citizens settle onto different supporting legs');
+  for(let person=0;person<4;person++){
+    const actor={...base,id:'town-'+person},first=storyActorPose(actor,8);
+    storyActorPose(actor,251);
+    assert.deepEqual(storyActorPose(actor,8),first,'body, attention and breath use the film clock');
+    for(let time=0;time<20;time+=.1){
+      const pose=storyActorPose(actor,time);
+      assert.deepEqual(pose.feet,first.feet,'idle weight shifts never slide planted feet');
+      assert.ok(Math.abs(pose.hip[1])<.03&&Math.abs(pose.headYaw)<.12,'casual motion stays subtle');
+    }
+    const heights=[];
+    for(let time=0;time<12;time+=.1){
+      const p=storyActorPose({...actor,action:'talk',actionTime:time},time);
+      heights.push(p.hands[0][2]-p.hip[2]);
+    }
+    assert.ok(Math.min(...heights)<.02&&Math.max(...heights)>.23,'conversation alternates gestures with a relaxed hand');
+  }
+  const look=storyActorPose({...base,id:'listener',gazeTarget:[4,2,1.5]},8);
+  assert.ok(Math.abs(look.headYaw-Math.atan2(2,4))<1e-8,'attention can turn the head without moving the authored body');
+});
+
+test('a casual walk lets free wrists fall beside the body instead of posing both hands at the waist',()=>{
+  for(let time=0;time<4;time+=.05){
+    const pose=storyActorPose({id:'relaxed-walker',role:'civilian',action:'walk',actionTime:time,moving:true,speed:1,travel:time},time);
+    for(let side=0;side<2;side++){
+      const {elbow}=context.storyActorArm(pose.shoulders[side],pose.hands[side],side);
+      assert.ok(pose.hands[side][2]<pose.hip[2]-.025,'free hands stay below the waist through the walking cycle');
+      assert.ok(Math.abs(elbow[1]-pose.shoulders[side][1])<.12,'relaxed elbows do not flare into an akimbo stance');
+    }
+  }
+});
+
 test('adult and child holding hands meet at one world-space point without lifting the child',()=>{
   const adult={id:'scout',role:'scout',x:1,y:-50,z:.28,heading:Math.PI/2,moving:true,action:'walk',travel:3,scale:1};
   const child={id:'child',role:'child',x:1.8,y:-50,z:.28,heading:Math.PI/2,moving:true,action:'walk',travel:3,scale:.62};

@@ -90,13 +90,20 @@ function storyDirectionFrame() {
     actor.action=cue.action;actor.actionTime=frame.time-cue.start;
   }
   if(storyPlayer.camera==='overview') {
-    frame.camera={eye:[56,-94,83],target:[0,-4,0],fov:47,label:'มุมกว้างเมืองและประตู'};
+    frame.camera={eye:[126,-146,124],target:[0,28,4],fov:49,label:'มุมกว้างเมืองและประตู'};
   } else if(storyPlayer.camera==='follow') {
     const actor=frame.actors.find(item=>item.id===storyPlayer.actor);
     if(actor) {
       const byGate=Math.abs(actor.x)<12&&Math.abs(actor.y+28)<12;
-      const eye=byGate?[actor.x*.25,actor.y>-28?actor.y+8:actor.y-8,(actor.z||0)+5.2]
+      let eye=byGate?[actor.x*.25,actor.y>-28?actor.y+8:actor.y-8,(actor.z||0)+5.2]
         :[actor.x+5.5,actor.y-8,(actor.z||0)+4.5];
+      // Follow cameras enter the same real rooms as their actors. Exterior
+      // offsets would put a palace wall or the ward's roof between them.
+      if(Math.abs(actor.x)<9.8&&actor.y>18.5&&actor.y<34) {
+        eye=[filmClamp(actor.x+4.2,-8.5,8.5),Math.max(19.3,actor.y-5.7),3.3];
+      } else if(actor.x>14.9&&actor.x<29.1&&actor.y>3.35&&actor.y<10.1) {
+        eye=[filmClamp(actor.x+3.5,16,27.8),4.25,2.75];
+      }
       frame.camera={eye,
         target:[actor.x,actor.y,(actor.z||0)+1.3],fov:46,label:'ติดตาม '+(storyCast(actor.id)?.name||actor.name)};
     }
@@ -143,9 +150,9 @@ function drawStoryCaptions(frame,w,h) {
     g.fillText(label,safe+font,topBar+safe*.65+font*1.08,width-font*1.6);
     g.globalAlpha=1;
   }
-  if(frame.time<7.5 || storyPlayer.film.finished) {
+  if(frame.time<5 || storyPlayer.film.finished) {
     const ending=storyPlayer.film.finished;
-    const opacity=ending?1:Math.min(1,(7.5-frame.time)/1.6);
+    const opacity=ending?1:Math.min(1,(5-frame.time)/1.2);
     g.globalAlpha=opacity;
     const gradient=g.createLinearGradient(0,0,0,h);
     gradient.addColorStop(0,'#08141a00');gradient.addColorStop(.45,'#08141a20');gradient.addColorStop(1,'#08141ab5');

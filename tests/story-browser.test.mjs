@@ -245,13 +245,16 @@ test('Thai titles center on the canvas and caption lines fit inside their own pa
         const title=text.find(t=>t.line===storyPlayer.story.title);
         const centered=Math.abs(title.x+title.width/2-w/2)<1;
         text.length=0;
+        drawStoryCaptions(storyPlayer.film.sample(6.5),w,h);
+        const marketClear=!text.some(t=>t.line===storyPlayer.story.title);
+        text.length=0;
         drawStoryCaptions(storyPlayer.film.sample(42),w,h);
         const [left,width]=panels[0];
-        reports.push({centered,inside:text.every(t=>t.x>left&&t.x+t.width<left+width),
+        reports.push({centered,marketClear,inside:text.every(t=>t.x>left&&t.x+t.width<left+width),
           aligned:text.length>=2&&text.every(t=>t.x===text[0].x)});
       } finally {ctx.fillText=fill;ctx.roundRect=rect;}
     }
     return reports;
   });
-  assert.ok(reports.every(r=>r.centered&&r.inside&&r.aligned));
+  assert.ok(reports.every(r=>r.centered&&r.marketClear&&r.inside&&r.aligned));
 });

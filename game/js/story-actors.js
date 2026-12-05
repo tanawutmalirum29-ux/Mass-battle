@@ -58,7 +58,8 @@ function storyActorJoint(a,b,lengthA,lengthB,bend) {
 // then put the wrist on that same axis: the wrist cannot kink independently.
 function storyActorArm(shoulder,hand,side) {
   const sign=side?1:-1;
-  const elbow=storyActorJoint(shoulder,hand,.32,.37,[-.24,sign*.30,-.88]);
+  const lowered=hand[2]<shoulder[2]-.53&&Math.abs(hand[1]-shoulder[1])<.17;
+  const elbow=storyActorJoint(shoulder,hand,.32,.37,lowered?[-.36,sign*.13,-.88]:[-.24,sign*.30,-.88]);
   const forward=storyActorUnit(hand.map((v,i)=>v-elbow[i]));
   const wrist=storyActorAdd(hand,storyActorScale(forward,-.055));
   let palm=[0,-sign,.16];
@@ -125,7 +126,8 @@ function storyActorHoldHands(actor,pose,time) {
 
 function storyActorPose(actor,time) {
   const action=actor.action||'idle',age=Math.max(0,Number(actor.actionTime)||0);
-  const offset=storyActorHash(actor.id)*Math.PI*2;
+  const identity=String(actor.id||actor.role||'person'),personality=storyMotionHash(identity);
+  const offset=personality*Math.PI*2;
   const movement=actor.moving??(Number(actor.speed)>.03||action==='walk'||action==='run');
   const track=movement?actor.footwork:null,style=track?.style||storyGaitStyle(actor),gait=STORY_GAITS[style];
   const running=movement&&style==='run',weight=movement?(track?.weight??1):0;
@@ -135,10 +137,17 @@ function storyActorPose(actor,time) {
   const bodyScale=Number.isFinite(actor.scale)&&actor.scale>0?actor.scale:(actor.role==='child'?.62:1);
   const cycle=(actor.gaitCycles??travel/stride)/bodyScale;
   const phase=track?.phase??cycle*Math.PI*2;
-  const breath=Math.sin(time*1.7+offset)*.008;
-  const transfer=Math.sin(phase)*weight,armsBeat=Math.cos(phase)*weight;
+  const relaxed=style==='walk'||style==='child'||style==='escort';
+  const rest=(1-weight)*(['idle','walk','talk','wave'].includes(action)&&relaxed?1:0);
+  const breath=Math.sin(time*(1.30+personality*.37)+offset)*.006;
+  const settling=storyMotionDrift(identity,time,4.4+personality*2.4,'weight')*.026*rest;
+  const transfer=Math.sin(phase)*weight;
+  // A little lag in the free arms keeps the torso from moving like a single
+  // rigid lever. The legs still read their exact world-space contact plan.
+  const armPhase=phase+(relaxed?(personality-.5)*.14:0);
+  const armsBeat=(Math.cos(armPhase)+(relaxed?.055*Math.sin(armPhase*2+offset):0))*weight;
   let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*Math.sin(phase)**2-(style==='carry'||style==='retreat'?.035:.012));
-  let lean=gait.lean*weight,dip=0;
+  let lean=gait.lean*weight+rest*storyMotionDrift(identity,time,5.9,'posture')*.012,dip=0;
   const feet=track?track.feet.map(p=>p.slice()):[];
   const footPitch=track?track.pitch.slice():[0,0],footYaw=track?track.yaw.slice():[0,0];
   for(let side=0;!track&&side<2;side++){
@@ -155,7 +164,7 @@ function storyActorPose(actor,time) {
     }
     feet.push([backward?-x:x,(side?1:-1)*(movement?gait.width:storyRestWidth(actor.role)),z]);
   }
-  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0);
+  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0)+settling;
   if(movement){
     // Let the hips settle into a long contact instead of stretching the shin.
     for(let side=0;side<2;side++){
@@ -180,32 +189,55 @@ function storyActorPose(actor,time) {
   if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
   const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
-  const twist=armsBeat*(style==='carry'?.011:running?.083:.043);
+  const twist=armsBeat*(style==='carry'?.011:running?.083:.034)+settling*.12;
   const span=actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
     ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
-  const roll=transfer*(style==='limp'?.045:.018);
+  const roll=transfer*(style==='limp'?.045:.018)+settling*.24;
   const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
-  const hands=[[lean+.015,-span-.035+sway,hipHeight-.06],[lean+.015,span+.035+sway,hipHeight-.06]];
+  const hands=[[lean+.015,-span-.035+sway,hipHeight-.105],[lean+.015,span+.035+sway,hipHeight-.105]];
   let headPitch=(action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0)+weight*(style==='limp'?.12:running?-.07:0);
+  let headYaw=relaxed?storyMotionDrift(identity,time,3.8+personality*2,'attention')*(movement?.035:.11):0;
+  const gaze=actor.gazeTarget||actor.lookAt;
+  const gazePoint=Array.isArray(gaze)?gaze:gaze&&Number.isFinite(gaze.x)&&Number.isFinite(gaze.y)?[gaze.x,gaze.y,gaze.z]:null;
+  if(gazePoint){
+    const target=Math.atan2(gazePoint[1]-(Number(actor.y)||0),gazePoint[0]-(Number(actor.x)||0))-(Number(actor.heading)||0);
+    headYaw=storyActorClamp(Math.atan2(Math.sin(target),Math.cos(target)),-.68,.68);
+  }
+  headPitch+=rest*storyMotionDrift(identity,time,4.8,'nod')*.024;
   if(movement){
     for(let side=0;side<2;side++){
       const swing=(side?-1:1)*armsBeat*(backward?-1:1);
-      hands[side]=[lean-.02+swing*gait.arms,sway+(side?1:-1)*(span+.047),hipHeight-.055+weight*(running?.32:.065)+Math.max(0,swing)*.052];
+      const armSize=relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1;
+      hands[side]=[lean-.02+swing*gait.arms*armSize,sway+(side?1:-1)*(span+.047),hipHeight-.10+weight*(running?.365:style==='march'?.06:.015)+Math.max(0,swing)*.028];
+    }
+  }else if(rest){
+    for(let side=0;side<2;side++){
+      hands[side][0]+=(.015+storyMotionHash(identity+':rest:'+side)*.035)*rest;
+      hands[side][2]+=settling*(side?-.35:.35);
     }
   }
   // The injured arm remains protected when a limp comes to rest; otherwise
   // ending the walking cue would make it drop abruptly before the next pose.
   if(style==='limp')hands[0]=[lean+.15,-.17,hipHeight+.31];
-  const gesture=Math.sin(age*2.1+offset);
+  const gesture=Math.sin(age*(1.8+personality*.4)+offset);
   if(action==='talk'||actor.speaking){
-    hands[0]=[lean+.27+gesture*.06,-.34,hipHeight+.35+Math.sin(age*2.8)*.07];
-    headPitch+=Math.sin(age*2.2)*.045;
+    // Short phrases have a gesture, a release and a listening pause. A fixed
+    // raised hand with the same sine on every citizen reads as a crowd loop.
+    const period=3.5+personality*1.8,beat=((age+personality*period)%period)/period;
+    const phrase=storyActorEase((beat-.06)/.17)*(1-storyActorEase((beat-.60)/.24));
+    const hand=[lean+.27+gesture*.05,-.34,hipHeight+.30+Math.sin(age*2.3+offset)*.045];
+    hands[0]=storyActorMix(hands[0],hand,phrase);
+    headPitch+=Math.sin(age*(1.9+personality*.3)+offset)*.033*phrase;
   }
   if(action==='point'){
     hands[0]=[lean+.65,-.29,shoulderZ+.02];
     hands[1]=[lean+.08,.32,hipHeight+.17];
   }
-  if(action==='wave')hands[0]=[lean+.10,-.48+Math.sin(age*5)*.10,shoulderZ+.48];
+  if(action==='wave'){
+    const period=4.1+personality*1.3,beat=((age+personality*.65)%period)/period;
+    const greeting=storyActorEase(beat/.13)*(1-storyActorEase((beat-.65)/.24));
+    hands[0]=storyActorMix(hands[0],[lean+.10,-.48+Math.sin(age*(4.3+personality*.6)+offset)*.085,shoulderZ+.45],greeting);
+  }
   if(action==='kneel'&&!movement){
     hands[0]=[.51,-.20,.54+Math.sin(age*2.1)*.025];hands[1]=[.47,.19,.48];
   }
@@ -237,14 +269,14 @@ function storyActorPose(actor,time) {
     headPitch=-.04;if(!movement){feet[0][0]=-.20;feet[1][0]=.23;}
   }
   for(let side=0;side<2;side++)hands[side]=storyActorReach(shoulders[side],hands[side]);
-  const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,movement,running,phase,weight,action,age,offset};
+  const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,headYaw,movement,running,phase,weight,action,age,offset};
   if(actor.previousAction&&actor.previousAction!==action&&age<.28){
     const previous=storyActorPose({...actor,action:actor.previousAction,
       actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null,handTarget:null},time);
     const blend=storyActorEase(age/.28);
     result.hip=storyActorMix(previous.hip,result.hip,blend);
     for(const key of ['feet','shoulders','hands'])result[key]=result[key].map((p,i)=>storyActorMix(previous[key][i],p,blend));
-    for(const key of ['lean','shoulderZ','headPitch'])result[key]=previous[key]+(result[key]-previous[key])*blend;
+    for(const key of ['lean','shoulderZ','headPitch','headYaw'])result[key]=previous[key]+(result[key]-previous[key])*blend;
   }
   storyActorHoldHands(actor,result,time);
   return result;
@@ -460,10 +492,15 @@ function drawStoryActor(mesh,actor,time) {
       [shoulderZ-.06,.20,breadth*1.06,lean,hip[1]],[shoulderZ+.04,.12,breadth*.68,lean,hip[1]]],warrior?iron:palette.cloth,5);
     if(female)loft([[.15,.32,.35],[hip[2]+.04,.17,.23]],palette.cloth,5);
     const head=[lean+.025,hip[1]*.72,shoulderZ+.30],size=child?1.16:1;
+    const hy=Math.cos(pose.headYaw),hs=Math.sin(pose.headYaw),hp=Math.cos(pose.headPitch),ps=Math.sin(pose.headPitch);
+    const headAt=([x,y,z])=>{
+      const along=x*hp+z*ps;
+      return [head[0]+along*hy-y*hs,head[1]+along*hs+y*hy,head[2]-x*ps+z*hp];
+    };
     oval(head,[.178*size,.18*size,.232*size],skin,5);
-    oval([head[0]+.17*size,head[1],head[2]-.012],[.049,.043,.07],skin,4);
+    oval(headAt([.17*size,0,-.012]),[.049,.043,.07],skin,4);
     const cap=warrior?darkIron:role==='healer'?'#eee6ce':role==='scout'?palette.dark:palette.hair;
-    oval([head[0]-.025,head[1],head[2]+.15*size],[.18*size,.188*size,.105*size],cap,5);
+    oval(headAt([-.025,0,.15*size]),[.18*size,.188*size,.105*size],cap,5);
     if(royal){
       loft([[head[2]+.18,.19,.19,head[0]],[head[2]+.31,.19,.19,head[0]]],gold,5);
       panel([[lean-.19,-.31,shoulderZ],[lean-.19,.31,shoulderZ],[-.38,.38,.37],[-.38,-.38,.37]],palette.dark);
@@ -573,11 +610,7 @@ function drawStoryActor(mesh,actor,time) {
   // The head turns independently to a partner and nods only during the proper cue.
   const neck=[lean,hip[1],shoulderZ+.025];
   tube(neck,[lean+.012,hip[1]*.72,shoulderZ+.20],child?.079:.092,skin,.085);
-  let headYaw=0;
-  if(Array.isArray(actor.lookAt)&&actor.lookAt.length>=2){
-    const target=Math.atan2(actor.lookAt[1]-actor.y,actor.lookAt[0]-actor.x)-heading;
-    headYaw=storyActorClamp(Math.atan2(Math.sin(target),Math.cos(target)),-.68,.68);
-  }
+  const headYaw=pose.headYaw;
   const headCenter=[lean+.015,hip[1]*.72,shoulderZ+.30],headScale=child?1.17:1;
   const hc=Math.cos(headYaw),hs=Math.sin(headYaw),pc=Math.cos(pose.headPitch),ps=Math.sin(pose.headPitch);
   function headPoint(p){

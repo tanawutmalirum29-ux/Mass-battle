@@ -3,6 +3,8 @@
 // A self-contained film set. Metres: +X east, +Y north, +Z up. Geometry and
 // lighting are presentation only; the screenplay is the sole clock authority.
 const storyStageColours = new Map();
+// The enlarged city must remain readable from its establishing cameras.
+const STORY_ATMOSPHERE=Object.freeze({near:180,far:480,amount:.82});
 function storyStageRGB(value) {
   if (Array.isArray(value)) return value;
   if (!storyStageColours.has(value)) {
@@ -180,7 +182,7 @@ function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
     mesh.ellipsoid(xx,yy,z,height*.3,height*.26,height*.27,colours[(n+variant)%3],7);
   }
 }
-const STORY_NEAR_TREES=[[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[15,-3,4.4],[-29,-22,4.2]];
+const STORY_NEAR_TREES=[[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[27,-3,4.4],[-29,-22,4.2]];
 const STORY_MARKET_STALLS=[[-25,-3,'#ad6753'],[-25,4,'#d6b775'],[-13.5,3.3,'#5c8580'],[-13.8,-6.6,'#8b7393']];
 
 // The ridge and both sides remain tied to their poles. Only the centre of
@@ -216,6 +218,260 @@ function storyStageSack(mesh,x,y,z=.0,scale=1,colour='#c9b785') {
   mesh.cylinder([x,y,z+.79*scale],[x+.06,y,z+.99*scale],.13*scale,'#bca574',6,.07*scale);
 }
 
+// Measured layout shared by architecture, blocking checks and the camera director.
+// Room openings are physical gaps in the mesh; the renderer never hides a wall.
+const STORY_CITY_BOUNDS=Object.freeze({west:-76,east:76,south:-28,north:96});
+const STORY_ROOM_LAYOUTS=Object.freeze([
+  {id:'palace',bounds:[-10.6,10.6,18,34.5],floor:.04,ceiling:9.2,walls:[
+    {along:'x',at:18,from:-10.6,to:10.6,thickness:.7,height:9.2,openings:[{from:-5.5,to:5.5,sill:0,top:7.2}]},
+    {along:'x',at:34.5,from:-10.6,to:10.6,thickness:.7,height:9.2,openings:[]},
+    ...[-10.6,10.6].map(at=>({along:'y',at,from:18,to:34.5,thickness:.7,height:9.2,
+      openings:[{from:21.6,to:24,sill:3.7,top:7},{from:27.3,to:29.7,sill:3.7,top:7}]}))
+  ]},
+  {id:'hospital',bounds:[14.6,29.5,3,10.4],floor:.04,ceiling:4.7,walls:[
+    ...[3,10.4].map(at=>({along:'x',at,from:14.6,to:29.5,thickness:.42,height:4.7,
+      openings:[{from:16,to:22.5,sill:0,top:3.45},{from:24.3,to:27.8,sill:1.65,top:3.4}]})),
+    ...[14.6,29.5].map(at=>({along:'y',at,from:3,to:10.4,thickness:.42,height:4.7,
+      openings:[{from:6.5,to:8.8,sill:1.65,top:3.4}]}))
+  ]}
+]);
+function storyStageWallParts(wall) {
+  const parts=[],box=(from,to,z,height)=>{
+    if(to-from<.001||height<.001)return;
+    parts.push({x:wall.along==='x'?(from+to)/2:wall.at,
+      y:wall.along==='x'?wall.at:(from+to)/2,z,
+      width:wall.along==='x'?to-from:wall.thickness,
+      depth:wall.along==='x'?wall.thickness:to-from,height});
+  };
+  let cursor=wall.from;
+  for(const opening of wall.openings) {
+    box(cursor,opening.from,0,wall.height);
+    box(opening.from,opening.to,0,opening.sill);
+    box(opening.from,opening.to,opening.top,wall.height-opening.top);
+    cursor=opening.to;
+  }
+  box(cursor,wall.to,0,wall.height);
+  return parts;
+}
+function storyStageRoomWalls(mesh,room,colour,trim) {
+  for(const wall of room.walls) {
+    for(const part of storyStageWallParts(wall))mesh.box(part.x,part.y,part.z,part.width,part.depth,part.height,colour);
+    const beam=(a,b,z,width,height,col=trim)=>wall.along==='x'?
+      mesh.box((a+b)/2,wall.at,z,b-a,width,height,col):mesh.box(wall.at,(a+b)/2,z,width,b-a,height,col);
+    beam(wall.from,wall.to,wall.height-.3,wall.thickness+.16,.3);
+    for(const opening of wall.openings) {
+      for(const side of [opening.from,opening.to])beam(side-.09,side+.09,opening.sill,wall.thickness+.13,opening.top-opening.sill);
+      beam(opening.from-.16,opening.to+.16,opening.top,wall.thickness+.23,.16);
+      if(opening.sill>0) {
+        beam(opening.from-.18,opening.to+.18,opening.sill-.15,wall.thickness+.38,.18);
+        const middle=(opening.from+opening.to)/2;
+        beam(middle-.055,middle+.055,opening.sill,.12,opening.top-opening.sill,'#8e9b85');
+        beam(opening.from,opening.to,opening.sill+(opening.top-opening.sill)*.58,.12,.08,'#8e9b85');
+      }
+    }
+  }
+}
+function storyStageBench(mesh,x,y,rotation=0) {
+  mesh.box(x,y,.51,2.1,.64,.14,'#926c46',rotation);
+  const c=Math.cos(rotation),s=Math.sin(rotation);
+  for(const dx of [-.78,.78])for(const dy of [-.21,.21])
+    mesh.box(x+dx*c-dy*s,y+dx*s+dy*c,0,.12,.12,.51,'#5e5946',rotation);
+}
+function storyStageLamp(mesh,x,y,z=0) {
+  mesh.box(x,y,z,.5,.5,.18,'#8f9984');
+  mesh.cylinder([x,y,z+.15],[x,y,z+3.2],.07,'#595d4c',5);
+  mesh.box(x,y,z+3.02,.4,.4,.52,'#c9aa66');
+  mesh.box(x,y,z+3.56,.58,.58,.1,'#4e5c53');
+  for(const dx of [-.19,.19])for(const dy of [-.19,.19])mesh.box(x+dx,y+dy,z+3.02,.035,.035,.55,'#5b6250');
+}
+function storyStagePalace(mesh) {
+  const room=STORY_ROOM_LAYOUTS[0];
+  // Enter through a deep stone portal into the roofed great hall. The back
+  // wall, tall side windows and coffered ceiling stay present in every shot.
+  storyStageFloor(mesh,0,26.3,21.2,16.6,.035,'#b9b39e');
+  for(let x=-9.6;x<10;x+=1.6)for(let y=19;y<34;y+=1.6)
+    storyStageFloor(mesh,x,y,1.5,1.5,.04,(Math.round(x*10+y*10)%4)?'#c8c3ab':'#aaa992');
+  storyStageRoomWalls(mesh,room,'#c8c5ae','#ded2ae');
+  mesh.box(0,26.25,9.2,22.6,18,.28,'#a69b7b');
+  storyStageRoof(mesh,0,26.25,9.48,23.2,18.6,5.0,'#547d7d','#3d646c');
+  for(const x of [-8.1,8.1])for(const y of [20.5,26.1,31.8]) {
+    mesh.box(x,y,0,1.02,1.02,.24,'#a9ac94');
+    mesh.cylinder([x,y,.2],[x,y,8.7],.3,'#e0d5b7',10,.25);
+    mesh.box(x,y,8.5,.98,.98,.4,'#c9ba91');
+  }
+  for(const y of [20.5,26.1,31.8]) {
+    mesh.box(0,y,8.83,20.5,.28,.27,'#857255');
+    for(const x of [-7,-3.5,0,3.5,7])mesh.box(x,26.1,8.9,.19,15.6,.18,'#a58b61');
+  }
+  for(const x of [-6.2,6.2]) {
+    mesh.box(x,18,0,1.1,1.5,7.5,'#d3c6a1');
+    mesh.box(x,18,7.4,1.6,1.8,.45,'#e0cda3');
+    // Open oak door leaves stand against the vestibule walls.
+    mesh.box(x<0?-7:7,18.44,.08,2.7,.18,5.95,'#6d5140');
+    for(const z of [.65,3.1,5.45])mesh.box(x<0?-7:7,18.56,z,2.8,.08,.1,'#b99960');
+  }
+  for(const y of [23.5,29.2]) {
+    mesh.cylinder([0,y,8.9],[0,y,7.1],.045,'#8a784f',5);
+    mesh.cylinder([0,y,7.02],[0,y,7.18],.9,'#b5a16b',10);
+    for(let k=0;k<6;k++) {
+      const a=k*Math.PI/3,x=Math.cos(a)*.8,yy=y+Math.sin(a)*.8;
+      mesh.cylinder([x,yy,7.14],[x,yy,7.48],.065,'#ede3c3',5);
+      mesh.ellipsoid(x,yy,7.55,.075,.075,.13,'#ebc377',5);
+    }
+  }
+  // A recessed throne dais, layered stone reredos and heraldic medallion.
+  mesh.box(0,32.75,0,8.8,2.8,.18,'#ada78c');
+  mesh.box(0,34.05,.18,7.2,.23,7.2,'#7f9990');
+  for(const x of [-3.7,3.7])mesh.box(x,33.88,.18,.24,.25,7.35,'#d8c694');
+  mesh.box(0,33.88,7.3,7.65,.25,.25,'#d8c694');
+  mesh.cylinder([0,33.83,5.55],[0,33.69,5.55],1.03,'#c1a46b',12);
+  mesh.cylinder([0,33.67,5.55],[0,33.62,5.55],.82,'#3d6d76',12);
+  for(const dx of [-.36,0,.36])mesh.box(dx,33.57,5.25,.16,.05,.72+(dx===0?.19:0),'#e1c77f');
+  mesh.box(0,33.57,5.15,.97,.05,.2,'#e1c77f');
+  mesh.box(0,30.7,0,8,3,.22,'#b8ab8d');
+  for(const x of [-1.75,1.75]) {
+    mesh.box(x,31,.22,1.28,1.2,.55,'#795c40');
+    mesh.box(x,31,.79,1.15,1.05,.16,'#47737b');
+    mesh.box(x,31.57,.81,1.4,.24,1.9,'#b7975b');
+    mesh.box(x,31.4,.99,1.1,.08,1.5,'#386a78');
+    mesh.ellipsoid(x,31.58,2.8,.4,.16,.25,'#dfc47d',7);
+    for(const side of [-1,1])mesh.box(x+side*.7,30.95,.68,.12,1.25,.6,'#c4a365');
+  }
+  storyStageFloor(mesh,0,24.1,3,12.1,.049,'#3e6c77');
+  for(const x of [-1.43,1.43])storyStageFloor(mesh,x,24.1,.075,12.1,.051,'#d1bd84');
+  for(const side of [-1,1]) {
+    const x=side*21;
+    // Residential wings and galleries are substantial buildings behind the hall.
+    mesh.box(x,44,0,13,17,9.6,'#c0bea7');
+    mesh.box(x,44,0,13.5,17.5,.5,'#8e9989');
+    storyStageRoof(mesh,x,44,9.6,14,18,4.5,'#527b7d','#3d626b');
+    for(const yy of [37.5,42,46.5,51])for(const z of [2,6.3]) {
+      mesh.box(side*27.53,yy,z,.09,1.5,2.15,'#4b6e72');
+      mesh.box(side*27.6,yy,z+.95,.08,1.65,.1,'#d6c7a0');
+      mesh.box(side*27.62,yy,z-.12,.3,1.85,.16,'#c8b78e');
+    }
+    for(const xx of [x-3,x+3])for(const z of [2,6.3]) {
+      mesh.box(xx,35.47,z,1.7,.09,2.15,'#4d6d72');
+      mesh.box(xx,35.35,z-.14,1.95,.3,.17,'#d9c7a0');
+    }
+    mesh.box(x,35.47,.1,2.2,.09,3.6,'#6b5743');
+    storyStageTower(mesh,side*20,49,4.7,22,true);
+    for(const yy of [59,76])storyStageTree(mesh,side*23,yy,5.8,1);
+    for(const yy of [62,73])storyStageBench(mesh,side*14.5,yy,side*Math.PI/2);
+  }
+  // The central keep rises above both wings, with a second roofline and spire.
+  mesh.box(0,46,0,29,21,18.3,'#c3c3ac');
+  mesh.box(0,46,0,30,22,.55,'#949e8e');
+  mesh.box(0,46,9.3,29.5,21.5,.32,'#ddd2b4');
+  mesh.box(0,46,17.9,30,22,.55,'#d5cfb2');
+  for(const x of [-11,-5.5,0,5.5,11])for(const z of [11,15]) {
+    mesh.box(x,35.45,z,1.8,.12,2.25,'#496d75');
+    mesh.box(x,35.35,z+1.05,1.9,.08,.1,'#d9cca6');
+    mesh.box(x,35.3,z-.12,2,.35,.18,'#ddd0a9');
+  }
+  storyStageRoof(mesh,0,46,18.45,31,23,7.3,'#4c777b','#385f6a');
+  mesh.box(0,47,23,5,5,5.9,'#c0c4ab');
+  storyStageRoof(mesh,0,47,28.9,6.1,6.1,4.4,'#476f78','#365b66');
+  mesh.cylinder([0,47,33.3],[0,47,36],.085,'#c3a76c',6);
+  mesh.ellipsoid(0,47,36.1,.22,.22,.34,'#dec27a',7);
+  // Formal gardens continue behind the palace rather than ending at a backdrop.
+  storyStageFloor(mesh,0,67.5,37,19,.025,'#b6af95');
+  for(const x of [-9,9])for(const y of [62,73]) {
+    storyStageFloor(mesh,x,y,9.3,5.7,.04,'#4d6c4c');
+    for(const dy of [-2.7,2.7])mesh.box(x,y+dy,0,9.4,.45,.63,'#56754c');
+    for(const dx of [-4.5,4.5])mesh.box(x+dx,y,0,.45,5.7,.63,'#5e7c50');
+    for(let k=0;k<6;k++)mesh.ellipsoid(x-3.4+k*1.35,y,.55,.28,.32,.21,k%2?'#aa7f5d':'#c29b72',5);
+  }
+  mesh.cylinder([0,66,.03],[0,66,.55],2.6,'#aab19b',16);
+  mesh.cylinder([0,66,.56],[0,66,.6],2.35,'#699390',16);
+  mesh.cylinder([0,66,.6],[0,66,2.3],.37,'#c5c2a5',10);
+  mesh.ellipsoid(0,66,2.25,1.12,1.12,.2,'#d4cbae',12);
+}
+function storyStageHospital(mesh) {
+  const room=STORY_ROOM_LAYOUTS[1];
+  storyStageFloor(mesh,22.05,6.7,15,7.5,.035,'#c9c3a9');
+  for(let x=15.2;x<29.5;x+=1.1)for(let y=3.5;y<10.5;y+=1.1)
+    storyStageFloor(mesh,x,y,1.02,1.02,.04,(Math.round(x*10+y*10)%3)?'#cdcbb6':'#b4bdab');
+  storyStageRoomWalls(mesh,room,'#ddd6bd','#8fa18e');
+  mesh.box(22.05,6.7,4.7,15.9,8.5,.18,'#b6b79f');
+  storyStageRoof(mesh,22.05,6.7,4.88,16.5,9.1,2.1,'#668b84','#50766f');
+  for(const x of [15.3,23.3,28.8])mesh.box(x,6.7,4.45,.15,7.2,.22,'#8c9378');
+  for(const y of [3,10.4]) {
+    mesh.box(19.25,y,3.55,5.3,.55,.65,'#eee5ca');
+    mesh.box(19.25,y+(y<5?-.29:.29),3.65,.17,.06,.4,'#ad6252');
+    mesh.box(19.25,y+(y<5?-.33:.33),3.8,.55,.06,.1,'#ad6252');
+    // Folded doors are visible beside both the street and ambulance entrances.
+    mesh.box(15.2,y+(y<5?.28:-.28),.05,1.1,.16,3.24,'#6a8076');
+    mesh.box(23.2,y+(y<5?.28:-.28),.05,1.1,.16,3.24,'#6a8076');
+  }
+  for(const [x,y] of [[15.65,7.3],[24.1,7.3],[27.3,7.3]]) {
+    mesh.box(x,y,.34,1.2,2.25,.19,'#795a42');
+    mesh.box(x,y,.53,1.13,2.18,.16,'#ded6b4');
+    mesh.box(x,y+.7,.7,.9,.5,.18,'#eee4c5');
+    mesh.box(x,y-.25,.7,1.1,1.18,.055,'#a7b9a1');
+    for(const dx of [-.45,.45])for(const dy of [-.9,.9])mesh.box(x+dx,y+dy,0,.1,.1,.4,'#71543c');
+    for(const yy of [y-1.16,y+1.16]) {
+      mesh.box(x,yy,.52,1.25,.09,.47,'#8d7351');
+      for(const dx of [-.55,.55])mesh.box(x+dx,yy,.1,.1,.1,.95,'#7a6347');
+    }
+  }
+  // Linen, wash basin and treatment cabinet make this a working ward.
+  mesh.box(28.8,4.5,0,.8,1.4,1.25,'#897a58');
+  for(const z of [.42,.83,1.2])mesh.box(28.35,4.5,z,.06,1.25,.07,'#d6caa6');
+  for(let k=0;k<4;k++)mesh.box(28.3,4.12+k*.24,.9,.12,.16,.23,k%2?'#829f8e':'#c7b799');
+  mesh.box(15.28,9.5,0,.78,1.0,1.1,'#9b8966');
+  mesh.cylinder([15.25,9.5,1.12],[15.25,9.5,1.28],.36,'#cbd0b5',10,.46);
+  mesh.cylinder([15.25,9.5,1.29],[15.25,9.5,1.3],.39,'#7caba4',10);
+  storyStageBench(mesh,26,4);
+  for(let k=0;k<3;k++)mesh.box(25.5+k*.4,4,.67,.33,.5,.09,'#e1ddc7');
+  for(const y of [5,8.7]) {
+    mesh.cylinder([21.4,y,4.64],[21.4,y,4.05],.035,'#8b8a6c',5);
+    mesh.ellipsoid(21.4,y,3.92,.24,.24,.23,'#e0c482',7);
+  }
+}
+function storyStageOuterDistricts(mesh) {
+  // Four neighbourhoods have different roof heights, frontage and yards.
+  // The x ±43 avenues, y36 side streets and y68 cross street stay unobstructed.
+  const roofs=['#a87451','#875d4a','#8c7154','#687e71','#a16d57','#7d6655'];
+  let serial=0;
+  for(const side of [-1,1])for(const x of [53,65])for(const y of [-18,-1,23,55,81]) {
+    const i=serial++,height=3.5+(i%4)*.7,width=6.9+(i%3)*.55,depth=6+(i%2)*1.1;
+    storyStageHouse(mesh,x*side,y,width,depth,height,roofs[i%roofs.length],i%3?'#c5bea2':'#d2c3a0');
+    if(i%3===0)storyStageBarrel(mesh,x*side+width*.5+.7,y-depth*.35,0,.8);
+    if(height>5)for(const dx of [-width*.28,width*.28])mesh.box(x*side+dx,y-depth*.5-.12,3.8,1.02,.1,1.1,'#53645e');
+  }
+  for(const side of [-1,1])for(const [x,y] of [[33,46],[33,58],[30,81],[18,81],[6,81]]) {
+    const i=serial++;
+    storyStageHouse(mesh,x*side,y,7.1+(i%2),6.7,4.1+(i%3)*.65,roofs[i%6],i%2?'#d2c6a7':'#bbbba0');
+  }
+  // A two-storey guildhall and workshop court break up the residential roofline.
+  for(const side of [-1,1]) {
+    const x=side*59;
+    storyStageHouse(mesh,x,43,15,10,side>0?8.7:6.1,side>0?'#6a8175':'#97734f','#c5c2a5');
+    for(const dx of [-5,0,5])mesh.box(x+dx,37.92,5.4,1.5,.12,1.7,'#4d6561');
+    storyStageFloor(mesh,x,33,17,4.7,.035,'#b2ae95');
+    for(const dx of [-5,5])storyStageBench(mesh,x+dx,32);
+    for(const yy of [-20,16,34,64,86])storyStageLamp(mesh,side*47,yy);
+    for(const yy of [2,25,52,82])storyStageTree(mesh,side*37,yy,4.4+(yy%3)*.3,1);
+    // Vegetable plots, low fencing and washing lines occupy the back yards.
+    for(const xx of [53,65]) {
+      storyStageFloor(mesh,side*xx,72,7.7,5.5,.035,'#807554');
+      for(let row=0;row<5;row++) {
+        mesh.box(side*xx,70+row,.04,7,.18,.12,'#61794b');
+        for(const dx of [-3,-1,1,3])mesh.ellipsoid(side*xx+dx,70+row,.27,.3,.22,.25,'#6e8953',5);
+      }
+      for(const dx of [-4,4])for(const dy of [-3,3])mesh.box(side*xx+dx,72+dy,0,.1,.1,.9,'#847355');
+      for(const dy of [-3,3])mesh.box(side*xx,72+dy,.55,8,.07,.09,'#aa9168');
+    }
+  }
+  // Bell tower in the civic quarter, with an actual open bell chamber.
+  mesh.box(68,43,0,4.5,4.5,11.7,'#b3b59b');
+  mesh.box(68,43,11.65,5.4,5.4,.35,'#d0c7a5');
+  for(const dx of [-1.8,1.8])for(const dy of [-1.8,1.8])mesh.box(68+dx,43+dy,12,.55,.55,3.7,'#b5b79b');
+  mesh.cylinder([68,43,15.1],[68,43,13.25],.3,'#a18c57',8,.8);
+  storyStageRoof(mesh,68,43,15.7,6,6,3,'#607c73','#4c6b65');
+}
+
 function buildStorySet(mesh) {
   const grass='#738360',stone='#b9b49c';
   storyStageFloor(mesh,0,0,680,680,-1.25,'#536d5c');
@@ -229,8 +485,12 @@ function buildStorySet(mesh) {
   // Roads and square: individual large paving stones are baked into the set.
   storyStageFloor(mesh,0,-82,11.5,80,.025,'#b6a88b');
   storyStageFloor(mesh,0,1.5,11.5,67,.025,'#bab39a');
-  storyStageFloor(mesh,0,12,76,5.7,.028,'#aca88e');
-  storyStageFloor(mesh,0,-13,76,5.6,.028,'#aaa88d');
+  storyStageFloor(mesh,0,12,146,5.7,.028,'#aca88e');
+  storyStageFloor(mesh,0,-13,146,5.6,.028,'#aaa88d');
+  for(const x of [-43,43])storyStageFloor(mesh,x,31,6.5,114,.028,'#b4ac90');
+  storyStageFloor(mesh,0,68,146,5.2,.028,'#b1aa90');
+  for(const x of [-52,52])storyStageFloor(mesh,x,36,44,4.8,.028,'#aaa48b');
+  storyStageFloor(mesh,0,89,140,4.5,.028,'#a9a58c');
   storyStageFloor(mesh,-19,0,16,17,.03,'#b3ad92');
   storyStageFloor(mesh,20,8,11,9,.03,'#c0b79c');
   for(let row=0;row<39;row++)for(let col=0;col<6;col++) {
@@ -246,13 +506,14 @@ function buildStorySet(mesh) {
     mesh.box(side*6,-38,.25,.45,11.4,.65,'#b0b29c');
     for(const yy of [-42.5,-38,-33.5]) mesh.box(side*6,yy,.25,.65,.65,.92,'#d0c7aa');
   }
-  storyStageWall(mesh,-25,-28,38);
-  storyStageWall(mesh,25,-28,38);
-  storyStageWall(mesh,-44,7,70,true);
-  storyStageWall(mesh,44,7,70,true);
-  storyStageWall(mesh,0,42,88);
-  for(const x of [-44,44]) for(const y of [-28,7,42]) storyStageTower(mesh,x,y,3.4,8.7);
-  for(const x of [-9,9]) storyStageTower(mesh,x,-28,4.05,10.4);
+  const {west,east,south,north}=STORY_CITY_BOUNDS;
+  storyStageWall(mesh,(west-6)/2,south,-6-west);
+  storyStageWall(mesh,(east+6)/2,south,east-6);
+  for(const x of [west,east])storyStageWall(mesh,x,(south+north)/2,north-south,true);
+  storyStageWall(mesh,(west+east)/2,north,east-west);
+  for(const x of [west,east])for(const y of [south,14,55,north])storyStageTower(mesh,x,y,3.4,8.7);
+  for(const x of [-38,0,38])storyStageTower(mesh,x,north,3.4,8.7);
+  for(const x of [-9,9])storyStageTower(mesh,x,-28,4.05,10.4);
   // A real arch, with an open centre. The portcullis is the only moving barrier.
   for(let k=0;k<16;k++) {
     const a=k*Math.PI/16,b=(k+1)*Math.PI/16;
@@ -274,44 +535,7 @@ function buildStorySet(mesh) {
     mesh.cylinder([-4.95,-24.1,1.14],[-4.95,-24.1+Math.cos(a)*.62,1.14+Math.sin(a)*.62],.045,'#b7a77c',5);
   }
   mesh.cylinder([-5.95,-24.1,1.2],[-5.95,-26.8,9.7],.045,'#c1af7f',5);
-  // Castle: open audience courtyard, throne, carved colonnade and high rear keep.
-  storyStageFloor(mesh,0,24.3,19,16,.035,'#c6baa0');
-  for(let x=-8.5;x<9;x+=1.7)for(let y=17.5;y<31;y+=1.7)
-    storyStageFloor(mesh,x,y,1.62,1.62,.04,(Math.round(x*10+y*10)%4)?'#c7bea7':'#b6b39e');
-  mesh.box(0,35,0,24,5,10.5,'#c8c3a8');
-  mesh.box(0,32.45,0,7,.15,5.1,'#636f67');
-  mesh.box(0,32.35,.05,4.8,.12,4.8,'#6a4d3b');
-  for(const x of [-.8,.8])mesh.box(x,32.23,.2,.10,.1,4.45,'#ad8955');
-  for(const x of [-8,-4,4,8]) {
-    mesh.box(x,32.43,5.9,1.65,.16,2.55,'#4b7375');
-    mesh.box(x,32.3,5.9,.12,.1,2.6,'#d8c99b');
-    mesh.box(x,32.3,7.25,1.7,.1,.12,'#d8c99b');
-    mesh.box(x,32.23,5.7,2,.4,.22,'#e1d0a7');
-  }
-  mesh.box(0,35,10.4,24.8,5.8,.5,'#d7cfb3');
-  for(let x=-11.4;x<=12;x+=2)mesh.box(x,32.3,10.9,1.05,.9,1.1,'#d8d0b1');
-  for(const side of [-1,1]) {
-    mesh.box(side*10.2,27.8,0,1.3,10.5,4.7,'#c1bda1');
-    for(const y of [19,24.7,30]) {
-      mesh.box(side*9.1,y,0,1.1,1.1,.24,'#aaa98f');
-      mesh.cylinder([side*9.1,y,.2],[side*9.1,y,5.1],.32,'#ddd1af',9,.26);
-      mesh.box(side*9.1,y,4.95,1,1,.4,'#bcaf8e');
-    }
-    mesh.box(side*9.1,24.5,5.35,1.2,12.3,.35,'#b3a180');
-    storyStageTower(mesh,side*14,34,4.3,12.4,true);
-  }
-  // Paired thrones sit behind the actors, so shoes remain on the same ground.
-  mesh.box(0,30.3,0,8,3,.35,'#b8ab8d');
-  for(const x of [-1.75,1.75]) {
-    mesh.box(x,30.7,.35,1.28,1.2,.55,'#795c40');
-    mesh.box(x,30.7,.92,1.15,1.05,.16,'#47737b');
-    mesh.box(x,31.27,.94,1.4,.24,1.7,'#b7975b');
-    mesh.box(x,31.1,1.1,1.1,.08,1.35,'#386a78');
-    mesh.ellipsoid(x,31.28,2.67,.4,.16,.25,'#dfc47d',7);
-    for(const side of [-1,1])mesh.box(x+side*.7,30.65,.8,.12,1.25,.6,'#c4a365');
-  }
-  storyStageFloor(mesh,0,23,3,12,.044,'#527b7c');
-  for(const x of [-1.43,1.43])storyStageFloor(mesh,x,23,.075,12,.046,'#d1bd84');
+  storyStagePalace(mesh);
   // Houses are arranged around walkable lanes, rather than scattered over paths.
   const houses=[[-33,-16,7.4,6,4.1,'#a36548'],[-22,-20,7,5.8,3.4,'#8a5745'],[-34,-3,7.4,6.1,4.7,'#a76d4e'],
     [-34,16.9,7.1,6.3,4.4,'#637e76'],[32,-16,7.7,6.3,4.3,'#8e6650'],[21,-20,6.6,5.4,3.3,'#ad754c'],
@@ -322,18 +546,13 @@ function buildStorySet(mesh) {
   mesh.box(-23,20.4,.4,3.2,.18,3.4,'#654c35');
   for(let k=0;k<10;k++)storyStageSack(mesh,-26+(k%5)*.72,18.7-Math.floor(k/5)*.65,0,.9);
   for(let k=0;k<3;k++)storyStageBarrel(mesh,-18.9+k*.8,20.5,0,.8);
-  // Infirmary is an open hospital yard with a covered rear ward.
+  // The apothecary faces the ward across the clear ambulance street.
   storyStageHouse(mesh,24,17.5,9.2,6.1,3.5,'#5f7e79','#d9ceb0');
   mesh.box(24,14.38,1.9,2.4,.1,.65,'#ece2be');
   mesh.box(24,14.28,2,.48,.06,.45,'#ad554a');
   mesh.box(24,14.24,2.17,.9,.06,.12,'#ad554a');
-  for(const x of [17.2,24.1]) {
-    mesh.box(x,7.3,.34,1.2,2.25,.19,'#795a42');
-    mesh.box(x,7.3,.53,1.13,2.18,.16,'#ded6b4');
-    mesh.box(x,8,.7,.9,.5,.18,'#eee4c5');
-    for(const dx of [-.45,.45])for(const dy of [-.9,.9])mesh.box(x+dx,7.3+dy,0,.1,.1,.4,'#71543c');
-  }
-  storyStageBarrel(mesh,28,9.8,0,.8);
+  storyStageHospital(mesh);
+  storyStageOuterDistricts(mesh);
   // Market stalls, food, a fountain and a cartwright's workbench.
   for(const [x,y] of STORY_MARKET_STALLS) {
     mesh.box(x,y,0,3.7,1.7,.9,'#986b42');
@@ -375,7 +594,7 @@ function buildStorySet(mesh) {
   }
   // Framing greenery and distant ridges give the set a horizon at every angle.
   for(let k=0;k<32;k++) {
-    const side=k%2?1:-1,x=side*(53+(k%5)*9),y=-104+(k*17)%176;
+    const side=k%2?1:-1,x=side*(91+(k%5)*10),y=-104+(k*17)%224;
     storyStageTree(mesh,x,y,5.5+(k%4)*1.15,k%3);
   }
   for(const [x,y,h] of STORY_NEAR_TREES)storyStageTree(mesh,x,y,h,1,false);
@@ -388,8 +607,8 @@ function buildStorySet(mesh) {
 }
 
 const STORY_SET_FLAGS = [
-  [-9,-28,11.55],[9,-28,11.55],[-44,-28,9.8],[44,-28,9.8],
-  [-14,34,18.8],[14,34,18.8],[-10,-88,0],[10,-88,0],[-7,30,0],[7,30,0]
+  [-9,-28,11.55],[9,-28,11.55],[-76,-28,9.8],[76,-28,9.8],
+  [-20,49,28.4],[20,49,28.4],[-10,-88,0],[10,-88,0],[-7,30,0],[7,30,0]
 ];
 function drawStoryStandard(mesh,x,y,z,time,red=false) {
   const colour=red?'#a45648':'#477c85';
@@ -606,8 +825,8 @@ function createStoryStage() {
       float sun=max(0.,dot(n,normalize(vec3(-.55,-.38,.74))));
       float sky=.12+.12*max(n.z,0.);
       vec3 colour=vColour*(vec3(.48,.52,.53)+uLight*(sun*.59)+sky);
-      float fog=smoothstep(88.,300.,length(vWorld-uEye));
-      colour=mix(colour,uHaze,fog*.82);
+      float fog=smoothstep(${STORY_ATMOSPHERE.near.toFixed(1)},${STORY_ATMOSPHERE.far.toFixed(1)},length(vWorld-uEye));
+      colour=mix(colour,uHaze,fog*${STORY_ATMOSPHERE.amount.toFixed(2)});
       colour=colour/(vec3(.90)+colour*.17);
       frag=vec4(colour,1.);
     }
@@ -771,6 +990,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   }
   const triangles=[];
   const sun=storyStageUnit([-.55,-.38,.74]);
+  const warm=frame.mood==='dawn'||frame.mood==='hope',haze=warm?[.79,.78,.65]:[.69,.77,.71];
   const clipPlanes=[p=>p[2]-.12,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
     p=>p[1]+p[2]*halfH,p=>-p[1]+p[2]*halfH];
   const clipPolygon=polygon=>{
@@ -811,8 +1031,11 @@ function drawStorySoftware(ctx,frame,width,height) {
       const toward=nx*(eye[0]-data[n])+ny*(eye[1]-data[n+1])+nz*(eye[2]-data[n+2])>=0?1:-1;
       const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])*toward);
       const light=.60+diffuse*.58+.12*Math.max(0,nz*toward),depth=clipped.reduce((a,b)=>a+b[2],0)/clipped.length;
-      const fog=Math.max(0,Math.min(.7,(depth-88)/230));
-      const colour=[6,7,8].map((offset,i)=>Math.round(255*Math.min(1,data[n+offset]*light*(1-fog)+[.69,.77,.71][i]*fog)));
+      const distance=Math.hypot((polygon[0][0]+polygon[1][0]+polygon[2][0])/3,
+        (polygon[0][1]+polygon[1][1]+polygon[2][1])/3,(polygon[0][2]+polygon[1][2]+polygon[2][2])/3);
+      const q=Math.max(0,Math.min(1,(distance-STORY_ATMOSPHERE.near)/(STORY_ATMOSPHERE.far-STORY_ATMOSPHERE.near)));
+      const fog=q*q*(3-2*q)*STORY_ATMOSPHERE.amount;
+      const colour=[6,7,8].map((offset,i)=>Math.round(255*Math.min(1,data[n+offset]*light*(1-fog)+haze[i]*fog)));
       const minZ=Math.min(data[n+2],data[n+11],data[n+20]);
       const maxZ=Math.max(data[n+2],data[n+11],data[n+20]);
       // Broad terrain triangles must be painted before the buildings they

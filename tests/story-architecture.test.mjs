@@ -1,0 +1,112 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const context=vm.createContext({document:{createElement:()=>({}),addEventListener(){}}});
+for(const file of ['story-gait','story-film','story-actors','story-stage','story-player'])
+  vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+const api=vm.runInContext('({StoryMesh,buildStorySet,filmFrameAt,storyActorPose,storyPlayer,storyDirectionFrame,storyStageLookAt,storyStagePerspective,storyStageMultiply})',context);
+const mesh=new api.StoryMesh();api.buildStorySet(mesh);
+// Inspect the triangles actually sent to the renderer, including furniture,
+// columns, roofs and window frames. A second simplified collision map could
+// otherwise say a camera is clear while the film shows a wall across a face.
+const triangles=[];
+for(let n=0;n<mesh.data.length;n+=27){
+  const a=mesh.data.slice(n,n+3),b=mesh.data.slice(n+9,n+12),c=mesh.data.slice(n+18,n+21);
+  const sub=(p,q)=>p.map((v,i)=>v-q[i]);
+  triangles.push({a,ab:sub(b,a),ac:sub(c,a),min:a.map((v,i)=>Math.min(v,b[i],c[i])),max:a.map((v,i)=>Math.max(v,b[i],c[i]))});
+}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+function firstSurface(from,to){
+  const d=to.map((v,i)=>v-from[i]),lo=from.map((v,i)=>Math.min(v,to[i])),hi=from.map((v,i)=>Math.max(v,to[i]));
+  let closest=Infinity;
+  for(const tri of triangles){
+    if(tri.min.some((v,i)=>v>hi[i])||tri.max.some((v,i)=>v<lo[i]))continue;
+    const h=cross(d,tri.ac),det=dot(tri.ab,h);
+    if(Math.abs(det)<1e-8)continue;
+    const s=from.map((v,i)=>v-tri.a[i]),u=dot(s,h)/det;
+    if(u<0||u>1)continue;
+    const q=cross(s,tri.ab),v=dot(d,q)/det;
+    if(v<0||u+v>1)continue;
+    const t=dot(tri.ac,q)/det;
+    if(t>1e-5&&t<1-1e-5)closest=Math.min(closest,t);
+  }
+  return closest<Infinity?from.map((v,i)=>v+d[i]*closest):null;
+}
+function bodyMarks(frame,actor){
+  const pose=api.storyActorPose({...actor,handTarget:frame.actors.find(a=>a.id===actor.handWith)},frame.time);
+  const c=Math.cos(actor.heading),s=Math.sin(actor.heading),scale=actor.scale||1;
+  return [[pose.lean,pose.hip[1]*.7,pose.shoulderZ+.55],[pose.lean,pose.hip[1]*.7,pose.shoulderZ-.12]].map(p=>
+    [actor.x+(p[0]*c-p[1]*s)*scale,actor.y+(p[0]*s+p[1]*c)*scale,(actor.z||0)+p[2]*scale]);
+}
+function assertSeen(frame,id){
+  const actor=frame.actors.find(a=>a.id===id);assert.ok(actor,id);
+  for(const point of bodyMarks(frame,actor)){
+    const hit=firstSurface(frame.camera.eye,point);
+    assert.equal(hit,null,`${id} at ${frame.time.toFixed(2)} is hidden by set geometry at ${JSON.stringify(hit)}`);
+  }
+}
+
+test('the enlarged city has physical curtain walls beyond the original neighbourhood',()=>{
+  for(const [from,to]of [
+    [[-70,50,4],[-82,50,4]],[[70,50,4],[82,50,4]],
+    [[38,90,4],[38,102,4]],[[-38,90,4],[-38,102,4]]
+  ])assert.ok(firstSurface(from,to),'the expanded districts must remain enclosed by real walls');
+  assert.ok(mesh.data.every(Number.isFinite),'all baked city geometry must be finite');
+  assert.ok(mesh.data.length/27<115000,'the static city must stay within its geometry budget');
+});
+
+test('the palace audience hall and patient ward have enclosing walls and roofs with traversable doors',()=>{
+  for(const [from,to]of [
+    [[6,26,1],[13,26,1]],[[-6,26,1],[-13,26,1]],
+    [[6,26,2],[6,26,12]],[[6,29,1],[6,37,1]],
+    [[24,6,.85],[32,6,.85]],[[18,6,.85],[12,6,.85]],
+    [[25,6,2],[25,6,7]]
+  ])assert.ok(firstSurface(from,to),'a room must have a real enclosing surface, including its ceiling');
+  assert.equal(firstSurface([0,16,1.5],[0,21,1.5]),null,'the palace front entrance stays open');
+  assert.equal(firstSurface([20,1,1.5],[20,5,1.5]),null,'the ward south entrance stays open');
+  assert.equal(firstSurface([20,9,1.5],[20,12,1.5]),null,'the ward service entrance stays open');
+});
+
+test('room dialogue and the patient exit remain visible through physical architecture',()=>{
+  const cases=[
+    {start:19,end:24,ids:['scout']},
+    {start:24,end:46,ids:['king','queen','commander','scout']},
+    {start:58,end:65,ids:['medic']},
+    {start:65,end:70,ids:['queen']},
+    {start:228,end:243,ids:['woundedEnemy','medic','queen']}
+  ];
+  for(const {start,end,ids}of cases)for(let t=start+.1;t<end;t+=.5){
+    const frame=api.filmFrameAt(t);
+    for(const id of ids)assertSeen(frame,id);
+  }
+});
+
+test('treatment leaves room between the medic and patient faces before they stand for the escort',()=>{
+  for(let time=228;time<237;time+=.2){
+    const frame=api.filmFrameAt(time);
+    const heads=['medic','woundedEnemy'].map(id=>bodyMarks(frame,frame.actors.find(a=>a.id===id))[0]);
+    assert.ok(Math.hypot(...heads[0].map((v,i)=>v-heads[1][i]))>.55,
+      `the medic and patient lean into one another at ${time.toFixed(1)}`);
+  }
+});
+
+test('manual follow cameras enter rooms and the overview includes the expanded city',()=>{
+  for(const [time,id]of [[32,'queen'],[32,'king'],[61,'medic'],[231,'woundedEnemy']]){
+    api.storyPlayer.film.seek(time);api.storyPlayer.camera='follow';api.storyPlayer.actor=id;
+    assertSeen(api.storyDirectionFrame(),id);
+  }
+  api.storyPlayer.camera='overview';
+  const camera=api.storyDirectionFrame().camera;
+  for(const aspect of [16/9,9/16]){
+    const fov=aspect<1?Math.min(102,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*1.35/aspect)*180/Math.PI):camera.fov;
+    const p=api.storyStageMultiply(api.storyStagePerspective(aspect,fov),api.storyStageLookAt(camera.eye,camera.target));
+    for(const [x,y,z]of [[-76,-28,11],[76,-28,11],[-76,96,11],[76,96,11],[0,49,27]]){
+      const w=p[3]*x+p[7]*y+p[11]*z+p[15],px=.5+.5*(p[0]*x+p[4]*y+p[8]*z+p[12])/w,py=.5-.5*(p[1]*x+p[5]*y+p[9]*z+p[13])/w;
+      assert.ok(w>.12&&px>.02&&px<.98&&py>.05&&py<.82,`city point ${[x,y,z]} clipped at ${aspect}: ${px}, ${py}`);
+    }
+  }
+  api.storyPlayer.camera='scripted';
+});

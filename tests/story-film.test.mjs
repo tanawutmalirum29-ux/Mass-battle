@@ -128,6 +128,9 @@ test('rescue, gate repair, treatment and peace happen in visible causal order',(
   assert.equal(film.sample(225).gateOpen,0);
   assert.ok(film.sample(225).goalState.gateSecured);
   assert.equal(actor(film.sample(235),'medic').action,'kneel');
+  assert.ok(Math.hypot(actor(film.sample(235),'medic').x-actor(film.sample(235),'woundedEnemy').x,
+    actor(film.sample(235),'medic').y-actor(film.sample(235),'woundedEnemy').y)>=1,
+    'treatment leaves room between two kneeling faces before the healer closes in to support walking');
   assert.equal(actor(film.sample(242),'woundedEnemy').bandaged,true);
   assert.equal(actor(film.sample(260),'scout').heldItem,'flag');
   assert.equal(film.sample(277).goalState.truce,false);
@@ -155,7 +158,7 @@ test('pose transitions can blend deterministically and playback ends safely',()=
 
 test('authored blocking keeps bodies and wagons separated throughout the film',()=>{
   const film=new CinematicStory();
-  assert.equal(film.sample(0).actors.length,47);
+  assert.equal(film.sample(0).actors.length,63);
   for(let tick=0;tick<=3000;tick++){
     const time=tick/10,frame=film.sample(time);
     for(let i=0;i<frame.actors.length;i++){
@@ -256,4 +259,60 @@ test('stance feet keep both their world position and heading through turns and s
       foot[1]-stopped.y-Math.cos(stopped.heading)*side)<.0001);
   }
   assert.equal(stopped.footwork,null);
+});
+
+
+test('casual market errands use distinct departures, pauses and activities rather than a crowd loop',()=>{
+  const film=new CinematicStory(),market=filmInternals.actors.filter(a=>a.id.startsWith('town-'));
+  assert.equal(market.length,8);
+  const departures=market.map(def=>def.path.find((point,i)=>i<def.path.length-1&&
+    Math.hypot(point[1]-def.path[i+1][1],point[2]-def.path[i+1][2])>.1)[0]);
+  assert.equal(new Set(departures).size,market.length,'neighbours must begin their own errands at different times');
+  let mixed=0,peakMoving=0;
+  for(let time=0;time<35;time+=.25){
+    const people=film.sample(time).actors.filter(a=>a.id.startsWith('town-'));
+    const moving=people.filter(a=>a.moving).length;
+    peakMoving=Math.max(peakMoving,moving);
+    if(moving>0&&moving<people.length)mixed++;
+    assert.ok(people.filter(a=>a.action==='wave').length<=1,'the market must not wave in unison');
+    for(const person of people)assert.ok(Math.hypot(person.x+19,person.y+8)>1.8,'market errands must clear the fountain');
+  }
+  assert.ok(mixed>70,'the opening needs moving people alongside people browsing or talking');
+  assert.ok(peakMoving>=2&&peakMoving<=5,'everyday activity should overlap without making the whole market march');
+  for(const def of market){
+    assert.ok(def.path.some(point=>point[4]==='stop'),'browsing arrivals decelerate to rest');
+    assert.ok(def.actions.some(clip=>clip.lookAt),'people attend to a neighbour or their errand');
+  }
+});
+
+test('outer districts have residents on walkable lanes and uniformed neighbours walk casually',()=>{
+  const film=new CinematicStory();
+  const residents=filmInternals.actors.filter(a=>a.id.startsWith('district-')||a.id.startsWith('promenade-'));
+  assert.equal(residents.length,16);
+  for(let time=0;time<=300;time+=.5){
+    for(const a of film.sample(time).actors.filter(a=>a.id.startsWith('district-'))){
+      assert.ok(Math.abs(Math.abs(a.x)-43)<1.1&&a.y>14&&a.y<84,`${a.id} must stay in a neighbourhood street`);
+      assert.equal(a.formation,false,'ordinary neighbourhood activity is not a military formation');
+      if(a.moving)assert.equal(a.footwork.style,a.heldItem?'carry':'walk');
+    }
+  }
+  assert.equal(actor(film.sample(151),'north-3').formation,true,'deliberate battle ranks remain coordinated');
+  assert.equal(actor(film.sample(290),'north-2').formation,false,'the dispersing army returns to natural walking');
+});
+
+test('hospital arrivals and the supported exit use real doorways at a patient walking pace',()=>{
+  const film=new CinematicStory(),wardCast=new Set(['queen','medic','woundedEnemy']);
+  for(let time=0;time<=300;time+=.05){
+    for(const a of film.sample(time).actors.filter(a=>wardCast.has(a.id))){
+      if(a.x>14.3&&a.x<29.8&&(Math.abs(a.y-3)<.23||Math.abs(a.y-10.4)<.23))
+        assert.ok(a.x>15.9&&a.x<22.2,`${a.id} must pass through an ambulance doorway at ${time}`);
+      if(a.y>3.25&&a.y<10.15)
+        assert.ok(Math.abs(a.x-14.6)>.3&&Math.abs(a.x-29.5)>.3,`${a.id} must not cut through a ward sidewall`);
+    }
+  }
+  for(let time=238.01;time<258;time+=.05){
+    const frame=film.sample(time),patient=actor(frame,'woundedEnemy'),healer=actor(frame,'medic');
+    assert.ok(patient.speed<=1.5,'the doorway detour must still respect the injured patient');
+    assert.ok(Math.abs(Math.hypot(patient.x-healer.x,patient.y-healer.y)-.7)<1e-9);
+  }
 });
