@@ -99,6 +99,13 @@ test('actual Studio bridge switches between exact army placement and film contro
   await send({type:'host-ui',enabled:true});
   await frame.waitForFunction(()=>document.body.classList.contains('studio-hosted'));
   await command('workspace','battle');
+  const battleControls = await page.evaluate(() => bridgeMessages.findLast(message => message.type === 'scene').controls);
+  assert.ok(battleControls.length <= 96, 'The complete battle editor and live monitor fit the SDK control budget');
+  for (const id of ['battleStatus', 'battleTiming', 'liveCounts', 'battleActivity', 'battleObjective', 'filmStatus', 'result']) {
+    const status = battleControls.find(control => control.id === id);
+    assert.equal(status?.kind, 'status', 'Actual SDK exposes battle information ' + id);
+    assert.equal(typeof status.value, 'string');
+  }
   await command('clear',null); await command('team','0'); await command('unit','1');
   await command('amount',10); await command('deploy',null);
   await frame.locator('#game').click({position:{x:300,y:250}});
@@ -310,13 +317,13 @@ test('actual Studio bridge switches between exact army placement and film contro
     assert.ok(encoded.visiblePixels > 512, `The scaled file must contain the rendered film, not an empty frame (${encoded.visiblePixels}/1024 visible samples)`);
     await command('pause', true);
   }
-  assert.equal(await frame.evaluate(() => captureClean), true);
+  assert.equal(await frame.evaluate(() => captureClean), false);
   await send({ type: 'host-ui', enabled: false });
   await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
-  await frame.locator('#exitClean').click();
   assert.equal(await frame.evaluate(() => captureClean), false);
   assert.equal(await frame.evaluate(() => running), false);
   assert.equal(await frame.locator('#storyControls').isVisible(), true);
+  assert.equal(await frame.locator('#storyShotMonitor').isVisible(), true, 'Returning controls needs no extra clean-view escape after recording');
   assert.deepEqual(errors, []);
   t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, native restart/current-scene capture, and scaled portrait video where supported. Device speakers and exported-video listening were not certified.');
 });

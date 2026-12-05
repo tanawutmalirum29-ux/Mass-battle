@@ -133,6 +133,47 @@ test('restart prepares a frozen initial frame; cancel then resume consumes prepa
   assert.equal(f.s.resets, 1);
 });
 
+test('recording preparation and launch preserve the explicit clean-view choice', () => {
+  for (const clean of [false, true]) {
+    const f = fixture(); f.eval('register()');
+    const lifecycle = f.registrations[0].recording;
+    f.s.captureClean = clean;
+    lifecycle.prepareRestart();
+    assert.equal(f.s.captureClean, clean, 'Preparing a restart must not choose a different UI layout');
+    lifecycle.launch();
+    assert.equal(f.s.captureClean, clean, 'Starting the encoder must not hide or reopen creator controls');
+    f.s.setPaused(true);
+    lifecycle.launch();
+    assert.equal(f.s.captureClean, clean, 'Current-scene recording preserves the same view choice');
+  }
+});
+
+test('battle monitor describes current forces, activity, objective, camera and result without changing state', () => {
+  const f = fixture(); f.eval('register()');
+  const controls = f.registrations[0].scene.controls;
+  const read = id => controls.find(control => control.id === id).read();
+  assert.match(read('battleActivity'), /พร้อม 20 หน่วย/);
+  assert.equal(read('liveCounts'), 'น้ำเงิน 10/10 · แดง 10/10');
+  assert.match(read('battleObjective'), /กำลังอีกฝ่าย/);
+  assert.match(read('filmStatus'), /2D/);
+  f.s.started = f.s.running = true; f.s.sim.time = 65.9;
+  f.s.sim.count = [8, 7]; f.s.sim.shots.n = 3;
+  assert.match(read('battleTiming'), /1:05/);
+  assert.match(read('battleActivity'), /โจมตีระยะไกล.*3/);
+  f.s.sim.lastHit = 65;
+  assert.match(read('battleActivity'), /กำลังปะทะ/);
+  f.s.running = false;
+  assert.match(read('battleActivity'), /^หยุดพัก/);
+  f.s.sim.story = {rings:1,channeling:true,progress:.5,spawned:240,config:{timeLimit:120,total:2000}};
+  assert.match(read('battleActivity'), /วงที่ 2 · 50%/);
+  assert.match(read('battleObjective'), /คุ้มกันจอมเวท.*1\/3.*240\/2000/);
+  assert.match(read('battleTiming'), /เหลือ 0:54/);
+  f.s.sim.winner = 0; f.s.sim.reason = 'GateSealed';
+  assert.match(read('result'), /ปิดประตูสำเร็จ.*8\/10.*7\/10/);
+  assert.equal(f.s.sim.time, 65.9); assert.equal(f.s.resets, 0);
+  assert.equal(f.s.running, false); assert.equal(f.s.renderCount, 0);
+});
+
 test('current-scene launch preserves battle progress and does not restart a finished battle', () => {
   const f = fixture(); f.eval('register()');
   const lifecycle = f.registrations[0].recording;

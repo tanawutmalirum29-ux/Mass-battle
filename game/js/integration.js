@@ -9,9 +9,12 @@ let legacyStudio = false;
 
 function recordingPrepare() {
   if (menuPage) throw Error('เลือกสนามรบหรือภาพยนตร์ก่อนบันทึก');
+  // Creator controls live outside the capture canvas. Recording must preserve
+  // the user's view choice, including across the normal reset helpers.
+  const cleanView = captureClean;
   if (typeof filmMode !== 'undefined' && filmMode) {
     resetStoryFilm();
-    setCaptureClean(true);
+    setCaptureClean(cleanView);
     recordingPrepared = true;
     running = false; acc = 0; last = 0;
     updateButtons(); render(1);
@@ -19,10 +22,10 @@ function recordingPrepare() {
   }
   flushArmyEdit();
   resetWorld();
+  setCaptureClean(cleanView);
   if (!sim.count[0] || !sim.count[1]) {
     throw new Error('วางทหารอย่างน้อยหนึ่งตัวให้ครบทั้งสองฝ่ายก่อนบันทึก');
   }
-  setCaptureClean(true);
   if (introEnabled) prepareIntro(false);
   running = false;
   acc = 0;
@@ -37,7 +40,6 @@ function recordingLaunch() {
   // Current-scene resume keeps the simulation, camera and intro progress.
   // A prepared restart (including a cancelled preparation) starts only once.
   recordingPrepared = false;
-  setCaptureClean(true);
   setPaused(false);
   last = 0;
   render(1);
@@ -64,13 +66,48 @@ function battleStatus() {
   return running ? 'กำลังรบ' : started ? 'หยุดชั่วคราว' : 'จัดกองทัพ';
 }
 
+// One read-only summary feeds both the standalone monitor and Studio's status
+// controls. Reading it never advances the simulation or draws creator text.
+function battleMonitorInfo() {
+  const time = seconds => {
+    const whole = Math.max(0, Math.floor(seconds || 0));
+    return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  };
+  const story = sim.story;
+  const phase = battleStatus();
+  const forces = `น้ำเงิน ${fmt(sim.count[0])}/${fmt(sim.initial[0])} · แดง ${fmt(sim.count[1])}/${fmt(sim.initial[1])}`;
+  const camera = typeof displayMode === 'undefined' || displayMode === '2d'
+    ? '2D · มุมบน' : battle3D?.status || '3D · กำลังเตรียม';
+  const elapsed = intro ? `ฉากเปิด ${time(intro.t)} / ${time(intro.duration)}`
+    : `เวลารบ ${time(sim.time)}${story ? ` · เหลือ ${time(story.config.timeLimit - sim.time)}` : ''} · ความเร็ว ${speed}×`;
+  const objective = story ? `คุ้มกันจอมเวท · ปิดประตู ${story.rings}/3 วง · คลื่นซอมบี้ ${fmt(story.spawned)}/${fmt(story.config.total)}`
+    : 'ให้กำลังอีกฝ่ายหมดสนาม · หากทั้งสองฝ่ายหมดพร้อมกันจะเสมอ';
+  const orders = {auto:'อัตโนมัติ',advance:'เดินหน้า',charge:'พุ่งโจมตี',hold:'ตั้งรับ',flank:'โอบปีก',skirmish:'รักษาระยะ'};
+  const order = team => orders[$(`order${team}`).value] || $('order' + team).value;
+  let activity = `คำสั่งน้ำเงิน: ${order(0)} · แดง: ${order(1)}`;
+  let result = 'ยังไม่จบ';
+  if (sim.winner !== null) {
+    const reasons = {MageFallen:'จอมเวทล้มลง',GateSealed:'ปิดประตูสำเร็จ',SealTimeout:'หมดเวลาก่อนปิดประตู',Stalemate:'ไม่มีความคืบหน้าในการรบ'};
+    result = `${phase}${reasons[sim.reason] ? ' · ' + reasons[sim.reason] : ''} · ${forces} · ${time(sim.time)}`;
+    activity = result;
+  } else if (recordingPrepared) activity = 'เตรียมเฟรมแรกแล้ว · เวลาในสนามหยุดรอเริ่มบันทึก';
+  else if (intro) activity = 'กำลังแนะนำกองทัพก่อนเริ่มรบ';
+  else if (!started) activity = `พร้อม ${fmt(sim.count[0] + sim.count[1])} หน่วย · รอเริ่มรบ`;
+  else if (story?.channeling) activity = `จอมเวทกำลังผนึกวงที่ ${Math.min(3, story.rings + 1)} · ${Math.round(story.progress * 100)}%`;
+  else if (story && sim.time < story.interruptedUntil) activity = 'การผนึกถูกขัดจังหวะ · ทหารกำลังคุ้มกันจอมเวท';
+  else if (sim.lastHit > 0 && sim.time - sim.lastHit < 2.8) activity = `กำลังปะทะ · กระสุนกลางอากาศ ${fmt(sim.shots.n)}`;
+  else if (sim.shots.n > 0) activity = `โจมตีระยะไกล · กระสุนกลางอากาศ ${fmt(sim.shots.n)}`;
+  if (started && !running && sim.winner === null && !recordingPrepared) activity = `หยุดพัก · ${activity}`;
+  return {phase, elapsed, forces, activity, objective, camera, result};
+}
+
 function buildBattleSceneControls() {
   const groups = {
-    camera: '01 · กล้อง 2D/3D', battle: '02 · การรบ',
-    blue: '03 · จัดทัพน้ำเงิน', red: '04 · จัดทัพแดง',
-    placement: '05 · วางทัพเอง', scenarios: '06 · ฉากสำเร็จรูป',
-    visuals: '07 · ภาพและแนวจอ',
-    cinematic: '08 · ฉากเปิด–จบและเสียง', diagnostics: '09 · สถานะ'
+    monitor: '01 · เหตุการณ์ในสนาม', camera: '02 · กล้อง 2D/3D', battle: '03 · การรบ',
+    blue: '04 · จัดทัพน้ำเงิน', red: '05 · จัดทัพแดง',
+    placement: '06 · วางทัพเอง', scenarios: '07 · ฉากสำเร็จรูป',
+    visuals: '08 · ภาพและแนวจอ',
+    cinematic: '09 · ฉากเปิด–จบและเสียง', diagnostics: '10 · สถานะ'
   };
   const action = (id, group, label, apply, disabled) => ({
     id, group: groups[group], label, kind: 'action', apply,
@@ -108,8 +145,11 @@ function buildBattleSceneControls() {
   const placementLocked = () => armyEditLocked();
   const liveDeploymentAction=(id,group,label,apply,disabled)=>({...action(id,group,label,apply,disabled),lockDuringRecording:true});
   const controls = [
-    status('battleStatus', 'battle', 'สถานะการรบ', battleStatus),
-    status('liveCounts', 'battle', 'จำนวนที่รอด', () => `น้ำเงิน ${fmt(sim.count[0])} · แดง ${fmt(sim.count[1])}`),
+    status('battleStatus', 'monitor', 'สถานะการรบ', battleStatus),
+    status('battleTiming', 'monitor', 'เวลาของเหตุการณ์', () => battleMonitorInfo().elapsed),
+    status('liveCounts', 'monitor', 'กำลังที่รอด / ลงสนาม', () => battleMonitorInfo().forces),
+    status('battleActivity', 'monitor', 'กำลังเกิดอะไรขึ้น', () => battleMonitorInfo().activity),
+    status('battleObjective', 'monitor', 'เป้าหมาย', () => battleMonitorInfo().objective),
     action('start', 'battle', 'เริ่ม / หยุด / เล่นต่อ', start, () => sim.winner === null && !canContinueBattle()),
     toggle('pause', 'battle', 'หยุดชั่วคราว', () => !running, setPaused),
     action('restart', 'battle', 'เริ่มใหม่จากทัพเดิม', () => $('reset').click()),
@@ -169,7 +209,7 @@ function buildBattleSceneControls() {
     action('turnCameraRight','camera','หันขวา',()=>moveCameraStep(0,0,0,65)),
     action('flyUp','camera','บินขึ้น',()=>{if(!battle3D?.roaming)setView3D('fly');moveCameraStep(0,0,1);}),
     action('flyDown','camera','บินลง',()=>{if(!battle3D?.roaming)setView3D('fly');moveCameraStep(0,0,-1);}),
-    status('filmStatus','camera','ฉากที่กล้องกำลังถ่าย',()=>typeof displayMode==='undefined'||displayMode==='2d'?'2D · มุมบน':battle3D?.status||'3D · กำลังเตรียม'),
+    status('filmStatus','monitor','ฉากที่กล้องกำลังถ่าย',()=>battleMonitorInfo().camera),
     status('cameraPosition','camera','พิกัดกล้อง',()=>typeof battle3D!=='undefined'&&battle3D?.roaming?'X '+Math.round(battle3D.freeEye[0])+' · Y '+Math.round(battle3D.freeEye[1])+' · ระดับ '+Math.round(battle3D.freeEye[2]):'เลือกเดินสำรวจหรือบินสำรวจเพื่อเคลื่อนที่เอง'),
     action('followNext','camera','ติดตามทหารคนถัดไป',()=>nextFollow()),
     action('followBlue','camera','ติดตามทหารน้ำเงิน',()=>nextFollow(0)),
@@ -194,11 +234,12 @@ function buildBattleSceneControls() {
     status('audioStatus', 'cinematic', 'สถานะเสียง · แตะสนามเพื่อเปิดเสียง', audioStatus),
     status('gameNotice', 'diagnostics', 'ข้อความ', () => $('notice').textContent || 'พร้อม'),
     status('perf', 'diagnostics', 'FPS / ประสิทธิภาพ', () => $('stats').textContent || 'กำลังวัด…'),
-    status('result', 'diagnostics', 'ผลการแข่งขัน', () => sim.winner === null ? 'ยังไม่จบ' : `${battleStatus()} · น้ำเงิน ${fmt(sim.count[0])}/${fmt(sim.initial[0])} · แดง ${fmt(sim.count[1])}/${fmt(sim.initial[1])} · ${Math.round(sim.time)} วินาที`)
+    status('result', 'monitor', 'ผลการแข่งขัน', () => battleMonitorInfo().result)
   );
   // Group order comes from descriptor insertion order in older Studio builds.
-  // Put the game camera first even when Studio lacks the v0.19 camera shortcut UI.
-  controls.sort((a,b)=>a.group===groups.camera?-1:b.group===groups.camera?1:0);
+  // Keep the live monitor and camera ahead of army configuration.
+  const priority = group => group === groups.monitor ? 0 : group === groups.camera ? 1 : 2;
+  controls.sort((a,b)=>priority(a.group)-priority(b.group));
   if (controls.length > 96) throw new Error('Scene controls exceed the SimVerse SDK limit');
   return controls;
 }
