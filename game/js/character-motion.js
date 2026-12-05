@@ -8,7 +8,16 @@ for (const [name, intervals] of [['idle',4], ['walk',10], ['attack',10], ['fall'
   FIGURE_CLIPS[name] = {first: figureFrameCount, intervals};
   figureFrameCount += intervals + 1;
 }
-const FIGURE_STRIDE = [4.7, 4.0, 4.3, 4.3, 2.3, 3.8];
+// One full left/right cycle, in collision radii. The simulation and baked views
+// sample the same sole contacts, including when an archer reverses direction.
+const FIGURE_GAITS = [
+  {stride:1.94, stance:.66, clearance:.28, sway:.10, arms:.32}, // dragging shuffle
+  {stride:2.22, stance:.61, clearance:.33, sway:.06, arms:.22}, // shield march
+  {stride:2.34, stance:.58, clearance:.31, sway:.05, arms:.08}, // shaft stays level
+  {stride:2.12, stance:.56, clearance:.36, sway:.07, arms:.16}, // light skirmishing step
+  {stride:1.85, stance:.69, clearance:.25, sway:.16, arms:.27}, // heavy tread
+  {stride:2.02, stance:.64, clearance:.25, sway:.055, arms:.13} // measured staff walk
+];
 const FIGURE_WINDUP = [.20, .28, .30, .55, .57, .58];
 const FIGURE_RECOVERY = [.26, .33, .32, .37, .63, .52];
 const FIGURE_FALL_TIME = [.46, .58, .52, .48, .83, .62];
@@ -54,7 +63,7 @@ function sampleFigure(b, i, time, alpha) {
   const step = b.travel[i]-b.previousTravel[i];
   if (b.winner === null && Math.abs(step) > .10) {
     const distance = b.previousTravel[i]+alpha*step;
-    const phase = offset + distance/(unit.r*FIGURE_STRIDE[k]);
+    const phase = offset + distance/(unit.r*FIGURE_GAITS[k].stride);
     return figureFrame('walk', phase-Math.floor(phase));
   }
   return figureFrame('idle', (time*(k === 4 ? .52 : .78) + offset) % 1);
@@ -150,19 +159,28 @@ function figureAttackKey(k,t) {
   return keys[n].map((v,j)=>v+(keys[(n+1)%4][j]-v)*f);
 }
 const FIGURE_BOW_TIPS = [[-.38,-.36,1.02],[-.38,.36,-1.02]];
+function figureWalkingFoot(gait,phase,drag) {
+  const stance=gait.stance+(drag?.07:0);
+  const reach=gait.stride*stance;
+  if(phase<=stance)return {x:reach/2-gait.stride*phase,z:0,pitch:0};
+  const swing=(phase-stance)/(1-stance), lift=Math.sin(Math.PI*swing);
+  const clearance=gait.clearance*(drag?.36:1);
+  return {x:reach*(swing*swing*(3-2*swing)-.5),
+    z:lift*lift*clearance,pitch:Math.min(.24,clearance/.94)*Math.sin(2*Math.PI*swing)*lift};
+}
 function figurePose(k,clip,t) {
   const key = clip==='attack' ? figureAttackKey(k,t) : FIGURE_ATTACK_KEYS[k][0];
   const walk=clip==='walk', channel=clip==='channel', fall=clip==='fall'?t:0;
-  const wave=Math.sin(TAU*t), lift=Math.cos(TAU*t);
-  const swing=walk?wave:0, bounce=walk?Math.abs(lift):0;
+  const gait=FIGURE_GAITS[k], wave=Math.sin(TAU*t);
+  const swing=walk?wave:0, transfer=walk?Math.cos(TAU*t):0, bounce=transfer*transfer;
   const breath=clip==='idle'||channel ? Math.sin(TAU*t) : 0;
   const broad=k===4?1.31:k===0?.84:1, hipHeight=k===4?1.12:k===0?1.10:1.25;
-  const stepWidth=k===4?.44:.31, stride=k===4?.46:k===0?.65:.61;
-  const shoulder=.56*broad, sway=(k===4?.14:.056)*swing;
+  const stepWidth=k===4?.44:.31;
+  const shoulder=.56*broad, sway=-gait.sway*transfer;
   const hipZ=hipHeight+key[9]+bounce*(k===4?.078:.095)+breath*.024-.25*fall;
-  const hips=figureRigid([0,sway,hipZ],0,swing*.045);
+  const hips=figureRigid([0,sway,hipZ],0,-transfer*.045,-swing*.04);
   const chest=figureRigid([0,sway,hipZ],key[8]+bounce*.045+breath*.025,
-    (k===4?.095:.045)*swing, .077*swing + (clip==='attack'?Math.sin(t*Math.PI)*key[7]*.27:0));
+    -(k===4?.095:.045)*transfer, .077*swing + (clip==='attack'?Math.sin(t*Math.PI)*key[7]*.27:0));
   const p = new Array(JOINT_COUNT);
   p[JOINT.hips]=hips;
   p[JOINT.chest]=chest;
@@ -174,17 +192,15 @@ function figurePose(k,clip,t) {
   const weaponAt=point=>figureRigid(point,-elevation,k===3?-.12:0,key[7]+swing*.035);
   for (let side=0;side<2;side++) {
     const sign=side?1:-1, j=side*3, leg=JOINT.rightThigh+j, arm=JOINT.rightArm+j;
-    const advance = swing * sign;
-    const footX=(side?.08:-.08)+advance*stride*(k===0&&!side?.64:1);
-    const raised=walk?Math.max(0,lift*sign)*(k===0&&!side?.13:k===4?.21:.39):0;
-    const ankle=[footX,sign*stepWidth,raised+.19];
-    p[leg+2]=figureRigid(ankle,walk?advance*.18:0,0,sign*.06);
+    const foot=walk?figureWalkingFoot(gait,(t+.32+side*.5)%1,k===0&&!side):{x:0,z:0,pitch:0};
+    const ankle=[(side?.08:-.08)+foot.x,sign*stepWidth,foot.z+.19];
+    p[leg+2]=figureRigid(ankle,foot.pitch,0,sign*.06);
     figureLimb(p,leg,figurePoint(hips,[0,sign*stepWidth,0]),ankle,[1,sign*.17,0],hipHeight*.48);
     const hand=[key[j],key[j+1],key[j+2]];
     if(walk) {
-      const sweep=k===2?.09:k===4?.25:k===3?.17:.30;
-      hand[0]-=advance*sweep;
-      hand[2]+=bounce*.04-advance*(k===0?.17:.085);
+      const reach=foot.x/(gait.stride*gait.stance*.5);
+      hand[0]-=reach*gait.arms;
+      hand[2]+=bounce*.04-reach*(k===0?.17:.085);
     }
     if(channel) {
       hand[0]+=.19+breath*.10;

@@ -193,6 +193,18 @@ function filmActorDefinitions() {
 }
 
 const FILM_ACTORS = filmActorDefinitions();
+const FILM_CAST_BY_ID=new Map(FILM_ACTORS.map(def=>[def.id,def]));
+for(const [index,def] of FILM_ACTORS.entries()){
+  const firstFoot=def.role==='enemy'||def.role==='soldier'?0:index%2;
+  def.steps=storyPlanSteps(def.path,def.role,def.scale,firstFoot,time=>{
+    const pos=filmPathSample(def.path,time,def.heading),pose=filmActionAt(def,time,pos),clip=pose.clip;
+    const heading=filmFacing(def,time,pos,pose,filmTargetAt(clip?.lookAt,time));
+    const style=storyGaitStyle({role:def.role,action:pose.action,speed:pos.speed,heldItem:clip?.heldItem,
+      handWith:clip?.handWith,bandaged:def.id==='woundedEnemy'&&time>=224,
+      hurrying:def.id==='scout'&&time<21,backpedal:Math.cos(heading-pos.heading)<-.2});
+    return {...pos,heading,style};
+  });
+}
 
 // A shot owns its subject. A different speaker does not steal the camera.
 // A follow shot is evaluated from an actor's authored path, not frame-to-frame
@@ -215,14 +227,14 @@ const FILM_SHOTS = [
   {start:109,end:120,follow:'scout',offset:[8,4,5],fov:48,label:'รินพบเกวียนคันสุดท้าย'},
   {start:120,end:133,eye:[9,-72,4.5],target:[0,-63,1.2],fov:45,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
   {start:133,end:146,eye:[-9,-67,4],endEye:[-7.5,-66,3.7],target:[0,-62,1.1],fov:46,label:'ช่วยกันยกเกวียน'},
-  {start:146,end:160,follow:'child',offset:[9,2,4.5],fov:48,label:'ติดตามมะลิและรินกลับประตู'},
+  {start:146,end:160,follow:'child',offset:[3.2,5.4,2.55],fov:49,label:'ติดตามมะลิและรินกลับประตู'},
   {start:160,end:174,eye:[3.5,-20,6],target:[0,-39,1.5],fov:51,label:'กล้องรอหน้าประตู · เห็นทุกคนข้ามสะพาน'},
   {start:174,end:187,eye:[3,-20,8],target:[0,-31,1.5],fov:52,label:'ประตูและแนวป้องกันในภาพเดียว'},
   {start:187,end:202,eye:[3.5,-36,3.1],target:[0,-26,1.3],fov:51,label:'แนวโล่ถอย · คนเจ็บผ่านธรณีประตู'},
   {start:202,end:214,eye:[-7,-17,5],target:[-3.5,-24,1.2],fov:46,label:'กว้านประตู · ร่วมแรงงัดเศษไม้'},
   {start:214,end:228,eye:[1,-18,7],endEye:[2,-16,8],target:[0,-28,1.2],fov:48,label:'ประตูปิด · เมืองรอดจากการบุก'},
   {start:228,end:238,eye:[17,-2,3.2],target:[18.3,6,1.1],fov:46,label:'หมอและราชินีช่วยทหารเหนือ'},
-  {start:238,end:252,follow:'woundedEnemy',offset:[-6,-4,3.8],fov:50,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
+  {start:238,end:252,follow:'woundedEnemy',offset:[-2.2,-3.8,1.85],fov:53,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
   {start:252,end:265,eye:[14,-43,7],target:[0,-31,1.3],fov:47,label:'กล้องประจำจุดเจรจา · ทั้งสองฝ่ายในภาพเดียว'},
   {start:265,end:278,eye:[7,-38,3.5],endEye:[6,-38,3.2],target:[-.5,-33,1.35],fov:49,label:'การตัดสินใจของแม่ทัพคราม'},
   {start:278,end:284,follow:'queen',offset:[9,-10,6],fov:50,label:'ส่งอาหาร · ลดอาวุธ'},
@@ -282,6 +294,28 @@ function filmGearAt(track,time) {
   return {sword:last,shield:last};
 }
 
+function filmTargetAt(target,time) {
+  if(typeof target!=='string')return target;
+  const partner=FILM_CAST_BY_ID.get(target),point=filmPathSample(partner.path,time,partner.heading);
+  return [point.x,point.y];
+}
+
+function filmFacingGoal(pos,pose,lookAt) {
+  if(!lookAt||(pos.moving&&pose.action!=='shield'))return pos.heading;
+  const dx=lookAt[0]-pos.x,dy=lookAt[1]-pos.y;
+  if(Math.hypot(dx,dy)<=.1)return pos.heading;
+  return Math.atan2(dy,dx);
+}
+
+function filmFacing(def,time,pos,pose,lookAt) {
+  const goal=filmFacingGoal(pos,pose,lookAt),start=Math.max(pos.segmentStart,pose.start);
+  const weight=filmClamp((time-start)/.38,0,1);
+  if(!start||weight===1)return goal;
+  const before=start-.000001,prior=filmPathSample(def.path,before,def.heading),action=filmActionAt(def,before,prior);
+  const previous=filmFacingGoal(prior,action,filmTargetAt(action.clip?.lookAt,before));
+  return filmAngle(previous,goal,filmEase(weight));
+}
+
 function filmFrameAt(value) {
   const time=filmTime(value),sceneIndex=filmSceneIndex(time),scene=STORY_FILM.scenes[sceneIndex];
   const line=FILM_DIALOGUE.find(cue=>time>=cue[0]&&time<cue[1]);
@@ -291,11 +325,10 @@ function filmFrameAt(value) {
   const actors=FILM_ACTORS.map(def=>{
     const pos=positions[def.id],pose=filmActionAt(def,time,pos),clip=pose.clip,speaking=subtitle?.speaker===def.id;
     const lookAt=filmLookTarget(clip?.lookAt,positions);
-    let heading=pos.heading;
-    if(lookAt&&(!pos.moving||pose.action==='shield')&&Math.hypot(lookAt[0]-pos.x,lookAt[1]-pos.y)>.1)heading=filmAngle(heading,Math.atan2(lookAt[1]-pos.y,lookAt[0]-pos.x),filmEase(filmClamp(pose.actionTime/.4,0,1)));
+    const heading=filmFacing(def,time,pos,pose,lookAt),footwork=storyStepsAt(def.steps,time,pos,heading,def.scale);
     const previous=pose.start>0&&pose.actionTime<.28?filmActionAt(def,Math.max(0,pose.start-.001)):null;
     const blend=previous&&previous.action!==pose.action?{previousAction:previous.action,previousActionTime:previous.actionTime}:{};
-    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,scale:def.scale,color:def.color,visible:true,speaking,lookAt,heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
+    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,scale:def.scale,color:def.color,visible:true,speaking,lookAt,heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
   });
   const shot=FILM_SHOTS.find(s=>time<s.end)||FILM_SHOTS[FILM_SHOTS.length-1];
   const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));

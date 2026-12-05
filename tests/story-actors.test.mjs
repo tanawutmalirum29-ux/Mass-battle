@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-vm.runInContext(readFileSync(new URL('../game/js/story-actors.js',import.meta.url),'utf8')+
-  '\nglobalThis.actorTest={storyActorPose,drawStoryActors};',context);
+for(const file of ['story-gait','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+vm.runInContext('globalThis.actorTest={storyActorPose,drawStoryActors};',context);
 const {storyActorPose,drawStoryActors}=context.actorTest;
 
 // The renderer contract uses these primitives. Capture bad coordinates before
@@ -40,8 +40,8 @@ test('moving upper-body actions retain locomotion and never slide in a kneeling 
     assert.ok(first.hip[2]>.89,`${action} must not lower the pelvis to a stationary kneel`);
     assert.deepEqual(first.feet,storyActorPose({...base,travel:1},3).feet,'paused sampling is deterministic');
   }
-  const forward=storyActorPose({id:'guard',action:'shield',moving:true,speed:1,travel:.2},1);
-  const backward=storyActorPose({id:'guard',action:'shield',moving:true,speed:1,travel:.2,backpedal:true},1);
+  const forward=storyActorPose({id:'guard',action:'shield',moving:true,speed:1,travel:.2,stride:.8},1);
+  const backward=storyActorPose({id:'guard',action:'shield',moving:true,speed:1,travel:.2,stride:.8,backpedal:true},1);
   assert.equal(backward.feet[0][0],-forward.feet[0][0],'a shield retreat steps backward while facing the threat');
 });
 
@@ -68,6 +68,14 @@ test('adult and child stance feet stay planted in world space as their bodies tr
     const last=worldPoint(lastActor,storyActorPose(lastActor,1.08).feet[0]);
     assert.ok(Math.hypot(...first.map((v,i)=>v-last[i]))<1e-8,`scale ${scale} must plant its stance foot, not slide it`);
   }
+});
+
+test('a walk cue at a stationary mark keeps both soles down and the hands free',()=>{
+  const actor={id:'guide',role:'scout',action:'walk',moving:false,speed:0};
+  const first=storyActorPose({...actor,actionTime:0},3),last=storyActorPose({...actor,actionTime:4},7);
+  assert.deepEqual(first.feet,last.feet);
+  assert.ok(first.feet.every(p=>p[2]===.10));
+  assert.equal(last.movement,false);
 });
 
 test('adult and child holding hands meet at one world-space point without lifting the child',()=>{

@@ -1,0 +1,132 @@
+'use strict';
+
+// Length is a single step in metres on the unscaled rig. Width is measured
+// from the centre line to an ankle. The left leg is the patient's sound leg.
+const STORY_GAITS = {
+  walk:    {step:.55, width:.139, lift:.135, lean:.030, sway:.034, arms:.235, bob:.023},
+  march:   {step:.61, width:.151, lift:.19,  lean:.012, sway:.026, arms:.275, bob:.029},
+  run:     {step:.86, width:.111, lift:.30,  lean:.165, sway:.027, arms:.37,  bob:.055},
+  retreat: {step:.35, width:.181, lift:.083, lean:.059, sway:.044, arms:.09,  bob:.015},
+  carry:   {step:.38, width:.177, lift:.079, lean:-.067,sway:.044, arms:.06,  bob:.012},
+  child:   {step:.50, width:.127, lift:.20,  lean:.065, sway:.046, arms:.30,  bob:.042},
+  escort:  {step:.46, width:.146, lift:.113, lean:.024, sway:.031, arms:.16,  bob:.015},
+  limp:    {step:.34, width:.162, lift:.116, lean:.091, sway:.069, arms:.085, bob:.018}
+};
+
+function storyGaitStyle(actor) {
+  if(actor.bandaged)return 'limp';
+  if(actor.heldItem==='sack'||actor.heldItem==='box'||actor.action==='carry')return 'carry';
+  if(actor.backpedal||actor.backward)return 'retreat';
+  if(actor.role==='child')return 'child';
+  if(actor.handWith||actor.handTarget)return 'escort';
+  if(actor.action==='run'||actor.speed>2.2||actor.hurrying)return 'run';
+  if(['soldier','guard','enemy','commander','enemy-commander','archer'].includes(actor.role))return 'march';
+  return 'walk';
+}
+
+function storyRestWidth(role){return role==='child'?.127:.145;}
+
+// Plan each moving stretch once. The path clock is kept by the film, so a
+// reverse seek or a different render rate picks the same two footprints.
+function storyPlanSteps(path,role,scale,firstFoot,sample) {
+  const bouts=[];
+  let segments=[];
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],length=Math.hypot(b[1]-a[1],b[2]-a[2]);
+    if(length>.001){
+      const start=segments.length?segments[segments.length-1].end:0;
+      segments.push({a,b,start,end:start+length});
+    }
+    if(segments.length&&(length<=.001||i===path.length-1)){
+      bouts.push(planBout(segments));
+      segments=[];
+    }
+  }
+  return bouts;
+
+  function planBout(legs) {
+    const length=legs[legs.length-1].end;
+    function timeAt(distance) {
+      const leg=legs.find(part=>distance<=part.end)||legs[legs.length-1];
+      const progress=Math.min(1,Math.max(0,(distance-leg.start)/(leg.end-leg.start)));
+      const elapsed=leg.b[4]==='stop'?1-Math.sqrt(1-progress):progress;
+      return leg.a[0]+elapsed*(leg.b[0]-leg.a[0]);
+    }
+    const start=timeAt(0),end=timeAt(length),marks=[0];
+    const inside=t=>Math.max(start+.000001,Math.min(end-.000001,t));
+    const styles=[];
+    let distance=0;
+    while(distance<length){
+      const state=sample(inside(timeAt(distance))),style=state.style,gait=STORY_GAITS[style];
+      const side=(firstFoot+styles.length)%2;
+      const support=style==='limp'?(side===0?1.22:.73):1;
+      const step=Math.min(gait.step*scale,Math.max(.14*scale,state.speed*.54))*support;
+      const remaining=length-distance;
+      let next=distance+step;
+      if(!styles.length)next=Math.min(distance+.48*step,length/2);
+      else if(remaining<=.34*step)next=length;
+      // Split the final stride into a braking step and a short gathering step.
+      else if(remaining<=1.33*step)next=length-Math.min(.30*step,remaining*.40);
+      marks.push(next);styles.push(style);distance=next;
+    }
+    function plant(at,side,width) {
+      const state=sample(inside(timeAt(at))),lateral=(side?1:-1)*width*scale;
+      return [state.x-Math.sin(state.heading)*lateral,state.y+Math.cos(state.heading)*lateral,state.z,state.heading];
+    }
+    const rest=storyRestWidth(role);
+    const initial=[plant(0,0,rest),plant(0,1,rest)],last=initial.slice();
+    const swings=[[],[]],beats=[];
+    for(let i=0;i<styles.length;i++){
+      const side=(firstFoot+i)%2,style=styles[i],gait=STORY_GAITS[style];
+      const t0=timeAt(marks[i]),t1=timeAt(marks[i+1]),duration=t1-t0;
+      const final=i+2>=styles.length;
+      const target=final?length:(marks[i+1]+marks[i+2])/2;
+      const to=plant(target,side,final?rest:gait.width);
+      const flight=style==='run'&&i>0&&!final;
+      const mid=(t0+t1)/2,half=Math.min(duration*(flight?.57:.43),style==='limp'?.32:.37);
+      const advance=Math.hypot(to[0]-last[side][0],to[1]-last[side][1]);
+      const lift=gait.lift*scale*Math.min(1,advance/(gait.step*scale))*(style==='limp'&&side===0?.46:1);
+      swings[side].push({start:mid-half,end:mid+half,from:last[side],to,lift,style});
+      last[side]=to;
+      beats.push({start:t0,end:t1,style});
+    }
+    return {start,end,firstFoot,initial,swings,beats};
+  }
+}
+
+function storyGaitIndex(events,time) {
+  let low=0,high=events.length;
+  while(low<high){
+    const mid=(low+high)>>>1;
+    if(events[mid].start<=time)low=mid+1;else high=mid;
+  }
+  return low-1;
+}
+
+function storyStepsAt(bouts,time,pos,heading,scale) {
+  const bout=bouts[storyGaitIndex(bouts,time)];
+  if(!bout||time>=bout.end)return null;
+  const index=Math.max(0,storyGaitIndex(bout.beats,time)),beat=bout.beats[index];
+  const fraction=(time-beat.start)/(beat.end-beat.start);
+  const c=Math.cos(heading),s=Math.sin(heading),feet=[],pitch=[],yaw=[];
+  for(let side=0;side<2;side++){
+    const events=bout.swings[side],step=events[storyGaitIndex(events,time)];
+    let point=bout.initial[side],angle=0;
+    if(step){
+      const u=Math.min(1,(time-step.start)/(step.end-step.start));
+      const blend=u*u*(3-2*u),arc=Math.sin(Math.PI*u);
+      point=step.from.slice(0,3).map((v,i)=>v+(step.to[i]-v)*blend);
+      const turn=step.to[3]-step.from[3];
+      point[3]=step.from[3]+Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+      point[2]+=step.lift*arc*arc;
+      const flex=Math.min(.31,step.lift/(.43*scale));
+      angle=(step.style==='retreat'?1:-1)*flex*Math.sin(2*Math.PI*u)*arc;
+    }
+    const dx=point[0]-pos.x,dy=point[1]-pos.y;
+    feet.push([(c*dx+s*dy)/scale,(-s*dx+c*dy)/scale,.10+(point[2]-pos.z)/scale]);
+    pitch.push(angle);yaw.push(point[3]-heading);
+  }
+  const ramp=Math.min(1,(time-bout.start)/.23,(bout.end-time)/.27);
+  const weight=ramp*ramp*(3-2*ramp)*Math.min(1,pos.speed/(.65*scale));
+  return {feet,pitch,yaw,style:beat.style,phase:(index+fraction+bout.firstFoot)*Math.PI,weight};
+}

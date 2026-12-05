@@ -5,14 +5,29 @@ import vm from 'node:vm';
 
 const source=['engine','story','character-motion','character-models'].map(name=>
   readFileSync(new URL('../game/js/'+name+'.js',import.meta.url),'utf8')).join('\n');
-const {Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,
+const {Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_GAITS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,
   FIGURE_IMPACT,FIGURE_RELEASE,makeFigureMesh,figurePose,figurePoint,figurePoseTable,
   figureFrame,figureTime,sampleFigure,figureHeading,setupDeathGate}=vm.runInNewContext(source+
-  '\n;({Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,'+
+  '\n;({Battle,DT,TYPES,JOINT,JOINT_COUNT,FIGURE_CLIPS,FIGURE_GAITS,FIGURE_FALL_TIME,FIGURE_WINDUP,FIGURE_RECOVERY,'+
   'FIGURE_IMPACT,FIGURE_RELEASE,makeFigureMesh,figurePose,figurePoint,figurePoseTable,'+
   'figureFrame,figureTime,sampleFigure,figureHeading,setupDeathGate})');
 const close=(a,b)=>Math.abs(a-b)<1e-5;
 const separation=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+test('all six battlefield walks plant a sole across successive baked poses',()=>{
+  for(const [kind,gait] of FIGURE_GAITS.entries()){
+    const sole=t=>{
+      const foot=figurePose(kind,'walk',t)[JOINT.rightFoot];
+      const p=figurePoint(foot,[.09,0,-.18]);
+      return [p[0]+t*gait.stride,p[1],p[2]];
+    };
+    assert.ok(separation(sole(.1),sole(.2))<1e-6,TYPES[kind].name);
+    assert.ok(sole(.1)[2]<.02);
+    for(const level of [0,1,2]){
+      const mesh=makeFigureMesh(kind,level),joints=Array.from(mesh.vertices).filter((_,i)=>i%8===7);
+      assert.ok(joints.includes(JOINT.leftFoot)&&joints.includes(JOINT.rightFoot));
+    }
+  }
+});
 test('each miniature keeps its rig and equipment through all levels of detail',()=>{
   for(let k=0;k<TYPES.length;k++) {
     let previous=0;

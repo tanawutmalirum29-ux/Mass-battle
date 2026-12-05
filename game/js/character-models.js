@@ -99,6 +99,7 @@ function makeFigureMesh(kind, detail=2) {
     for(const side of [0,3]) {
       joint=j.rightThigh+side;rod([0,0,0],[0,0,1],giant?.26:.19,m.fold,.15,3);
       joint++;rod([0,0,0],[0,0,1],giant?.23:.16,m.leather,.15,3);
+      joint++;loft([[-.18,.28,giant?.21:.155,.09],[.075,.22,giant?.18:.13,.045]],knight?m.iron:m.leather,4);
       joint=j.rightArm+side;rod([0,0,0],[0,0,1],giant?.32:.21,knight?m.steel:m.cloth,.13,3);
       joint++;rod([0,0,0],[0,0,1],giant?.24:.16,knight?m.iron:flesh,.13,3);
     }
@@ -134,17 +135,22 @@ function makeFigureMesh(kind, detail=2) {
     const delta=side*3, s=side?1:-1;
     joint=j.rightThigh+delta;
     const thick=giant?.29:zombie?.17:.20;
-    rod([0,0,0],[0,0,1],thick,giant?m.hide:zombie?m.fold:m.leather,thick*.78);
+    loft([[0,thick*.84,thick*.95],[.28,thick*1.13,thick*1.06,.025],
+      [.72,thick*.91,thick*.80,.023],[1,thick*.72,thick*.76]],giant?m.hide:zombie?m.fold:m.leather);
     joint++;
-    rod([0,0,0],[0,0,1],thick*.83,knight?m.iron:spear?m.brass:zombie?flesh:m.leather,thick*.62);
+    loft([[0,thick*.80,thick*.85],[.31,thick*.96,thick*.87,-.036],
+      [.69,thick*.72,thick*.68,-.026],[1,thick*.59,thick*.63]],knight?m.iron:spear?m.brass:zombie?flesh:m.leather);
     if(!compact&&(knight||spear||giant)) {
       loft([[.06,thick,thick],[.22,thick*1.05,thick],[.74,thick*.73,thick*.8]],knight?m.steel:giant?m.hide:m.brass,6);
     }
     joint++;
-    loft([[-.17,.27,thick*.86,.09],[-.10,.33,thick,.11],[.07,.28,thick,.06],
-      [.16,.16,thick*.79,-.02]],zombie&&side?flesh:knight?m.iron:m.leather);
+    loft([[-.18,.31,thick*.94,.105,0,m.ink],[-.13,.34,thick,.12],
+      [-.045,.33,thick,.13],[.06,.24,thick*.92,.04],[.16,.15,thick*.78,-.035]],
+      zombie&&side?flesh:knight?m.iron:m.leather);
     joint=j.rightArm+delta;
-    rod([0,0,0],[0,0,1],giant?.32:.19,(knight||mage||archer)?m.cloth:flesh,giant?.23:.14);
+    const arm=giant?.32:zombie?.16:.195;
+    loft([[-.05,arm*.66,arm*.71],[.16,arm*1.09,arm],[.52,arm*.93,arm*.86,.023],
+      [1,arm*.67,arm*.68]],(knight||mage||archer)?m.cloth:flesh);
     if(knight||spear||giant||mage) {
       const w=giant?.41:mage?.28:.29;
       loft([[-.10,w*.48,w*.49],[.04,w,w],[.24,w*.95,w*.94],
@@ -152,7 +158,9 @@ function makeFigureMesh(kind, detail=2) {
       if(!compact)loft([[.25,w*.97,w*.96],[.32,w*.92,w*.91]],m.gold);
     }
     joint++;
-    rod([0,0,0],[0,0,1],giant?.24:mage?.23:.145,mage?m.cloth:flesh,mage?.28:giant?.20:.12);
+    const wrist=giant?.17:.107;
+    loft([[0,arm*.73,arm*.71],[.28,arm*.88,arm*.77,.025],
+      [1,mage?.28:wrist,mage?.24:wrist*.94]],mage?m.cloth:flesh);
     if(!compact||knight||giant)loft([[.36,thick*.93,thick*.96],[.46,thick,thick],
       [.86,thick*.86,thick*.90]],mage?m.gold:knight?m.steel:giant?m.brass:m.hide,6);
     joint++;
