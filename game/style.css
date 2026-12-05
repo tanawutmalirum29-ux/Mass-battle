@@ -11,15 +11,12 @@
   --blue: #8dc9ff;
   --red: #ffaaa2;
 }
-/* Story is the public experience. The simulation remains an internal engine;
-   its army presets and editor are never presented in the film workspace. */
+/* The film and battle workspaces share one recording canvas. */
 body.story-mode { background:#0c141a; }
 body.story-mode #ui { display:none !important; }
 body.story-mode #coach { display:none; }
 #storyUI { display:none; }
 body.story-mode #storyUI { display:contents; }
-#storyLoading { position:absolute; inset:0; display:grid; place-content:center; gap:12px; color:#e9cc94; font-size:28px; text-align:center; background:#102029; }
-#storyLoading span { font-size:13px; color:#a9babd; }
 #storyTop { order:0; flex:none; display:flex; align-items:center; gap:24px; min-height:72px; padding:12px max(24px,env(safe-area-inset-right)) 12px max(24px,env(safe-area-inset-left)); background:#121f28; border-bottom:1px solid #e2c58c22; }
 .story-brand { min-width:100px; color:#f4d59b; }
 .story-brand > span { font-size:22px; font-weight:800; }
@@ -289,3 +286,23 @@ body.capture-clean #cameraPad,body.studio-hosted #cameraPad,body.hide #cameraPad
 #editorPage1 .placement-extra summary { cursor: pointer; font-size: 12px; }
 #editorPage1 .placement-extra select { width: 100%; margin-top: 6px; }
 #placementSummary { display: block; color: #a8d9ff; padding: 8px 10px; border-radius: 8px; background: #142c3b; font-weight: 600; }
+
+#launcher { position:fixed; inset:0; z-index:40; display:grid; align-items:center; overflow:auto; background:linear-gradient(90deg,#0c1c24f5,#12212bdd 33%,#17282a78 62%,#17282a18); }
+#launcher[hidden], #launcher [hidden] { display:none; }
+.menu-content { width:min(100%,590px); padding:clamp(24px,7vw,96px); color:#f8ebcf; }
+#menuTitle { font-size:clamp(35px,6vw,78px); line-height:1.12; letter-spacing:-.035em; margin:0 0 clamp(20px,4vh,40px); color:#fae8c3; }
+.menu-choices { display:grid; gap:12px; }
+.menu-choices button { position:relative; display:grid; gap:3px; width:100%; padding:16px 44px 16px 20px; min-height:76px; text-align:left; background:#0e222bed; color:#f5ebd7; border:1px solid #ad99735e; border-radius:8px; }
+.menu-choices button::after { content:'›'; position:absolute; right:18px; top:50%; transform:translateY(-50%); font-size:27px; color:#e9ca91; }
+.menu-choices button:hover,.menu-choices button:focus-visible { background:#30403b; border-color:#e0be7d; }
+.menu-choices strong { font-size:clamp(18px,2.5vw,23px); }
+.menu-choices span { font-size:13px; font-weight:400; color:#becacc; }
+.menu-back { margin-bottom:18px; padding:6px 0; background:transparent; border:0; color:#e1c795; }
+body.choosing-mode #unlock-audio,body.choosing-mode #ui,body.choosing-mode #coach,body.choosing-mode #storyUI,body.choosing-mode #storyRestore,body.choosing-mode #exitClean { display:none !important; }
+body.choosing-mode #stage { position:absolute; inset:0; width:100%; height:100%; }
+body.choosing-mode #game { width:100%; height:100%; object-fit:cover; }
+#brand,.story-brand { background:transparent; border:0; padding:0; text-align:left; }
+@media(max-width:540px) { #launcher { align-items:end; background:linear-gradient(0deg,#0b1922 0%,#10222bed 28%,#13252c70 64%,#15242a10); } .menu-content { padding-bottom:max(32px,env(safe-area-inset-bottom)); } }
+#launcher { isolation:isolate; }
+#menuArtwork { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; pointer-events:none; }
+#launcher::before { content:''; position:fixed; inset:0; z-index:-1; background:inherit; pointer-events:none; }

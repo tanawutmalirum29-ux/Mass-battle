@@ -8,7 +8,7 @@ vm.runInContext(readFileSync(new URL('../game/js/story-film.js',import.meta.url)
 const {STORY_FILM,CinematicStory,filmInternals}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
-const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull']);
+const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect']);
 
 test('the complete five-minute film has twelve adjacent scenes and a distinct named cast',()=>{
   assert.equal(STORY_FILM.duration,300);
@@ -183,4 +183,24 @@ test('authored blocking keeps bodies and wagons separated throughout the film',(
       assert.ok(guide.moving&&child.moving);
     }
   }
+});
+
+test('palace card, ration work and camp gestures follow the same clock after a seek',()=>{
+  const film=new CinematicStory();
+  assert.equal(film.sample(20).locationCard.text,'พระราชวัง');
+  assert.equal(film.sample(22).locationCard,null);
+  const guard=t=>actor(film.sample(t),'store-guard');
+  assert.ok(guard(46).moving && guard(46).gear.shield===1);
+  assert.ok(guard(48.5).gear.sword<1 && guard(48.5).gear.sword>0);
+  assert.ok(guard(49.25).gear.shield<1 && guard(49.25).gear.shield>0);
+  assert.ok(film.sample(49).looseSack);
+  assert.equal(film.sample(50).looseSack,null);
+  assert.equal(guard(51).action,'pickup');
+  assert.deepEqual(plain(guard(55).gear),{sword:0,shield:0});
+  assert.ok(guard(55).moving && guard(55).heldItem==='sack');
+  assert.equal(guard(60).action,'setdown');
+  assert.ok(film.sample(61).looseSack);
+  assert.equal(actor(film.sample(72),'woundedEnemy').action,'inspect');
+  assert.equal(actor(film.sample(85),'enemyCommander').action,'point');
+  assert.equal(actor(film.sample(91),'enemyCommander').action,'talk');
 });

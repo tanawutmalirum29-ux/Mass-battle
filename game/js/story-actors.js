@@ -52,10 +52,11 @@ function storyActorPose(actor,time) {
   const movement=actor.moving===true||(Number.isFinite(actor.speed)&&actor.speed>.03)||action==='walk'||action==='run';
   const running=movement&&(action==='run'||Number(actor.speed)>2.2);
   const backward=actor.backpedal===true||actor.backward===true;
-  const stride=running?1.78:1.12;
+  const stride=actor.stride || (running?1.78:1.12);
   const travel=Number.isFinite(actor.travel)?actor.travel:age*(running?3.1:1.28);
   const bodyScale=Number.isFinite(actor.scale)&&actor.scale>0?actor.scale:(actor.role==='child'?.62:1);
-  const cycle=travel/(stride*bodyScale);
+  const stagger=['enemy','soldier','guard'].includes(actor.role)?storyActorHash(actor.id)*.75:0;
+  const cycle=(Number.isFinite(actor.gaitCycles)?actor.gaitCycles:travel/stride)/bodyScale+stagger;
   const phase=cycle*Math.PI*2;
   const breath=Math.sin(time*1.7+offset)*.008;
   let hipHeight=.96+(movement?-Math.cos(phase*2)*(running?.045:.025)-.015:breath);
@@ -77,8 +78,20 @@ function storyActorPose(actor,time) {
   if(action==='work'&&!movement){hipHeight=.86;lean=.20;feet[0][0]=-.12;feet[1][0]=.20;}
   if(action==='pull'){lean=-.17;if(!movement){feet[0][0]=-.20;feet[1][0]=.24;}}
   if(action==='bow'&&!movement){lean=.26*Math.sin(Math.min(1,age/1.6)*Math.PI/2);dip=.10;}
-  const hip=[0,0,hipHeight],shoulderZ=hipHeight+.57-dip;
-  const shoulders=[[lean,-.285,shoulderZ],[lean,.285,shoulderZ]];
+  let lift=1,reach=0;
+  if(action==='pickup'||action==='setdown'){
+    const p=storyActorClamp(age/2,0,1),progress=action==='pickup'?p:1-p;
+    reach=storyActorEase(progress/.45);
+    lift=storyActorEase((progress-.45)/.55);
+    const crouch=reach*(1-lift);
+    hipHeight-=crouch*.52;lean+=crouch*.26;dip+=crouch*.08;
+  }
+  if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
+  const sway=movement?Math.sin(phase)*.035:0;
+  const hip=[0,sway,hipHeight],shoulderZ=hipHeight+.57-dip;
+  const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
+  const twist=movement?Math.sin(phase)*.047:0;
+  const shoulders=[[lean+twist,-.285+sway,shoulderZ],[lean-twist,.285+sway,shoulderZ]];
   const hands=[[lean-.02,-.34,hipHeight+.05],[lean-.02,.34,hipHeight+.05]];
   let headPitch=action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0;
   if(movement){
@@ -101,9 +114,11 @@ function storyActorPose(actor,time) {
     hands[0]=[.51,-.20,.54+Math.sin(age*2.1)*.025];hands[1]=[.47,.19,.48];
   }
   if(action==='carry'||actor.heldItem==='sack'||actor.heldItem==='box'){
-    hands[0]=[.42,-.30,hipHeight+.20];hands[1]=[.42,.30,hipHeight+.20];
-    lean=.035;
+    const contact=action==='pickup'||action==='setdown'?reach:1;
+    hands[0]=storyActorMix(hands[0],[cargo[0],-.24,cargo[2]+.02],contact);
+    hands[1]=storyActorMix(hands[1],[cargo[0],.24,cargo[2]+.02],contact);
   }
+  if(action==='inspect'){hands[0]=[.48,-.12,.64];hands[1]=[.43,.18,.68];headPitch=.32;}
   if(action==='pull'){
     const force=Math.sin(age*3)*.04;
     hands[0]=[.64+force,-.16,hipHeight+.27];hands[1]=[.64+force,.16,hipHeight+.27];
@@ -114,7 +129,8 @@ function storyActorPose(actor,time) {
     hands[0]=[.42,-.18,workHeight+stroke*.30];hands[1]=[.49,.18,workHeight-.04];
   }
   if(action==='shield'){
-    hands[1]=[lean+.50,.28,hipHeight+.33];hands[0]=[lean+.13,-.36,hipHeight+.37];
+    hands[1]=storyActorMix(hands[1],[lean+.50,.28,hipHeight+.33],actor.gear?.shield??1);
+    hands[0]=storyActorMix(hands[0],[lean+.13,-.36,hipHeight+.37],actor.gear?.sword??1);
   }
   if(action==='attack'){
     // Anticipation -> contact -> recovery: weight transfer accompanies the arm.
@@ -136,16 +152,46 @@ function storyActorPose(actor,time) {
     const handZ=(Math.max(Number(actor.z)||0,Number(partner.z)||0)+1.45*Math.min(ownScale,otherScale)-(Number(actor.z)||0))/ownScale;
     hands[handY<0?0:1]=[handX,handY,handZ];
   }
-  const result={hip,feet,lean,shoulderZ,shoulders,hands,headPitch,movement,running,phase,action,age,offset};
+  const result={hip,feet,lean,shoulderZ,shoulders,hands,cargo,headPitch,movement,running,phase,action,age,offset};
   if(actor.previousAction&&actor.previousAction!==action&&age<.28){
     const previous=storyActorPose({...actor,action:actor.previousAction,
       actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null},time);
     const blend=storyActorEase(age/.28);
-    for(const key of ['hip'])result[key]=storyActorMix(previous[key],result[key],blend);
+    result.hip=storyActorMix(previous.hip,result.hip,blend);
     for(const key of ['feet','shoulders','hands'])result[key]=result[key].map((p,i)=>storyActorMix(previous[key][i],p,blend));
     for(const key of ['lean','shoulderZ','headPitch'])result[key]=previous[key]+(result[key]-previous[key])*blend;
   }
   return result;
+}
+
+// The same bag sits on the ground and in the actor's hands across each handoff.
+function drawStorySupplyBag(mesh,center,scale=1) {
+  const [x,y,z]=center,at=h=>[x,y,z+h*scale];
+  const sections=[[-.30,.13],[-.22,.25],[.01,.29],[.22,.21],[.27,.075],[.34,.10]];
+  for(let i=1;i<sections.length;i++){
+    const [a,r]=sections[i-1],[b,s]=sections[i];
+    mesh.cylinder(at(a),at(b),r*scale,i===4?'#94704c':'#cdb183',7,s*scale);
+  }
+}
+
+function storyGearPose(actor,pose) {
+  const drawn=pose.action==='shield'||pose.action==='attack'?1:0;
+  const {sword,shield}=actor.gear || {sword:drawn,shield:drawn};
+  const mouth=[.02,-.31,pose.hip[2]+.10],end=[-.31,-.35,pose.hip[2]-.53];
+  const axis=storyActorUnit(end.map((v,i)=>v-mouth[i]));
+  const extraction=storyActorEase((sword-.18)/.49),swing=storyActorEase((sword-.67)/.33);
+  const handle=storyActorMix(storyActorAdd(mouth,storyActorScale(axis,-(.04+.68*extraction))),pose.hands[0],swing);
+  const bladeDirection=storyActorUnit(storyActorMix(axis,pose.action==='attack'?[.8,0,.6]:[.25,0,-.97],swing));
+  pose.hands[0]=storyActorMix(pose.hands[0],handle,storyActorEase(sword/.18));
+
+  const angle=(1-shield)*Math.PI,arc=Math.sin(angle),normal=[Math.cos(angle),arc,0];
+  const cloak=actor.role==='commander'||actor.role==='enemy-commander';
+  const parked=[pose.lean*.75-(cloak?.32:.15),0,pose.shoulderZ-.25];
+  const grip=storyActorMix(parked,pose.hands[1],shield);
+  grip[1]+=.52*arc;grip[2]+=.21*arc;
+  pose.hands[1]=storyActorMix(pose.hands[1],grip,storyActorEase(shield/.20));
+  return {mouth,end,handle,axis:bladeDirection,length:.72*extraction,shield,
+    center:storyActorAdd(grip,storyActorScale(normal,.065+.055*shield)),normal};
 }
 
 function drawStoryActors(mesh,actors,time=0) {
@@ -181,6 +227,7 @@ function drawStoryActor(mesh,actor,time) {
   const heading=Number.isFinite(actor.heading)?actor.heading:0,c=Math.cos(heading),s=Math.sin(heading);
   const root=[actor.x,actor.y,Number(actor.z)||0];
   const pose=storyActorPose(actor,time),{hip,feet,lean,shoulderZ,shoulders,hands}=pose;
+  const gear=warrior&&role!=='archer'?storyGearPose(actor,pose):null;
   function point(p){return [root[0]+(p[0]*c-p[1]*s)*scale,root[1]+(p[0]*s+p[1]*c)*scale,root[2]+p[2]*scale];}
   function face(points,color){
     const p=points.map(point);
@@ -228,7 +275,7 @@ function drawStoryActor(mesh,actor,time) {
   // It is explicitly chosen by the camera renderer and does not alter the cast.
   if(actor.detail===0){
     for(let side=0;side<2;side++){
-      const top=[0,side===0?-.145:.145,hip[2]],ankle=feet[side];
+      const top=[0,hip[1]+(side===0?-.145:.145),hip[2]],ankle=feet[side];
       const knee=storyActorJoint(top,ankle,.445,.455,[1,0,0]);
       tube(top,knee,.12,palette.dark,.10,3);tube(knee,ankle,.09,leather,.075,3);
       box([ankle[0]+.055,ankle[1],ankle[2]-.02],[.27,.17,.14],leather);
@@ -245,17 +292,8 @@ function drawStoryActor(mesh,actor,time) {
       loft([[head[2]+.18,.19,.19,head[0]],[head[2]+.31,.19,.19,head[0]]],gold,5);
       panel([[lean-.19,-.31,shoulderZ],[lean-.19,.31,shoulderZ],[-.38,.38,.37],[-.38,-.38,.37]],palette.dark);
     }else if(officer)panel([[lean-.19,-.30,shoulderZ],[lean-.19,.30,shoulderZ],[-.38,.34,.44],[-.38,-.34,.44]],palette.cloth);
-    if(warrior){
-      if(['carry','kneel','pull','talk','point','wave','bow'].includes(pose.action)){
-        tube([-.16,-.29,hip[2]+.08],[-.32,-.31,hip[2]-.61],.04,leather,.035,3);
-      }else{
-        const h=hands[0],raised=pose.action==='attack',tip=[h[0]+(raised?.60:.22),h[1],h[2]+(raised?.46:-.69)];
-        tube(h,tip,.027,'#d2dbd8',.012,3);
-        const sh=hands[1],x=sh[0]+.07,y=sh[1],z=sh[2];
-        panel([[x,y-.24,z+.28],[x,y+.24,z+.28],[x+.045,y+.20,z-.14],[x+.07,y,z-.35],[x+.045,y-.20,z-.14]],palette.cloth);
-      }
-    }
-    if(actor.heldItem==='sack'||actor.heldItem==='box')oval([.44,0,hip[2]+.17],[.27,.29,.29],'#cdb183',5);
+    if(gear)drawKit(true);
+    drawCargo();
     return;
   }
 
@@ -271,7 +309,7 @@ function drawStoryActor(mesh,actor,time) {
   // Feet remain tied to gait contacts. Knees bend rather than pivoting whole legs.
   for(let side=0;side<2;side++){
     const lateral=side===0?-.145:.145;
-    const top=[hip[0],lateral,hip[2]],ankle=feet[side];
+    const top=[hip[0],hip[1]+lateral,hip[2]],ankle=feet[side];
     const knee=storyActorJoint(top,ankle,.445,.455,[1,0,0]);
     if(pose.action==='kneel'&&!pose.movement&&side===0)knee[2]=.13;
     tube(top,knee,warrior?.13:.12,palette.dark,.105);
@@ -434,34 +472,49 @@ function drawStoryActor(mesh,actor,time) {
     }
   }
 
-  function sword(hand,raised){
-    const tip=[hand[0]+(raised?.60:.25),hand[1],hand[2]+(raised?.46:-.76)];
-    const base=[hand[0]+.045,hand[1],hand[2]-.01];
-    const d=storyActorUnit(tip.map((v,i)=>v-base[i]));
-    const cross=[0,.065,0],middle=storyActorMix(base,tip,.48);
-    face([base,storyActorAdd(middle,cross),tip], '#d2dbd8');
-    face([base,tip,storyActorAdd(middle,storyActorScale(cross,-1))],iron);
-    tube([hand[0],hand[1]-.13,hand[2]],[hand[0],hand[1]+.13,hand[2]],.025,gold,.025,5);
-    tube(storyActorAdd(hand,storyActorScale(d,-.13)),hand,.035,leather,.035,5);
-  }
-  function shield(hand){
-    const x=hand[0]+.09,y=hand[1],z=hand[2];
-    const rim=[[x,y-.26,z+.29],[x+.035,y,z+.35],[x,y+.26,z+.29],[x+.01,y+.23,z-.14],[x+.05,y,z-.39],[x+.01,y-.23,z-.14]];
+  function drawKit(simple){
+    const {mouth,end,handle,axis,length,center,normal}=gear;
+    const count=simple?4:6;
+    tube(mouth,end,.059,leather,.035,count);
+    tube(mouth,storyActorMix(mouth,end,.10),.064,gold,.058,count);
+    const pommel=storyActorAdd(handle,storyActorScale(axis,-.15));
+    tube(pommel,handle,.04,leather,.04,count);
+    tube([handle[0],handle[1]-.11,handle[2]],[handle[0],handle[1]+.11,handle[2]],.025,gold,.025,count);
+    if(length>.002){
+      const tip=storyActorAdd(handle,storyActorScale(axis,length));
+      const middle=storyActorMix(handle,tip,.40),edge=[0,.043,0];
+      face([handle,storyActorAdd(middle,edge),tip],'#e0e4db');
+      face([handle,tip,storyActorAdd(middle,storyActorScale(edge,-1))],iron);
+    }
+    const pointOnShield=(side,up,depth=0)=>[center[0]-side*normal[1]+depth*normal[0],
+      center[1]+side*normal[0]+depth*normal[1],center[2]+up];
+    const outline=[[-.25,.27],[0,.35],[.25,.27],[.22,-.12],[0,-.38],[-.22,-.12]];
+    const rear=outline.map(([x,y])=>pointOnShield(x,y,-.045));
+    const rim=outline.map(([x,y])=>pointOnShield(x,y));
+    face(rear,leather);
+    for(let i=0;i<rim.length;i++){
+      const j=(i+1)%rim.length;
+      face([rear[i],rear[j],rim[j],rim[i]],gold);
+    }
     face(rim,gold);
-    face([[x+.03,y-.21,z+.25],[x+.06,y,z+.30],[x+.03,y+.21,z+.25],[x+.04,y+.18,z-.13],[x+.075,y,z-.32],[x+.04,y-.18,z-.13]],palette.cloth);
-    tube([x+.07,y,z+.24],[x+.07,y,z-.20],.018,gold,.018,4);
-    tube([x+.065,y-.17,z+.08],[x+.065,y+.17,z+.08],.018,gold,.018,4);
-    oval([x+.085,y,z+.06],[.045,.063,.063],iron,5);
-  }
-  if(warrior&&role!=='archer'){
-    const weaponRaised=pose.action==='attack';
-    if(['carry','kneel','pull','talk','point','wave','bow'].includes(pose.action)){
-      tube([-.16,-.29,hip[2]+.08],[-.32,-.31,hip[2]-.61],.04,leather,.035,5);
-    } else {
-      sword(hands[0],weaponRaised);
-      if(role!=='enemyCommander'||pose.action==='shield')shield(hands[1]);
+    face(outline.map(([x,y])=>pointOnShield(.88*x,.88*y,.018)),palette.cloth);
+    tube(pointOnShield(0,-.17,.028),pointOnShield(0,.23,.028),.019,gold,.019,count);
+    if(!simple){
+      tube(pointOnShield(-.17,.07,.03),pointOnShield(.17,.07,.03),.018,gold,.018,5);
+      tube(pointOnShield(0,.065,.03),pointOnShield(0,.065,.09),.062,iron,.043,6);
+    }
+    if(gear.shield<1){
+      tube([pose.lean+.15,-.19,shoulderZ-.03],[.22,.20,hip[2]+.10],.03,leather,.03,count);
+      const shoulder=[pose.lean-.12,-.18,shoulderZ+.025];
+      tube(shoulder,[pose.lean+.15,-.19,shoulderZ-.03],.03,leather,.03,count);
+      if(gear.shield<.05)tube(shoulder,pointOnShield(-.15,.18,-.05),.035,leather,.035,count);
     }
   }
+  function drawCargo(){
+    if(actor.heldItem==='sack')drawStorySupplyBag(mesh,point(pose.cargo),scale);
+    if(actor.heldItem==='box')box(pose.cargo,[.44,.53,.44],'#ab8559');
+  }
+  if(gear)drawKit(false);
   if(role==='archer'){
     const h=hands[1],top=[h[0]+.08,h[1],h[2]+.45],bottom=[h[0]+.08,h[1],h[2]-.45];
     tube(top,[h[0]-.12,h[1],h[2]],.025,'#9d7550',.029,5);
@@ -470,15 +523,7 @@ function drawStoryActor(mesh,actor,time) {
     tube([-.24,.20,hip[2]+.02],[-.28,.20,shoulderZ+.15],.105,leather,.10,5);
     if(detail)for(let k=0;k<3;k++)tube([-.28+k*.03,.20,shoulderZ+.10],[-.30+k*.03,.20,shoulderZ+.32],.012,'#d6bd8b',.012,3);
   }
-  if(actor.heldItem==='sack'||actor.heldItem==='box'){
-    const boxItem=actor.heldItem==='box';
-    if(boxItem)box([.46,0,hip[2]+.20],[.44,.53,.44],'#ab8559');
-    else{
-      oval([.45,0,hip[2]+.18],[.27,.30,.29],'#cdb183',8);
-      tube([.44,-.25,hip[2]+.33],[.44,.25,hip[2]+.33],.018,'#7f6848',.018,4);
-      oval([.45,0,hip[2]+.46],[.10,.10,.06],'#b49366',5);
-    }
-  }
+  drawCargo();
   if(role==='king'){
     const hand=hands[1];
     const low=[hand[0]-.03,hand[1],Math.max(.12,hand[2]-.72)];

@@ -328,6 +328,16 @@ function buildStorySet(mesh) {
     for(const yy of [-4,4])mesh.cylinder([x-3.2,y,3.3],[x-4,y+yy,.03],.025,'#c2af81',4);
     storyStageBarrel(mesh,x+3.8,y,0,.8);
   }
+  // An open ration tub: slatted sides, a visible bottom and the last few grains.
+  const tubX=-3.6,tubY=-86.25;
+  mesh.cylinder([tubX,tubY,.05],[tubX,tubY,.11],.47,'#725637',12);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+    const rim=(angle,r,z)=>[tubX+Math.cos(angle)*r,tubY+Math.sin(angle)*r,z];
+    mesh.quad(rim(a,.46,.08),rim(b,.46,.08),rim(b,.53,.54),rim(a,.53,.54),i%2?'#9a764c':'#89683f');
+    mesh.cylinder(rim(a,.52,.44),rim(b,.52,.44),.025,'#515955',4);
+  }
+  for(let i=0;i<5;i++) mesh.ellipsoid(tubX+.1*Math.cos(i*2),tubY+.12*Math.sin(i*2),.15,.042,.036,.03,'#dfc18a',5);
   for(let k=0;k<9;k++) {
     const a=k*Math.PI*2/9;
     mesh.ellipsoid(17+Math.cos(a),-80+Math.sin(a),.2,.32,.28,.22,'#889084',6);
@@ -418,6 +428,7 @@ function drawStorySetMotion(mesh,frame) {
     if(half>.05)mesh.box(0,-28.25,zz,half*2,.18,.14,'#596d66');
   }
   for(const [x,y,z]of STORY_SET_FLAGS)drawStoryStandard(mesh,x,y,z,time,y<-50);
+  if(frame.looseSack)drawStorySupplyBag(mesh,[...frame.looseSack,.31]);
   drawStoryCart(mesh,frame.cart,time);
   drawStoryCart(mesh,frame.supplyCart,time);
   // The obstruction named by the screenplay has a visible contact point.

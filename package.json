@@ -1,8 +1,8 @@
 {
   "name": "mass-battle-simverse",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
-  "description": "Directed Thai cinematic story with a fully staged medieval city, original characters, subtitles and SimVerse recording",
+  "description": "Army placement, simulated battles and a Thai film library for SimVerse",
   "scripts": {
     "art": "node scripts/bake-characters.mjs",
     "check": "node scripts/check.mjs",

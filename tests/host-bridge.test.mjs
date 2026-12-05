@@ -38,7 +38,7 @@ async function inlineGame(bridge, origin) {
   return html.replace('<head>', () => `<head><script>${boot.replace(/<\/script/gi, '<\\/script')}</script>`);
 }
 
-test('actual Studio bridge accepts film controls and records restart/current-scene lifecycles in an opaque iframe', {
+test('actual Studio bridge switches between exact army placement and film controls and records restart/current-scene lifecycles in an opaque iframe', {
   skip: !bridgeFile,
   timeout: 90000
 }, async t => {
@@ -67,7 +67,7 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     });
     document.querySelector('iframe').srcdoc = source;
   }, html);
-  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.some(control => control.id === 'storyStatus')));
+  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.some(control => control.id === 'workspace')));
   const frame = page.frames().find(frame => frame.parentFrame());
   assert.ok(frame);
   const send = payload => page.evaluate(payload => {
@@ -82,6 +82,19 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     assert.equal(result.ok, true, `${id}: ${result.message || 'command failed'}`);
     return result;
   };
+  await send({type:'host-ui',enabled:true});
+  await frame.waitForFunction(()=>document.body.classList.contains('studio-hosted'));
+  await command('workspace','battle');
+  await command('clear',null); await command('team','0'); await command('unit','1');
+  await command('amount',10); await command('deploy',null);
+  await frame.locator('#game').click({position:{x:300,y:250}});
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,0]);
+  await command('team','1'); await command('amount',7);
+  await frame.locator('#game').click({position:{x:520,y:260}});
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,7]);
+  await command('undo',null);
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,0]);
+  await command('workspace','gate-of-dawn');
   const initial = await frame.evaluate(() => ({
     count: storyPlayer.frame.actors.length, time: storyPlayer.film.time,
     actors: JSON.stringify(storyPlayer.frame.actors), stream: battleAudio.capture.stream.id
@@ -98,7 +111,7 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     assert.ok(ids.includes(id), 'Actual SDK exposes story control ' + id);
   }
   assert.ok(!ids.some(id => /^(?:army|preset|generate|deploy|formation|view3D)/.test(id)),
-    'The film host surface does not offer the removed army experience');
+    'The film host surface shows controls for the selected film');
 
   await send({ type: 'host-ui', enabled: true });
   await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));

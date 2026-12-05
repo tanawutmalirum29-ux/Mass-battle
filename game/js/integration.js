@@ -4,8 +4,11 @@
 // SDK v9 has no recording-stop/cancel callback; never use it as an input lock.
 let recordingPrepared = false;
 let registeredWithSDK = false;
+let studioControls = null;
+let legacyStudio = false;
 
 function recordingPrepare() {
+  if (menuPage) throw Error('เลือกสนามรบหรือภาพยนตร์ก่อนบันทึก');
   if (typeof filmMode !== 'undefined' && filmMode) {
     resetStoryFilm();
     setCaptureClean(true);
@@ -30,6 +33,7 @@ function recordingPrepare() {
 }
 
 function recordingLaunch() {
+  if (menuPage) throw Error('เลือกสนามรบหรือภาพยนตร์ก่อนบันทึก');
   // Current-scene resume keeps the simulation, camera and intro progress.
   // A prepared restart (including a cancelled preparation) starts only once.
   recordingPrepared = false;
@@ -60,8 +64,7 @@ function battleStatus() {
   return running ? 'กำลังรบ' : started ? 'หยุดชั่วคราว' : 'จัดกองทัพ';
 }
 
-function buildSceneControls() {
-  if (typeof filmMode !== 'undefined' && filmMode) return buildStorySceneControls();
+function buildBattleSceneControls() {
   const groups = {
     camera: '01 · กล้อง 2D/3D', battle: '02 · การรบ',
     blue: '03 · จัดทัพน้ำเงิน', red: '04 · จัดทัพแดง',
@@ -200,21 +203,34 @@ function buildSceneControls() {
   return controls;
 }
 
-function registerLegacy(sdk, controls) {
-  // SDK v2–6 understands a small set of non-status controls and keeps local UI.
-  const legacyIDs = new Set(['start', 'pause', 'restart', 'clear', 'speed', 'resolution', 'seed', 'auto', 'fit', 'hud', 'numbers', 'intro', 'outro', 'introLength', 'order0', 'order1']);
-  sdk.register({
-    canvas, ...audioRegistration(),
-    recording: { prepareRestart: recordingPrepare, launch: recordingLaunch },
-    scene: { controls: controls.filter(control => legacyIDs.has(control.id)).map(({ group, disabled, ...control }) => control) }
-  });
+function buildSceneControls() {
+  const workspace = { id:'workspace', group:'00 · Mass Battle', label:'เลือกโหมดหรือภาพยนตร์', kind:'select',
+    options:[{value:'home',label:'หน้าแรก'},{value:'battle',label:'จัดทัพและสู้รบ'},
+      {value:'films',label:'เลือกภาพยนตร์'}, ...filmLibrary.map(({story})=>({value:story.id,label:story.title}))],
+    read:()=>menuPage || (filmMode ? storyPlayer.story.id : 'battle'), apply:selectWorkspace, lockDuringRecording:true };
+  const controls=menuPage ? [] : filmMode ? buildStorySceneControls() : buildBattleSceneControls();
+  if (controls.length >= 96) throw Error('Scene controls exceed the SimVerse SDK limit');
+  return [workspace,...controls];
+}
+
+function refreshStudioControls() {
+  if (!studioControls) return;
+  let controls=buildSceneControls();
+  if (legacyStudio) {
+    const ids=new Set(['workspace','start','pause','restart','clear','speed','resolution','seed','auto','fit','hud','numbers','intro','outro','introLength','order0','order1','chapter']);
+    controls=controls.filter(c=>ids.has(c.id)).map(({group,disabled,...control})=>control);
+  }
+  // Studio reads this same array after each command, including a mode change.
+  studioControls.splice(0,studioControls.length,...controls);
 }
 
 function register() {
   const sdk = window.SimVerse;
   if (!sdk || typeof sdk.register !== 'function' || registeredWithSDK) return;
-  const controls = buildSceneControls();
-  if (Number.isFinite(Number(sdk.version)) && Number(sdk.version) >= 7) {
+  legacyStudio = !(Number(sdk.version) >= 7);
+  studioControls = [];
+  refreshStudioControls();
+  if (!legacyStudio) {
     sdk.register({
       canvas, ...audioRegistration(),
       recording: { prepareRestart: recordingPrepare, launch: recordingLaunch },
@@ -223,11 +239,12 @@ function register() {
           // Visibility only. Do not touch the simulation, pointer mode or audio.
           document.body.classList.toggle('studio-hosted', enabled === true);
         },
-        controls
+        controls:studioControls
       }
     });
   } else {
-    registerLegacy(sdk, controls);
+    sdk.register({canvas, ...audioRegistration(),
+      recording:{prepareRestart:recordingPrepare,launch:recordingLaunch}, scene:{controls:studioControls}});
   }
   registeredWithSDK = true;
 }

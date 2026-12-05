@@ -96,3 +96,20 @@ test('all film roles and context actions produce finite geometry at both detail 
     assert.deepEqual(mesh.invalid,[],`${role}/${action}/detail ${detail} contains non-finite geometry`);
   }
 });
+
+test('the lifting hands meet the bag and kit moves continuously between its attachment points',()=>{
+  const make=(action,age)=>storyActorPose({id:'store-guard',role:'soldier',action,heldItem:'sack',actionTime:age},age);
+  const ground=make('pickup',.9),carried=make('pickup',2),down=make('setdown',2);
+  assert.equal(ground.cargo[2],.31);assert.equal(down.cargo[2],.31);
+  assert.ok(carried.cargo[2]>1 && ground.hip[2]<.55);
+  for(const p of [ground,carried])for(const hand of p.hands){
+    assert.equal(hand[0],p.cargo[0]);assert.ok(Math.abs(hand[1])<.30);assert.ok(Math.abs(hand[2]-p.cargo[2])<.03);
+  }
+  const kit=n=>context.storyGearPose({role:'soldier',gear:{sword:n,shield:n}},storyActorPose({id:'a',action:'idle'},0));
+  assert.equal(kit(0).length,0);assert.ok(kit(1).length>.6);
+  assert.ok(kit(0).center[0]<0 && kit(1).center[0]>0);
+  for(let i=1;i<=20;i++)for(const key of ['center','handle']){
+    const a=kit((i-1)/20)[key],b=kit(i/20)[key];
+    assert.ok(Math.hypot(...a.map((x,j)=>x-b[j]))<.23,'no teleport during the transfer');
+  }
+});

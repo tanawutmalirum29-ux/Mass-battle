@@ -42,14 +42,7 @@ async function open(t, viewport = { width: 1280, height: 800 }, touch = false) {
   page.on('pageerror', error => errors.push(error.message));
   t.after(() => assert.deepEqual(errors, [], 'No uncaught browser errors'));
   await page.goto(base + '/game/');
-  // The public entry is now the film. Exercise the retained simulator through
-  // its internal preset API so its regression coverage remains meaningful.
-  await page.waitForFunction(() => typeof storyPlayer !== 'undefined' && filmMode);
-  await page.evaluate(({width,height}) => {
-    preset(2);
-    if(height>width)setResolution('1080x1920');
-    else if(width===height)setResolution('1080x1080');
-  },viewport);
+  await page.getByRole('button',{name:/จัดทัพและสู้รบ/}).click();
   await page.waitForFunction(() => typeof sim !== 'undefined' && sim.n === 200);
   return page;
 }
@@ -179,7 +172,8 @@ test('single-file build opens offline with no runtime network dependencies', { t
   page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
   const manifest = JSON.parse(await readFile(join(root, 'simverse.game.json'), 'utf8'));
   await page.goto(pathToFileURL(join(root, 'dist', `Mass-Battle-SimVerse-v${manifest.version}.html`)).href);
-  await page.waitForFunction(() => typeof storyPlayer !== 'undefined' && filmMode);
+  await page.locator('#openLibrary').click();
+  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
   await page.locator('#storyPlay').click();
   await page.waitForFunction(() => storyPlayer.film.time > .1);
   assert.deepEqual(errors, []);
