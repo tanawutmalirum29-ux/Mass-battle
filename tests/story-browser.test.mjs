@@ -41,6 +41,7 @@ async function chooseFilm(page){
 test('film is reachable by its Thai title and keeps the battle editor off screen on mobile',{timeout:45000},async t=>{
   for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390],[568,320]]) {
     const page=await open(t,{viewport:{width,height}});
+    assert.match(await page.locator('#filmChoices').textContent(),/31 ฉากตามมุมกล้อง/,'The library and player use the same scene definition');
     assert.equal(await page.title(),'ประตูแห่งรุ่งอรุณ · Mass Battle');
     assert.deepEqual(await page.evaluate(()=>[canvas.width,canvas.height,storyPlayer.film.time,running]),[1920,1080,0,false]);
     assert.equal(await page.locator('#panel').isVisible(),false);

@@ -1,6 +1,6 @@
 'use strict';
 
-const filmLibrary = [{ story: STORY_FILM, create: () => new CinematicStory() }];
+const filmLibrary = [{ story: STORY_FILM, shots: FILM_SHOTS, create: () => new CinematicStory() }];
 let battlePlayback;
 let filmResolution = '1920x1080';
 let filmSpeed = 1;
@@ -9,12 +9,12 @@ function setupLauncher() {
   $('openBattle').onclick = () => selectWorkspace('battle');
   $('openLibrary').onclick = () => selectWorkspace('films');
   $('libraryBack').onclick = () => selectWorkspace('home');
-  for (const {story} of filmLibrary) {
+  for (const {story,shots} of filmLibrary) {
     const card = storyElement('button');
     card.type = 'button';
     card.dataset.film = story.id;
     card.append(storyElement('strong', null, story.title),
-      storyElement('span', null, `${storyTimeLabel(story.duration)} นาที · ${story.scenes.length} ฉาก`));
+      storyElement('span', null, `${storyTimeLabel(story.duration)} นาที · ${shots.length} ฉากตามมุมกล้อง`));
     card.onclick = () => selectWorkspace(story.id);
     $('filmChoices').append(card);
   }
