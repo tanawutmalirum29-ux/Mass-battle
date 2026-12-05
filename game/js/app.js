@@ -26,7 +26,7 @@ function setResolution(value) {
   $('resolution').value = value;
   // Keep the same world, camera subject, phase and seed when reframing.
   const ratio = Math.min(viewW() / previousView.width, viewH() / previousView.height);
-  cam.z = clamp(cam.z * ratio, .05, 6);
+  if (!filmMode) cam.z = clamp(cam.z * ratio, .05, 6);
   if (intro) {
     intro.from.z *= ratio;
     intro.end.z *= ratio;
@@ -64,6 +64,7 @@ let storySelected = false;
 // The authored film has its own clock. The battle simulator stays isolated so
 // random combat can never change a character's blocking or the film's ending.
 let filmMode = false;
+let menuPage = 'home';
 let running = false,
   started = false,
   speed = 1,
@@ -372,7 +373,7 @@ function deploy(t, k, n, x, y, shape) {
   notify(`${fmt(n)} ${TYPES[k].name} · ${t ? 'ทัพแดง' : 'ทัพน้ำเงิน'} พร้อมแล้ว`);
 }
 function preset(i) {
-  if (filmMode) leaveStoryFilm();
+  if (filmMode) selectWorkspace('battle');
   storySelected = false;
   let p = PRESETS[i];
   for (let t = 0; t < 2; t++) {
@@ -405,7 +406,7 @@ function preset(i) {
   notify(p[0] + ' · พร้อมรบ');
 }
 function selectDeathGate() {
-  if (filmMode) leaveStoryFilm();
+  if (filmMode) selectWorkspace('battle');
   storySelected = true;
   manualPlacements=0;
   const c=DEATH_GATE;
@@ -767,6 +768,7 @@ function updateBattleAudio() {
   });
 }
 function loop(now) {
+  if (menuPage) { requestAnimationFrame(loop); return; }
   let raw = last ? (now - last) / 1000 : 0,
     dt = Math.min(.12, raw);
   last = now;
@@ -890,7 +892,7 @@ function zoom(f, p = {
   x: viewW() / 2,
   y: viewH() / 2
 }) {
-  if (filmMode) return;
+  if (filmMode || menuPage) return;
   if(displayMode==='3d' && battle3D){battle3D.zoom(f);updateButtons();return;}
   let q = world(p);
   if(auto){auto2DHoldUntil=performance.now()+1850;auto2DReturnPending=true;}
@@ -912,7 +914,7 @@ canvas.addEventListener('wheel', e => {
   passive: false
 });
 canvas.addEventListener('pointerdown', e => {
-  if (filmMode) return;
+  if (filmMode || menuPage) return;
   if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
   let p = canvasPoint(e);
   if (p.x < 0 || p.x > viewW() || p.y < 0 || p.y > viewH()) return;
@@ -946,7 +948,7 @@ canvas.addEventListener('pointerdown', e => {
   };
 });
 canvas.addEventListener('pointermove', e => {
-  if (filmMode) return;
+  if (filmMode || menuPage) return;
   if (!pointers.has(e.pointerId)) return;
   let p = canvasPoint(e);
   pointers.set(e.pointerId, p);
@@ -989,7 +991,7 @@ canvas.addEventListener('pointermove', e => {
   brush.p = p;
 });
 function endPointer(e) {
-  if (filmMode) return;
+  if (filmMode || menuPage) return;
   if(displayMode==='3d'&&battle3D&&brush&&brush.id===e.pointerId&&!brush.moved&&brush.mode==='pan'&&e.type==='pointerup'&&started){
     const p=portrait()?{x:canvas.width-brush.p.y,y:brush.p.x}:brush.p;
     if(battle3D.selectAt(p.x,p.y)>=0){$('view3D').value='follow';updateButtons();}
@@ -1019,6 +1021,7 @@ function setCaptureClean(v) {
   }
 }
 window.addEventListener('keydown', e => {
+  if (menuPage) return;
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   let k = e.key.toLowerCase();
   if (k === ' ' && e.target.tagName === 'BUTTON') return;
@@ -1327,8 +1330,9 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<div id="brand">เนื้อเรื่อง<small>SIMVERSE · v3.0.0</small></div><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<button type="button" id="brand" aria-label="กลับหน้าแรก Mass Battle">‹ Mass Battle<small>SIMVERSE · v3.2.0</small></button><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
+  $('brand').onclick = () => selectWorkspace('home');
   top.append(show);
   show.textContent = 'ซ่อน UI';
   show.setAttribute('aria-label', 'ซ่อนหรือแสดงเมนู');

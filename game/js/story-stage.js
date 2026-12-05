@@ -158,15 +158,51 @@ function storyStageWall(mesh, x, y, length, vertical=false) {
   }
 }
 
-function storyStageTree(mesh, x, y, height, variant=0) {
+// One wind field drives the set, with a slow gust and a small travelling ripple.
+// It is sampled from screenplay time, never integrated from the last frame.
+function storyStageBreeze(x,y,time) {
+  return .70+.17*Math.sin(time*.63-x*.018+y*.011)+.09*Math.sin(time*1.37-x*.041-y*.027);
+}
+function storyStageTree(mesh, x, y, height, variant=0, canopy=true) {
   storyStageFloor(mesh,x+.3,y+.3,height*.68,height*.68,.016,'#526848');
   mesh.cylinder([x,y,0],[x+.18,y,height*.7],height*.055,'#725b41',6,height*.028);
+  if(canopy)drawStoryTreeCrown(mesh,x,y,height,variant,null);
+}
+function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
   const colours=['#647f4f','#728b50','#54744a'];
   for(let n=0;n<4;n++) {
     const a=n*2.4+variant, spread=height*.18;
-    const xx=x+Math.cos(a)*spread,yy=y+Math.sin(a)*spread,z=height*(.61+n*.078);
+    const weight=.52+n*.16;
+    const sway=time===null?0:height*.025*weight*(storyStageBreeze(x,y,time)-.48);
+    const flutter=time===null?0:Math.sin(time*1.8+n*.9+x*.11)*height*.003*weight;
+    const xx=x+Math.cos(a)*spread+sway,yy=y+Math.sin(a)*spread+sway*.48+flutter,z=height*(.61+n*.078);
     mesh.cylinder([x,y,height*.4],[xx,yy,z],.12,'#6c5940',5,.045);
     mesh.ellipsoid(xx,yy,z,height*.3,height*.26,height*.27,colours[(n+variant)%3],7);
+  }
+}
+const STORY_NEAR_TREES=[[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[15,-3,4.4],[-29,-22,4.2]];
+const STORY_MARKET_STALLS=[[-25,-3,'#ad6753'],[-25,4,'#d6b775'],[-13.5,3.3,'#5c8580'],[-13.8,-6.6,'#8b7393']];
+
+// The ridge and both sides remain tied to their poles. Only the centre of
+// the canvas and its hanging valance can billow, so nothing floats off a stall.
+function storyStageAwningPoint(x,y,time,u,v) {
+  const edge=Math.sin(Math.PI*u),span=Math.sin(Math.PI*v);
+  const wind=storyStageBreeze(x,y,time);
+  const ripple=Math.sin(time*2.0-u*6.2+v*2.4+x*.1);
+  return [x-2.1+4.2*u,y-1.2+1.9*v,
+    2.35+.60*v-edge*span*(.10-.045*wind)+edge*span*.025*ripple];
+}
+function drawStoryAwning(mesh,x,y,colour,time) {
+  for(let col=0;col<12;col++) {
+    const u=col/12,v=(col+1)/12,tint=col%2?'#dcd0a7':colour;
+    for(let row=0;row<3;row++) {
+      const a=row/3,b=(row+1)/3;
+      mesh.quad(storyStageAwningPoint(x,y,time,u,a),storyStageAwningPoint(x,y,time,v,a),
+        storyStageAwningPoint(x,y,time,v,b),storyStageAwningPoint(x,y,time,u,b),tint);
+    }
+    const hem=t=>[x-2.1+4.2*t,y-1.2-.055*Math.sin(time*2.5-t*5.8+x*.17)*Math.sin(Math.PI*t),
+      2.12+.025*Math.sin(time*2.5-t*5.8+x*.17)*Math.sin(Math.PI*t)];
+    mesh.quad(storyStageAwningPoint(x,y,time,u,0),storyStageAwningPoint(x,y,time,v,0),hem(v),hem(u),tint);
   }
 }
 function storyStageBarrel(mesh, x, y, z=0, scale=1) {
@@ -299,16 +335,11 @@ function buildStorySet(mesh) {
   }
   storyStageBarrel(mesh,28,9.8,0,.8);
   // Market stalls, food, a fountain and a cartwright's workbench.
-  for(const [x,y,colour] of [[-25,-3,'#ad6753'],[-25,4,'#d6b775'],[-13.5,3.3,'#5c8580'],[-13.8,-6.6,'#8b7393']]) {
+  for(const [x,y] of STORY_MARKET_STALLS) {
     mesh.box(x,y,0,3.7,1.7,.9,'#986b42');
     for(const xx of [-1.9,1.9])for(const yy of [-.9,.9])mesh.cylinder([x+xx,y+yy,0],[x+xx,y+yy,2.85],.08,'#75553a',5);
-    const roofA=[x-2.1,y-1.2,2.35],roofB=[x+2.1,y-1.2,2.35],roofC=[x+2.1,y+.7,2.95],roofD=[x-2.1,y+.7,2.95];
-    mesh.quad(roofA,roofB,roofC,roofD,colour);
-    for(let k=0;k<6;k++) {
-      const xx=x-1.72+k*.66;
-      mesh.quad([xx,y-1.2,2.35],[xx+.33,y-1.2,2.35],[xx+.33,y+.7,2.95],[xx,y+.7,2.95],'#dcd0a7');
-      mesh.quad([xx,y-1.2,2.35],[xx+.33,y-1.2,2.35],[xx+.33,y-1.2,2.12],[xx,y-1.2,2.12],colour);
-    }
+    for(const yy of [-1.2,.7])mesh.cylinder([x-2.1,y+yy,yy<0?2.35:2.95],
+      [x+2.1,y+yy,yy<0?2.35:2.95],.035,'#75553a',4);
     for(let k=0;k<12;k++)mesh.ellipsoid(x-1.3+(k%6)*.5,y-.4+Math.floor(k/6)*.6,1.1,.19,.18,.18,k%3?'#b58d46':'#ba6048',6);
   }
   mesh.cylinder([-19,-8,.02],[-19,-8,.32],1.4,'#b4b39b',12);
@@ -328,6 +359,16 @@ function buildStorySet(mesh) {
     for(const yy of [-4,4])mesh.cylinder([x-3.2,y,3.3],[x-4,y+yy,.03],.025,'#c2af81',4);
     storyStageBarrel(mesh,x+3.8,y,0,.8);
   }
+  // An open ration tub: slatted sides, a visible bottom and the last few grains.
+  const tubX=-3.6,tubY=-86.25;
+  mesh.cylinder([tubX,tubY,.05],[tubX,tubY,.11],.47,'#725637',12);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+    const rim=(angle,r,z)=>[tubX+Math.cos(angle)*r,tubY+Math.sin(angle)*r,z];
+    mesh.quad(rim(a,.46,.08),rim(b,.46,.08),rim(b,.53,.54),rim(a,.53,.54),i%2?'#9a764c':'#89683f');
+    mesh.cylinder(rim(a,.52,.44),rim(b,.52,.44),.025,'#515955',4);
+  }
+  for(let i=0;i<5;i++) mesh.ellipsoid(tubX+.1*Math.cos(i*2),tubY+.12*Math.sin(i*2),.15,.042,.036,.03,'#dfc18a',5);
   for(let k=0;k<9;k++) {
     const a=k*Math.PI*2/9;
     mesh.ellipsoid(17+Math.cos(a),-80+Math.sin(a),.2,.32,.28,.22,'#889084',6);
@@ -337,7 +378,7 @@ function buildStorySet(mesh) {
     const side=k%2?1:-1,x=side*(53+(k%5)*9),y=-104+(k*17)%176;
     storyStageTree(mesh,x,y,5.5+(k%4)*1.15,k%3);
   }
-  for(const [x,y,h] of [[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[15,-3,4.4],[-29,-22,4.2]])storyStageTree(mesh,x,y,h,1);
+  for(const [x,y,h] of STORY_NEAR_TREES)storyStageTree(mesh,x,y,h,1,false);
   for(let k=0;k<16;k++) {
     const a=k*Math.PI*2/16,x=Math.cos(a)*300,y=Math.sin(a)*315;
     mesh.ellipsoid(x,y,-13,108,83,36+(k%4)*10,k%2?'#6a8b80':'#729384',11);
@@ -352,14 +393,68 @@ const STORY_SET_FLAGS = [
 ];
 function drawStoryStandard(mesh,x,y,z,time,red=false) {
   const colour=red?'#a45648':'#477c85';
-  const left=z+3.9;
   for(let n=0;n<8;n++) {
     const u=n/8,v=(n+1)/8;
-    const wave=t=>Math.sin(t*6.7+time*1.8+x)*.15*t;
-    mesh.quad([x+u*2.15,y+wave(u),left],[x+v*2.15,y+wave(v),left-.07*v],
-      [x+v*2.15,y+wave(v),left-1.35-.12*v],[x+u*2.15,y+wave(u),left-1.35-.12*u],colour);
-    if(n===3||n===4)mesh.quad([x+u*2.15,y+wave(u)-.015,left-.22],[x+v*2.15,y+wave(v)-.015,left-.22],
-      [x+v*2.15,y+wave(v)-.015,left-1.12],[x+u*2.15,y+wave(u)-.015,left-1.12],'#d5c08c');
+    for(let row=0;row<3;row++) {
+      const a=row/3,b=(row+1)/3;
+      mesh.quad(storyStageBannerPoint(x,y,z,time,u,a),storyStageBannerPoint(x,y,z,time,v,a),
+        storyStageBannerPoint(x,y,z,time,v,b),storyStageBannerPoint(x,y,z,time,u,b),
+        (n===3||n===4)&&row===1?'#d5c08c':colour);
+    }
+  }
+}
+function storyStageBannerPoint(x,y,z,time,u,v) {
+  const gust=storyStageBreeze(x,y,time),phase=u*6.7-time*2.5+x*.13+y*.04;
+  const ripple=Math.sin(phase+v*.8)*(.13+.13*gust)*u+
+    Math.sin(phase*1.8-v*2.5+time*.7)*.048*u*u;
+  return [x+u*2.15-.055*u*v,y+ripple,z+3.9-1.35*v-.10*u-
+    .035*u*Math.sin(phase-v*2.3)];
+}
+
+function drawStoryWater(mesh,time) {
+  // Drifting, tapering ribbons wrap only after their width has eased to zero.
+  // Their modulo seam therefore cannot jump an entire visible river highlight.
+  for(let k=0;k<34;k++) {
+    const phase=((k*.61803398875+time*.0045)%1+1)%1;
+    const x=-110+220*phase;
+    const fade=Math.sin(Math.PI*phase)**2;
+    const y=-41.2+(k%6)*1.12+.16*Math.sin(time*.6+k*1.7);
+    const length=(1.4+(k%4)*.48)*fade,thickness=(.022+.014*(k%3))*fade;
+    const bend=Math.sin(time*.85+k)*.085;
+    mesh.quad([x-length,y,-.656],[x,y+thickness+bend,-.654],
+      [x+length,y+.035,-.656],[x,y-thickness+bend,-.654],k%3?'#76a49f':'#91b5a9');
+  }
+  // Four small continuous arcs spill into the market fountain. The fountain
+  // remains legible in the opening square shot without a particle simulation.
+  for(let jet=0;jet<4;jet++) {
+    const angle=jet*Math.PI*.5+.35,c=Math.cos(angle),s=Math.sin(angle);
+    const point=u=>[-19+c*(.25+.53*u),-8+s*(.25+.53*u),1.57+.20*Math.sin(Math.PI*u)-.9*u*u];
+    for(let segment=0;segment<5;segment++) {
+      const u=segment/5,v=(segment+1)/5;
+      mesh.cylinder(point(u),point(v),.018+.004*Math.sin(time*4-jet-segment),
+        segment%2?'#c1d6c0':'#8cbab0',3,.015);
+    }
+    const phase=((time*.72+jet*.25)%1+1)%1,radius=.07+.12*phase;
+    const cx=-19+c*.78,cy=-8+s*.78;
+    const width=.011*Math.sin(Math.PI*phase);
+    for(let arc=0;arc<8;arc++) {
+      const a=arc*Math.PI/4,b=(arc+1)*Math.PI/4;
+      const p=(r,t)=>[cx+Math.cos(t)*r,cy+Math.sin(t)*r,.645];
+      mesh.quad(p(radius-width,a),p(radius+width,a),p(radius+width,b),p(radius-width,b),'#a9c8b7');
+    }
+  }
+}
+function drawStoryReeds(mesh,time) {
+  for(const side of [-1,1])for(let clump=0;clump<9;clump++) {
+    const x=side*(9+clump*3.8),y=-43.5+(clump%2)*.28,ground=-(y+44)*.34;
+    for(let blade=0;blade<3;blade++) {
+      const xx=x+(blade-1)*.10,height=.34+(clump%3)*.09+blade*.045;
+      const bend=height*(.15+.13*storyStageBreeze(xx,y,time)+.06*Math.sin(time*2+clump+blade));
+      const base=[xx,y,ground],middle=[xx+bend*.3,y+.025,ground+height*.5],tip=[xx+bend,y+.07,ground+height];
+      mesh.quad([base[0]-.025,base[1],base[2]],[base[0]+.025,base[1],base[2]],
+        [middle[0]+.018,middle[1],middle[2]],[middle[0]-.018,middle[1],middle[2]],blade%2?'#75885a':'#8c9b61');
+      mesh.tri([middle[0]-.018,middle[1],middle[2]],[middle[0]+.018,middle[1],middle[2]],tip,blade%2?'#75885a':'#8c9b61');
+    }
   }
 }
 function drawStoryCart(mesh,cart,time) {
@@ -418,6 +513,11 @@ function drawStorySetMotion(mesh,frame) {
     if(half>.05)mesh.box(0,-28.25,zz,half*2,.18,.14,'#596d66');
   }
   for(const [x,y,z]of STORY_SET_FLAGS)drawStoryStandard(mesh,x,y,z,time,y<-50);
+  for(const [x,y,height]of STORY_NEAR_TREES)drawStoryTreeCrown(mesh,x,y,height,1,time);
+  for(const [x,y,colour]of STORY_MARKET_STALLS)drawStoryAwning(mesh,x,y,colour,time);
+  drawStoryWater(mesh,time);
+  drawStoryReeds(mesh,time);
+  if(frame.looseSack)drawStorySupplyBag(mesh,[...frame.looseSack,.31]);
   drawStoryCart(mesh,frame.cart,time);
   drawStoryCart(mesh,frame.supplyCart,time);
   // The obstruction named by the screenplay has a visible contact point.
@@ -428,11 +528,6 @@ function drawStorySetMotion(mesh,frame) {
       2.25,.23,.2,'#79583b',-.78+drop*1.4);
     for(let k=0;k<3;k++)mesh.box(-4.8-k*.38-drop,-25.05+.22*k+drop,
       .035+.7*(1-drop),.36,.10,.07,'#a4804e',k*.6);
-  }
-  for(let k=0;k<22;k++) {
-    const x=-65+k*6.4+(time*.12)%6.4;
-    if(Math.abs(x)<7)continue;
-    storyStageFloor(mesh,x,-38+Math.sin(k*2.1+time*.2)*2.1,1.8+.5*Math.sin(k),.045,-.662,'#79a39e');
   }
   // Small torches on either side of the gate and the castle entrance.
   for(const [x,y,z]of [[-5.9,-29.3,3.5],[5.9,-29.3,3.5],[-7.8,31.9,2.5],[7.8,31.9,2.5]]) {
@@ -592,8 +687,8 @@ function createStoryStage() {
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
       const meshKey=[frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
-        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.effects)].join('|');
-      const cameraKey=[...eye,...target].join('|');
+        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.looseSack),JSON.stringify(frame.effects)].join('|');
+      const cameraKey=[...eye,...target,fov].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
         dynamicMesh.clear();
@@ -635,8 +730,9 @@ function createStoryStage() {
 
 // The same set and rigged actors remain available on devices without WebGL2.
 // This painter renderer favours continuity over frame rate and reuses each
-// completed frame for at most 1/10 second. Subtitles are still drawn by the
-// player at native capture resolution, outside this cached scene image.
+// live frame for at most 1/10 second. A paused/seek frame is always exact;
+// reusing a different timestamp from the same tenth makes scrubbing depend
+// on playback history. Subtitles are drawn at native capture resolution.
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
@@ -645,8 +741,11 @@ function drawStorySoftware(ctx,frame,width,height) {
     storySoftwareCache={world:world.data,canvas:document.createElement('canvas'),key:null};
   }
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
-  const key=[Math.floor(time*10),width,height,frame.portrait?'portrait':'city',frame.sceneIndex,frame.camera.fov,
-    (frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(',')].join('|');
+  const live=typeof running==='boolean'&&running&&!frame.portrait;
+  const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
+  const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.looseSack,frame.effects]);
+  const key=[live?'live':'exact',live?Math.floor(time*10):time,width,height,frame.portrait?'portrait':'city',frame.sceneIndex,frame.camera.fov,
+    actors,props].join('|');
   const cameraKey=[...eye,...target].join('|');
   if(cache.key===key&&(time!==cache.time||cache.cameraKey===cameraKey)) {
     ctx.drawImage(cache.canvas,0,0,width,height);return true;

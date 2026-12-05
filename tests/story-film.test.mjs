@@ -4,11 +4,12 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-vm.runInContext(readFileSync(new URL('../game/js/story-film.js',import.meta.url),'utf8')+'\nglobalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHOTS,actors:FILM_ACTORS};',context);
+for(const file of ['story-gait','story-film'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+vm.runInContext('globalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHOTS,actors:FILM_ACTORS};',context);
 const {STORY_FILM,CinematicStory,filmInternals}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
-const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull']);
+const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect']);
 
 test('the complete five-minute film has twelve adjacent scenes and a distinct named cast',()=>{
   assert.equal(STORY_FILM.duration,300);
@@ -183,4 +184,76 @@ test('authored blocking keeps bodies and wagons separated throughout the film',(
       assert.ok(guide.moving&&child.moving);
     }
   }
+});
+
+test('palace card, ration work and camp gestures follow the same clock after a seek',()=>{
+  const film=new CinematicStory();
+  assert.equal(film.sample(20).locationCard.text,'พระราชวัง');
+  assert.equal(film.sample(22).locationCard,null);
+  const guard=t=>actor(film.sample(t),'store-guard');
+  assert.ok(guard(46).moving && guard(46).gear.shield===1);
+  assert.ok(guard(48.5).gear.sword<1 && guard(48.5).gear.sword>0);
+  assert.ok(guard(49.25).gear.shield<1 && guard(49.25).gear.shield>0);
+  assert.ok(film.sample(49).looseSack);
+  assert.equal(film.sample(50).looseSack,null);
+  assert.equal(guard(51).action,'pickup');
+  assert.deepEqual(plain(guard(55).gear),{sword:0,shield:0});
+  assert.ok(guard(55).moving && guard(55).heldItem==='sack');
+  assert.equal(guard(60).action,'setdown');
+  assert.ok(film.sample(61).looseSack);
+  assert.equal(actor(film.sample(72),'woundedEnemy').action,'inspect');
+  assert.equal(actor(film.sample(85),'enemyCommander').action,'point');
+  assert.equal(actor(film.sample(91),'enemyCommander').action,'talk');
+});
+
+test('the film stages each gait on its own cue and the patient favours the sound leg',()=>{
+  const film=new CinematicStory();
+  for(const [time,id,style] of [[20,'scout','run'],[55,'store-guard','carry'],[152,'scout','escort'],
+    [152,'child','child'],[178,'guard-2','retreat'],[151,'north-3','march'],[152,'mother','walk'],
+    [242,'woundedEnemy','limp'],[242,'medic','escort']]){
+    assert.equal(actor(film.sample(time),id).footwork.style,style,id);
+  }
+  assert.notEqual(actor(film.sample(75),'woundedEnemy').footwork.style,'limp');
+  const air=[0,0],peak=[0,0],childLifts=[0,0];
+  for(let tick=0;tick<240;tick++){
+    const patient=actor(film.sample(239+tick/40),'woundedEnemy');
+    patient.footwork.feet.forEach((foot,side)=>{
+      const lift=foot[2]-.10;
+      if(lift>.005)air[side]++;
+      peak[side]=Math.max(peak[side],lift);
+    });
+    const frame=film.sample(150+tick/40);
+    for(const [i,id] of ['child','scout'].entries()){
+      const now=actor(frame,id).footwork.phase,previous=actor(film.sample(150+(tick-1)/40),id).footwork.phase;
+      if(Math.floor(now/Math.PI)>Math.floor(previous/Math.PI))childLifts[i]++;
+    }
+  }
+  assert.ok(peak[0]<peak[1]*.6,'the injured right foot clears the surface less');
+  assert.ok(air[1]<air[0],'the sound left foot supports the patient for longer');
+  assert.ok(childLifts[0]>childLifts[1],'the child takes more steps over the shared route');
+});
+
+test('stance feet keep both their world position and heading through turns and stop together',()=>{
+  const film=new CinematicStory();
+  function footprints(time,id){
+    const a=actor(film.sample(time),id),c=Math.cos(a.heading),s=Math.sin(a.heading);
+    return a.footwork.feet.map(([x,y,z],i)=>[a.x+a.scale*(c*x-s*y),a.y+a.scale*(s*x+c*y),
+      a.z+a.scale*z,a.heading+a.footwork.yaw[i]]);
+  }
+  for(const [id,start,end] of [['medic',246,248],['guard-2',177,179],['store-guard',55,58.99],['child',166.5,169]]){
+    let old=footprints(start,id);
+    for(let time=start+.025;time<end;time+=.025){
+      const feet=footprints(time,id);
+      assert.ok(feet.some((foot,i)=>Math.hypot(...foot.slice(0,3).map((v,j)=>v-old[i][j]))<1e-6&&
+        Math.abs(Math.sin(foot[3]-old[i][3]))<1e-6),id+' needs a planted foot at '+time);
+      old=feet;
+    }
+  }
+  const stopped=actor(film.sample(59),'store-guard'),feet=footprints(59-.00001,'store-guard');
+  for(const [i,foot] of feet.entries()){
+    const side=(i?1:-1)*.145;
+    assert.ok(Math.hypot(foot[0]-stopped.x+Math.sin(stopped.heading)*side,
+      foot[1]-stopped.y-Math.cos(stopped.heading)*side)<.0001);
+  }
+  assert.equal(stopped.footwork,null);
 });

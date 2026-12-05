@@ -4,21 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101c1c">
-<title>เนื้อเรื่อง · ประตูแห่งรุ่งอรุณ</title>
+<title>Mass Battle · SimVerse</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="story-mode">
-<main id="stage" aria-label="เนื้อเรื่อง · ประตูแห่งรุ่งอรุณ">
-<canvas id="game" width="1920" height="1080" aria-label="ภาพยนตร์สามมิติ ประตูแห่งรุ่งอรุณ พร้อมบทสนทนาภาษาไทย">
+<body class="choosing-mode">
+<main id="stage" aria-label="Mass Battle">
+<canvas id="game" width="1920" height="1080" aria-label="สนามรบและภาพยนตร์ Mass Battle">
 </canvas>
-<div id="storyLoading" role="status">เนื้อเรื่อง <span>กำลังเตรียมอรุณนคร…</span></div>
 <div id="coach" aria-live="polite"><span class="coach-kicker">พร้อมจัดสนามรบ</span><strong>จัดทัพ · เลือกแผน · เริ่มรบ</strong><span>ใช้ฉากพร้อมเล่น หรือจัดกองทัพในแบบของคุณ</span></div>
 </main>
+<section id="launcher" aria-labelledby="menuTitle">
+  <div class="menu-content">
+    <button type="button" class="menu-back" id="libraryBack" hidden>‹ กลับหน้าแรก</button>
+    <h1 id="menuTitle">Mass Battle</h1>
+    <div id="modeChoices" class="menu-choices">
+      <button type="button" id="openBattle"><strong>จัดทัพและสู้รบ</strong><span>วางทหารสองฝ่าย แล้วเริ่มศึกของคุณ</span></button>
+      <button type="button" id="openLibrary"><strong>เลือกภาพยนตร์</strong><span>ชมเรื่องราวและเลือกฉากที่ต้องการ</span></button>
+    </div>
+    <div id="filmChoices" class="menu-choices" hidden></div>
+  </div>
+</section>
 <div id="ui">
 <button id="show" title="H: toggle interface">H · UI</button>
 <aside id="panel">
-<h1>เนื้อเรื่อง</h1>
-<small>SIMVERSE EDITION · v3.0.0</small>
+<h1>Mass Battle</h1>
+<small>SIMVERSE EDITION · v3.2.0</small>
 <details id="builder" open>
 <summary>AUTO ARMY BUILDER</summary>
 <small>เปลี่ยนจำนวนหรือรูปขบวนเพื่อจัดทัพทันที</small>
@@ -135,6 +145,7 @@
 <button id="exitClean" type="button" hidden>แสดงเมนู</button>
 <script src="js/engine.js"></script>
 <script src="js/story.js"></script>
+<script src="js/story-gait.js"></script>
 <script src="js/story-film.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/camera-director.js"></script>
@@ -153,6 +164,7 @@
 <script src="js/story-actors.js"></script>
 <script src="js/story-stage.js"></script>
 <script src="js/story-player.js"></script>
+<script src="js/workspace.js"></script>
 <script src="js/integration.js"></script>
 <script src="js/boot.js"></script>
 </body>

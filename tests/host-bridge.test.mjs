@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { resolve, join } from 'node:path';
+import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Optional compatibility test against the *actual* Studio runtime source.
@@ -21,7 +21,7 @@ function playwright() {
   }
 }
 
-async function inlineGame(bridge, origin) {
+async function inlineGame(bridge, origin, captureModule) {
   let html = await readFile(join(gameDirectory, 'index.html'), 'utf8');
   for (const match of [...html.matchAll(/<link\b[^>]*href="([^"]+)"[^>]*>/g)]) {
     const css = await readFile(resolve(gameDirectory, match[1]), 'utf8');
@@ -34,15 +34,23 @@ async function inlineGame(bridge, origin) {
   const config = JSON.stringify({ session: 'mass-battle-test', parentOrigin: origin, deferMedia: false });
   // Asset transport and WebCodecs aren't used by this self-contained package.
   // Native MediaRecorder stop is supplied explicitly; the bridge itself is unmodified.
-  const boot = `${bridge}\nboot(${config}, () => { throw Error('Unexpected asset fetch'); }, recorder => { recorder.stop(); return () => {}; }, () => { throw Error('Unexpected WebCodecs export'); });`;
+  // Bundle the actual Studio scaler alongside its bridge, as the host does.
+  // Older Studio sources have no scaler dependency and retain native capture.
+  const captureSource = captureModule.replace(/^export /gm, '');
+  const boot = `${captureSource}\n${bridge}\nboot(${config}, () => { throw Error('Unexpected asset fetch'); }, recorder => { recorder.stop(); return () => {}; }, () => { throw Error('Unexpected WebCodecs export'); }, ${captureModule ? 'createCaptureCanvas' : 'undefined'});`;
   return html.replace('<head>', () => `<head><script>${boot.replace(/<\/script/gi, '<\\/script')}</script>`);
 }
 
-test('actual Studio bridge accepts film controls and records restart/current-scene lifecycles in an opaque iframe', {
+test('actual Studio bridge switches between exact army placement and film controls and records restart/current-scene lifecycles in an opaque iframe', {
   skip: !bridgeFile,
   timeout: 90000
 }, async t => {
   const bridge = await readFile(bridgeFile, 'utf8');
+  const captureFile = resolve(dirname(bridgeFile), '../recording/capture-canvas.js');
+  const requiresScaler = bridge.includes('createCaptureCanvas');
+  const captureModule = requiresScaler && existsSync(captureFile) ? await readFile(captureFile, 'utf8') : '';
+  assert.ok(captureModule || !requiresScaler,
+    'The selected Studio bridge requires its adjacent recording/capture-canvas.js module');
   const version = Number(bridge.match(/version:\s*['"](\d+)['"]/)?.[1]);
   assert.ok(version >= 9, 'Audio-ready Studio SDK v9 or later is required');
   const server = createServer((request, response) => {
@@ -59,7 +67,7 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin);
-  const html = await inlineGame(bridge, origin);
+  const html = await inlineGame(bridge, origin, captureModule);
   await page.evaluate(source => {
     window.bridgeMessages = [];
     addEventListener('message', event => {
@@ -67,7 +75,7 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     });
     document.querySelector('iframe').srcdoc = source;
   }, html);
-  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.some(control => control.id === 'storyStatus')));
+  await page.waitForFunction(() => bridgeMessages.some(message => message.type === 'scene' && message.controls.some(control => control.id === 'workspace')));
   const frame = page.frames().find(frame => frame.parentFrame());
   assert.ok(frame);
   const send = payload => page.evaluate(payload => {
@@ -82,6 +90,19 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     assert.equal(result.ok, true, `${id}: ${result.message || 'command failed'}`);
     return result;
   };
+  await send({type:'host-ui',enabled:true});
+  await frame.waitForFunction(()=>document.body.classList.contains('studio-hosted'));
+  await command('workspace','battle');
+  await command('clear',null); await command('team','0'); await command('unit','1');
+  await command('amount',10); await command('deploy',null);
+  await frame.locator('#game').click({position:{x:300,y:250}});
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,0]);
+  await command('team','1'); await command('amount',7);
+  await frame.locator('#game').click({position:{x:520,y:260}});
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,7]);
+  await command('undo',null);
+  assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,0]);
+  await command('workspace','gate-of-dawn');
   const initial = await frame.evaluate(() => ({
     count: storyPlayer.frame.actors.length, time: storyPlayer.film.time,
     actors: JSON.stringify(storyPlayer.frame.actors), stream: battleAudio.capture.stream.id
@@ -98,7 +119,7 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
     assert.ok(ids.includes(id), 'Actual SDK exposes story control ' + id);
   }
   assert.ok(!ids.some(id => /^(?:army|preset|generate|deploy|formation|view3D)/.test(id)),
-    'The film host surface does not offer the removed army experience');
+    'The film host surface shows controls for the selected film');
 
   await send({ type: 'host-ui', enabled: true });
   await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
@@ -159,8 +180,8 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
       message.type === 'error').map(message => message.message), runId);
     assert.deepEqual(problems, [], `Recorder ${runId} must reach ${state} without errors`);
   };
-  const record = async (runId, mode) => {
-    await send({ type: 'start', runId, mode, resume: true, audio: true, fps: 24, limit: 5, videoBitsPerSecond: 2000000 });
+  const record = async (runId, mode, resolution = 0) => {
+    await send({ type: 'start', runId, mode, resume: true, audio: true, fps: 24, limit: 5, videoBitsPerSecond: 2000000, resolution });
     await waitState(runId, 'recording');
   };
   const finish = async runId => {
@@ -209,6 +230,47 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
   await page.waitForTimeout(100);
   assert.equal(await frame.evaluate(() => JSON.stringify(storyPlayer.frame.camera)), paused.camera,
     'Wheel input does not disturb the authored recording camera');
+  if (captureModule) {
+    // Sample the escort in a lit scene, away from a scene transition.
+    await command('storyTime', 242);
+    const sourceSize = await frame.evaluate(() => [canvas.width, canvas.height]);
+    await record('scaled-portrait', 'current', 480);
+    await finish('scaled-portrait');
+    assert.deepEqual(await frame.evaluate(() => [canvas.width, canvas.height]), sourceSize,
+      'Choosing an output resolution must preserve the actual game canvas');
+    const encoded = await page.evaluate(async () => {
+      const clip = bridgeMessages.find(message => message.runId === 'scaled-portrait' && message.type === 'clip');
+      const video = document.createElement('video'), url = URL.createObjectURL(clip.blob);
+      video.muted = true; video.playsInline = true;
+      video.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none';
+      document.body.append(video);
+      try {
+        // loadeddata can precede a frame that drawImage can read. Wait for
+        // presentation, as the actual clip preview does when playing video.
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error('Scaled clip did not decode')), 10000);
+          video.requestVideoFrameCallback(() => { clearTimeout(timer); resolve(); });
+          video.onerror = () => { clearTimeout(timer); reject(Error('Scaled clip is invalid')); };
+          video.src = url;
+          video.play().catch(error => { clearTimeout(timer); reject(error); });
+        });
+        video.pause();
+        const sample = document.createElement('canvas');
+        sample.width = 32; sample.height = 32;
+        const context = sample.getContext('2d');
+        context.drawImage(video, 0, 0, 32, 32);
+        const pixels = context.getImageData(0, 0, 32, 32).data;
+        let visiblePixels = 0;
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 60) visiblePixels++;
+        return { width: video.videoWidth, height: video.videoHeight, visiblePixels };
+      } finally {
+        video.pause(); video.removeAttribute('src'); video.load(); video.remove(); URL.revokeObjectURL(url);
+      }
+    });
+    assert.deepEqual([encoded.width, encoded.height], [480, 854], 'Scaled portrait capture has the selected encoded dimensions');
+    assert.ok(encoded.visiblePixels > 512, `The scaled file must contain the rendered film, not an empty frame (${encoded.visiblePixels}/1024 visible samples)`);
+    await command('pause', true);
+  }
   assert.equal(await frame.evaluate(() => captureClean), true);
   await send({ type: 'host-ui', enabled: false });
   await frame.waitForFunction(() => !document.body.classList.contains('studio-hosted'));
@@ -217,5 +279,5 @@ test('actual Studio bridge accepts film controls and records restart/current-sce
   assert.equal(await frame.evaluate(() => running), false);
   assert.equal(await frame.locator('#storyControls').isVisible(), true);
   assert.deepEqual(errors, []);
-  t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, and native restart/current-scene video capture. Device speakers and exported-video listening were not certified.');
+  t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, native restart/current-scene capture, and scaled portrait video where supported. Device speakers and exported-video listening were not certified.');
 });

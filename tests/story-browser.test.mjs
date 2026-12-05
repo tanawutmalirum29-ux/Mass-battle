@@ -28,17 +28,23 @@ async function open(t,{viewport={width:1280,height:800},sdk=false,noGL=false}={}
   page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[],'No uncaught film runtime errors'));
   if(sdk)await page.addInitScript(()=>{window.SimVerse={version:9,register(config){window.filmRegistration=config;window.filmRegistrations=(window.filmRegistrations||0)+1;}};});
   if(noGL)await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};});
-  await page.goto(base+'/game/');await page.waitForFunction(()=>typeof storyPlayer!=='undefined'&&storyPlayer.frame&&filmMode);
+  await page.goto(base+'/game/');
+  await chooseFilm(page);
   await page.evaluate(()=>document.fonts.ready);
   return page;
 }
-test('film is the public entry, has Thai titles and no army presets, with reachable mobile controls',{timeout:45000},async t=>{
+async function chooseFilm(page){
+  await page.locator('#openLibrary').click();
+  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
+  await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
+}
+test('film is reachable by its Thai title and keeps the battle editor off screen on mobile',{timeout:45000},async t=>{
   for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390]]) {
     const page=await open(t,{viewport:{width,height}});
-    assert.equal(await page.title(),'เนื้อเรื่อง · ประตูแห่งรุ่งอรุณ');
+    assert.equal(await page.title(),'ประตูแห่งรุ่งอรุณ · Mass Battle');
     assert.deepEqual(await page.evaluate(()=>[canvas.width,canvas.height,storyPlayer.film.time,running]),[1920,1080,0,false]);
     assert.equal(await page.locator('#panel').isVisible(),false);
-    assert.equal(await page.locator('#presets button').count(),0);
+    assert.equal(await page.locator('#presets').isVisible(),false);
     await page.locator('#storyPanelToggle').click();
     for(let tab=0;tab<4;tab++){
       await page.locator('#storyTab'+tab).click();
@@ -104,7 +110,7 @@ test('authored performance cues persist across restart and reload without changi
     return {action:changed.action,repeat:repeated.action,samePosition:changed.x===position.x&&changed.y===position.y,cues:storyPlayer.cues.length};
   });
   assert.equal(result.action,'wave');assert.equal(result.repeat,'wave');assert.equal(result.samePosition,true);assert.equal(result.cues,1);
-  await page.reload();await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
+  await page.reload();await chooseFilm(page);
   assert.equal(await page.evaluate(()=>{seekStoryFilm(33);return storyDirectionFrame().actors.find(a=>a.id==='queen').action;}),'wave');
   await page.evaluate(()=>$('storyClearCues').click());
   assert.equal(await page.evaluate(()=>storyPlayer.cues.length),0);
@@ -183,4 +189,69 @@ test('software rendering preserves the film and subtitles without WebGL',{timeou
     return {fallback:storyPlayer.fallback,scene:storyPlayer.frame.sceneIndex,dialogue:storyPlayer.frame.subtitle.text,painted:[...pixels].some((v,i)=>i%4!==3&&v>25)};
   });
   assert.equal(result.fallback,true);assert.equal(result.scene,5);assert.ok(result.painted);assert.match(result.dialogue,/เกวียน|ลูก|ขยับ/);
+});
+
+test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
+  const page=await open(t);
+  await page.evaluate(()=>{window.previousCanvas=canvas; seekStoryFilm(55);});
+  await page.locator('#storyHome').click();
+  await page.locator('#openBattle').click();
+  await page.locator('#togglePanel').click();
+  await page.locator('#editorTab3').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#clear').click();
+  await page.locator('#editorTab1').click();
+  await page.locator('#unit1').click();
+  await page.locator('#amount').fill('10');
+  const field=await page.locator('#game').boundingBox();
+  await page.locator('#game').click({position:{x:field.width*.46,y:field.height*.50}});
+  assert.deepEqual(await page.evaluate(()=>[...sim.count]),[10,0]);
+  await page.locator('#red').click();
+  await page.locator('#game').click({position:{x:field.width*.54,y:field.height*.50}});
+  assert.deepEqual(await page.evaluate(()=>[...sim.count]),[10,10]);
+  await page.evaluate(()=>setIntro(false));
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>sim.time>.1);
+  await page.locator('#brand').click();
+  const paused=await page.evaluate(()=>sim.time);
+  await chooseFilm(page);
+  assert.equal(await page.evaluate(()=>storyPlayer.film.time),55);
+  await page.locator('#storyHome').click();await page.locator('#openBattle').click();
+  assert.deepEqual(await page.evaluate(()=>[sim.time,started,running,canvas===previousCanvas]),[paused,true,false,true]);
+});
+
+test('a moving soldier can stow equipment without changing his route or gait', {timeout:20000}, async t=>{
+  const page=await open(t);
+  const result=await page.evaluate(()=>{
+    seekStoryFilm(43); $('storyActor').value='store-guard'; $('storyAction').value='stow';
+    $('storyActionDuration').value='4'; addStoryCue(); seekStoryFilm(44.5);
+    const actual=storyDirectionFrame().actors.find(a=>a.id==='store-guard');
+    const base=storyPlayer.film.sample(44.5).actors.find(a=>a.id==='store-guard');
+    return {saved:storyPlayer.cues.length,gear:actual.gear,walking:actual.moving,route:[actual.x-base.x,actual.y-base.y,actual.gaitCycles-base.gaitCycles]};
+  });
+  assert.deepEqual(result,{saved:1,gear:{sword:0,shield:0},walking:true,route:[0,0,0]});
+});
+
+test('Thai titles center on the canvas and caption lines fit inside their own panel', {timeout:20000},async t=>{
+  const page=await open(t);
+  const reports=await page.evaluate(()=>{
+    const reports=[];
+    for(const [w,h] of [[1280,720],[1080,1920]]){
+      const text=[],panels=[],fill=ctx.fillText,rect=ctx.roundRect;
+      try{
+        ctx.fillText=function(line,x,y,max){text.push({line,x,width:Math.min(max,this.measureText(line).width)});};
+        ctx.roundRect=function(x,y,width,...rest){panels.push([x,width]);return rect.call(this,x,y,width,...rest);};
+        drawStoryCaptions(storyPlayer.film.sample(4),w,h);
+        const title=text.find(t=>t.line===storyPlayer.story.title);
+        const centered=Math.abs(title.x+title.width/2-w/2)<1;
+        text.length=0;
+        drawStoryCaptions(storyPlayer.film.sample(42),w,h);
+        const [left,width]=panels[0];
+        reports.push({centered,inside:text.every(t=>t.x>left&&t.x+t.width<left+width),
+          aligned:text.length>=2&&text.every(t=>t.x===text[0].x)});
+      } finally {ctx.fillText=fill;ctx.roundRect=rect;}
+    }
+    return reports;
+  });
+  assert.ok(reports.every(r=>r.centered&&r.inside&&r.aligned));
 });

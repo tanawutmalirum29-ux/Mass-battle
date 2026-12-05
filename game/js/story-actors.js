@@ -31,69 +31,178 @@ function storyActorUnit(v){const d=Math.hypot(...v)||1;return v.map(n=>n/d);}
 function storyActorCross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
 function storyActorAdd(a,b){return a.map((v,i)=>v+b[i]);}
 function storyActorScale(a,s){return a.map(v=>v*s);}
+function storyActorReach(shoulder,hand,reach=.683){
+  const delta=hand.map((v,i)=>v-shoulder[i]),distance=Math.hypot(...delta);
+  return distance>reach?storyActorAdd(shoulder,storyActorScale(delta,reach/distance)):hand;
+}
 
 // Two-link IK keeps knees and elbows bent between their actual attachment points.
 function storyActorJoint(a,b,lengthA,lengthB,bend) {
   const delta=b.map((v,i)=>v-a[i]);
-  const distance=storyActorClamp(Math.hypot(...delta),.001,lengthA+lengthB-.001);
-  const direction=storyActorUnit(delta);
+  const measured=Math.hypot(...delta);
+  const distance=storyActorClamp(measured,Math.abs(lengthA-lengthB)+.00001,lengthA+lengthB-.00001);
+  const direction=measured>.00001?storyActorScale(delta,1/measured):[0,0,-1];
   const projection=direction.reduce((sum,v,i)=>sum+v*bend[i],0);
   let tangent=bend.map((v,i)=>v-direction[i]*projection);
-  if(Math.hypot(...tangent)<.0001)tangent=storyActorCross(direction,[0,1,0]);
+  if(Math.hypot(...tangent)<.0001){
+    const reference=Math.abs(direction[2])<.8?[0,0,1]:[1,0,0];
+    tangent=storyActorCross(direction,reference);
+  }
   tangent=storyActorUnit(tangent);
   const along=(lengthA*lengthA-lengthB*lengthB+distance*distance)/(2*distance);
   const height=Math.sqrt(Math.max(0,lengthA*lengthA-along*along));
   return a.map((v,i)=>v+direction[i]*along+tangent[i]*height);
 }
 
+// The contact mark is the palm centre. Solve a forearm plus half a hand,
+// then put the wrist on that same axis: the wrist cannot kink independently.
+function storyActorArm(shoulder,hand,side) {
+  const sign=side?1:-1;
+  const elbow=storyActorJoint(shoulder,hand,.32,.37,[-.24,sign*.30,-.88]);
+  const forward=storyActorUnit(hand.map((v,i)=>v-elbow[i]));
+  const wrist=storyActorAdd(hand,storyActorScale(forward,-.055));
+  let palm=[0,-sign,.16];
+  const projection=palm.reduce((sum,v,i)=>sum+v*forward[i],0);
+  palm=palm.map((v,i)=>v-forward[i]*projection);
+  if(Math.hypot(...palm)<.001)palm=storyActorCross(forward,[1,0,0]);
+  palm=storyActorUnit(palm);
+  const thumb=storyActorScale(storyActorUnit(storyActorCross(palm,forward)),sign);
+  return {elbow,wrist,forward,palm,thumb};
+}
+
+// Stateless secondary motion: all free edges use the film clock, with the
+// attachment edge exactly fixed. Scrubbing backwards gives the identical fold.
+function storyActorFabric(pose,time,across,drop) {
+  const free=drop*drop,phase=pose.phase-drop*1.65;
+  const wind=Math.sin(time*.93+pose.offset*.31)*.58+Math.sin(time*1.71+pose.offset)*.27;
+  const ripple=Math.sin(time*3.05-drop*4.4+across*2.8+pose.offset);
+  return [free*(-.025*wind-.016*ripple-pose.weight*(.065+.031*Math.cos(phase))),
+    free*(.035*wind+.014*ripple-pose.weight*.026*Math.sin(phase)),
+    free*(.010*ripple+.012*pose.weight*Math.sin(phase+.4))];
+}
+
+function storyActorHandSide(actor,partner,localY) {
+  if(actor.handSide===0||actor.handSide===1)return actor.handSide;
+  if(actor.id==='scout'&&partner.role==='child')return 0;
+  if(actor.role==='child'&&partner.id==='scout')return 1;
+  if(actor.bandaged&&partner.role==='healer')return 0;
+  if(actor.role==='healer'&&partner.bandaged)return 1;
+  return localY<0?0:1;
+}
+
+function storyActorHoldHands(actor,pose,time) {
+  const partner=actor.handTarget;
+  const weight=storyActorClamp(Number.isFinite(actor.handholdWeight)?actor.handholdWeight:1,0,1);
+  if(!partner||weight===0)return;
+  const size=person=>Number.isFinite(person.scale)&&person.scale>0?person.scale:person.role==='child'?.62:1;
+  const ownScale=size(actor),otherScale=size(partner),direction=Number(actor.heading)||0,c=Math.cos(direction),s=Math.sin(direction);
+  const midX=(actor.x+partner.x)*.5,midY=(actor.y+partner.y)*.5;
+  const handY=(-s*(midX-actor.x)+c*(midY-actor.y))/ownScale;
+  const side=storyActorHandSide(actor,partner,handY);
+  const otherHeading=Number(partner.heading)||0,oc=Math.cos(otherHeading),os=Math.sin(otherHeading);
+  const otherY=(-os*(midX-partner.x)+oc*(midY-partner.y))/otherScale;
+  const otherSide=storyActorHandSide(partner,actor,otherY);
+  // The other ungripped pose contains the same posture blend used by its own
+  // draw call. Removing handTarget prevents recursive contact resolution.
+  const otherPose=storyActorPose({...partner,handTarget:null},time);
+  const worldShoulder=(person,local,scale,co,si)=>[person.x+(local[0]*co-local[1]*si)*scale,
+    person.y+(local[0]*si+local[1]*co)*scale,(Number(person.z)||0)+local[2]*scale];
+  const shoulders=[worldShoulder(actor,pose.shoulders[side],ownScale,c,s),worldShoulder(partner,otherPose.shoulders[otherSide],otherScale,oc,os)];
+  let lower=-Infinity,upper=Infinity;
+  for(let i=0;i<2;i++){
+    const shoulder=shoulders[i],reach=.683*(i?otherScale:ownScale);
+    const square=reach*reach-(midX-shoulder[0])**2-(midY-shoulder[1])**2;
+    if(square<0){lower=Infinity;break;}
+    const rise=Math.sqrt(square);lower=Math.max(lower,shoulder[2]-rise);upper=Math.min(upper,shoulder[2]+rise);
+  }
+  let handZ=Math.max(Number(actor.z)||0,Number(partner.z)||0)+1.45*Math.min(ownScale,otherScale);
+  // A small shared lift during a turn lets the adult reach without stretching
+  // and keeps the child's hand inside its own arm span. Both solve one point.
+  if(lower<=upper)handZ=storyActorClamp(handZ,lower,upper);
+  const target=[(c*(midX-actor.x)+s*(midY-actor.y))/ownScale,handY,(handZ-(Number(actor.z)||0))/ownScale];
+  pose.hands[side]=storyActorMix(pose.hands[side],target,weight);
+}
+
 function storyActorPose(actor,time) {
   const action=actor.action||'idle',age=Math.max(0,Number(actor.actionTime)||0);
   const offset=storyActorHash(actor.id)*Math.PI*2;
-  const movement=actor.moving===true||(Number.isFinite(actor.speed)&&actor.speed>.03)||action==='walk'||action==='run';
-  const running=movement&&(action==='run'||Number(actor.speed)>2.2);
+  const movement=actor.moving??(Number(actor.speed)>.03||action==='walk'||action==='run');
+  const track=movement?actor.footwork:null,style=track?.style||storyGaitStyle(actor),gait=STORY_GAITS[style];
+  const running=movement&&style==='run',weight=movement?(track?.weight??1):0;
   const backward=actor.backpedal===true||actor.backward===true;
-  const stride=running?1.78:1.12;
+  const stride=actor.stride||gait.step*2;
   const travel=Number.isFinite(actor.travel)?actor.travel:age*(running?3.1:1.28);
   const bodyScale=Number.isFinite(actor.scale)&&actor.scale>0?actor.scale:(actor.role==='child'?.62:1);
-  const cycle=travel/(stride*bodyScale);
-  const phase=cycle*Math.PI*2;
+  const cycle=(actor.gaitCycles??travel/stride)/bodyScale;
+  const phase=track?.phase??cycle*Math.PI*2;
   const breath=Math.sin(time*1.7+offset)*.008;
-  let hipHeight=.96+(movement?-Math.cos(phase*2)*(running?.045:.025)-.015:breath);
-  let lean=movement?(running?.14:.035):0, dip=0;
-  const feet=[];
-  for(let side=0;side<2;side++){
+  const transfer=Math.sin(phase)*weight,armsBeat=Math.cos(phase)*weight;
+  let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*Math.sin(phase)**2-(style==='carry'||style==='retreat'?.035:.012));
+  let lean=gait.lean*weight,dip=0;
+  const feet=track?track.feet.map(p=>p.slice()):[];
+  const footPitch=track?track.pitch.slice():[0,0],footYaw=track?track.yaw.slice():[0,0];
+  for(let side=0;!track&&side<2;side++){
     const p=((cycle+side*.5)%1+1)%1;
-    const stance=running?.43:.62;
+    const stance=style==='limp'?(side?.71:.50):running?.43:.62;
     let x=0,z=.10;
     if(movement){
       if(p<stance)x=stride*stance*.5-p*stride;
-      else {const u=(p-stance)/(1-stance);x=-stride*stance*.5+storyActorEase(u)*stride*stance;z+=Math.sin(u*Math.PI)*(running?.32:.18);}
+      else {
+        const u=(p-stance)/(1-stance),arc=Math.sin(u*Math.PI);
+        x=(storyActorEase(u)-.5)*stride*stance;z+=arc*arc*gait.lift;
+        footPitch[side]=-Math.min(.31,gait.lift/.43)*Math.sin(u*2*Math.PI)*arc*(backward?-1:1);
+      }
     }
-    feet.push([backward?-x:x,side===0?-.145:.145,z]);
+    feet.push([backward?-x:x,(side?1:-1)*(movement?gait.width:storyRestWidth(actor.role)),z]);
+  }
+  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0);
+  if(movement){
+    // Let the hips settle into a long contact instead of stretching the shin.
+    for(let side=0;side<2;side++){
+      const [x,y,z]=feet[side],dy=y-sway-(side?.145:-.145);
+      hipHeight=Math.min(hipHeight,z+Math.sqrt(Math.max(0,.912**2-x*x-dy*dy)));
+    }
   }
   if(action==='kneel'&&!movement){
-    hipHeight=.59;lean=.15;feet[0]=[-.34,-.15,.10];feet[1]=[.30,.17,.10];
+    hipHeight=.54;lean=.15;feet[0]=[-.34,-.15,.10];feet[1]=[.30,.17,.10];
   }
   if(action==='work'&&!movement){hipHeight=.86;lean=.20;feet[0][0]=-.12;feet[1][0]=.20;}
   if(action==='pull'){lean=-.17;if(!movement){feet[0][0]=-.20;feet[1][0]=.24;}}
   if(action==='bow'&&!movement){lean=.26*Math.sin(Math.min(1,age/1.6)*Math.PI/2);dip=.10;}
-  const hip=[0,0,hipHeight],shoulderZ=hipHeight+.57-dip;
-  const shoulders=[[lean,-.285,shoulderZ],[lean,.285,shoulderZ]];
-  const hands=[[lean-.02,-.34,hipHeight+.05],[lean-.02,.34,hipHeight+.05]];
-  let headPitch=action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0;
+  let lift=1,reach=0;
+  if(action==='pickup'||action==='setdown'){
+    const p=storyActorClamp(age/2,0,1),progress=action==='pickup'?p:1-p;
+    reach=storyActorEase(progress/.45);
+    lift=storyActorEase((progress-.45)/.55);
+    const crouch=reach*(1-lift);
+    hipHeight-=crouch*.52;lean+=crouch*.26;dip+=crouch*.08;
+  }
+  if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
+  const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
+  const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
+  const twist=armsBeat*(style==='carry'?.011:running?.083:.043);
+  const span=actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
+    ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
+  const roll=transfer*(style==='limp'?.045:.018);
+  const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
+  const hands=[[lean+.015,-span-.035+sway,hipHeight-.06],[lean+.015,span+.035+sway,hipHeight-.06]];
+  let headPitch=(action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0)+weight*(style==='limp'?.12:running?-.07:0);
   if(movement){
     for(let side=0;side<2;side++){
-      const swing=Math.sin(phase+side*Math.PI);
-      hands[side]=[lean+swing*(running?.37:.23),side===0?-.33:.33,hipHeight+(running?.38:.12)+Math.max(0,-swing)*.04];
+      const swing=(side?-1:1)*armsBeat*(backward?-1:1);
+      hands[side]=[lean-.02+swing*gait.arms,sway+(side?1:-1)*(span+.047),hipHeight-.055+weight*(running?.32:.065)+Math.max(0,swing)*.052];
     }
   }
+  // The injured arm remains protected when a limp comes to rest; otherwise
+  // ending the walking cue would make it drop abruptly before the next pose.
+  if(style==='limp')hands[0]=[lean+.15,-.17,hipHeight+.31];
   const gesture=Math.sin(age*2.1+offset);
   if(action==='talk'||actor.speaking){
     hands[0]=[lean+.27+gesture*.06,-.34,hipHeight+.35+Math.sin(age*2.8)*.07];
     headPitch+=Math.sin(age*2.2)*.045;
   }
   if(action==='point'){
-    hands[0]=[lean+.83,-.29,shoulderZ+.02];
+    hands[0]=[lean+.65,-.29,shoulderZ+.02];
     hands[1]=[lean+.08,.32,hipHeight+.17];
   }
   if(action==='wave')hands[0]=[lean+.10,-.48+Math.sin(age*5)*.10,shoulderZ+.48];
@@ -101,9 +210,11 @@ function storyActorPose(actor,time) {
     hands[0]=[.51,-.20,.54+Math.sin(age*2.1)*.025];hands[1]=[.47,.19,.48];
   }
   if(action==='carry'||actor.heldItem==='sack'||actor.heldItem==='box'){
-    hands[0]=[.42,-.30,hipHeight+.20];hands[1]=[.42,.30,hipHeight+.20];
-    lean=.035;
+    const contact=action==='pickup'||action==='setdown'?reach:1;
+    hands[0]=storyActorMix(hands[0],[cargo[0],-.24,cargo[2]+.02],contact);
+    hands[1]=storyActorMix(hands[1],[cargo[0],.24,cargo[2]+.02],contact);
   }
+  if(action==='inspect'){hands[0]=[.48,-.12,.64];hands[1]=[.43,.18,.68];headPitch=.32;}
   if(action==='pull'){
     const force=Math.sin(age*3)*.04;
     hands[0]=[.64+force,-.16,hipHeight+.27];hands[1]=[.64+force,.16,hipHeight+.27];
@@ -114,7 +225,8 @@ function storyActorPose(actor,time) {
     hands[0]=[.42,-.18,workHeight+stroke*.30];hands[1]=[.49,.18,workHeight-.04];
   }
   if(action==='shield'){
-    hands[1]=[lean+.50,.28,hipHeight+.33];hands[0]=[lean+.13,-.36,hipHeight+.37];
+    hands[1]=storyActorMix(hands[1],[lean+.50,.28,hipHeight+.33],actor.gear?.shield??1);
+    hands[0]=storyActorMix(hands[0],[lean+.13,-.36,hipHeight+.37],actor.gear?.sword??1);
   }
   if(action==='attack'){
     // Anticipation -> contact -> recovery: weight transfer accompanies the arm.
@@ -124,28 +236,48 @@ function storyActorPose(actor,time) {
     hands[1]=[lean+.36,.36,hipHeight+.28];
     headPitch=-.04;if(!movement){feet[0][0]=-.20;feet[1][0]=.23;}
   }
-  if(actor.handTarget){
-    // Both partners aim at the exact same world-space hand position.
-    // This works while walking and never creates a carried prop or lifts a child.
-    const partner=actor.handTarget;
-    const ownScale=Number.isFinite(actor.scale)?actor.scale:(actor.role==='child'?.62:1);
-    const otherScale=Number.isFinite(partner.scale)?partner.scale:(partner.role==='child'?.62:1);
-    const dx=(partner.x-actor.x)*.5,dy=(partner.y-actor.y)*.5;
-    const direction=Number(actor.heading)||0,c=Math.cos(direction),s=Math.sin(direction);
-    const handX=(dx*c+dy*s)/ownScale,handY=(-dx*s+dy*c)/ownScale;
-    const handZ=(Math.max(Number(actor.z)||0,Number(partner.z)||0)+1.45*Math.min(ownScale,otherScale)-(Number(actor.z)||0))/ownScale;
-    hands[handY<0?0:1]=[handX,handY,handZ];
-  }
-  const result={hip,feet,lean,shoulderZ,shoulders,hands,headPitch,movement,running,phase,action,age,offset};
+  for(let side=0;side<2;side++)hands[side]=storyActorReach(shoulders[side],hands[side]);
+  const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,movement,running,phase,weight,action,age,offset};
   if(actor.previousAction&&actor.previousAction!==action&&age<.28){
     const previous=storyActorPose({...actor,action:actor.previousAction,
-      actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null},time);
+      actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null,handTarget:null},time);
     const blend=storyActorEase(age/.28);
-    for(const key of ['hip'])result[key]=storyActorMix(previous[key],result[key],blend);
+    result.hip=storyActorMix(previous.hip,result.hip,blend);
     for(const key of ['feet','shoulders','hands'])result[key]=result[key].map((p,i)=>storyActorMix(previous[key][i],p,blend));
     for(const key of ['lean','shoulderZ','headPitch'])result[key]=previous[key]+(result[key]-previous[key])*blend;
   }
+  storyActorHoldHands(actor,result,time);
   return result;
+}
+
+// The same bag sits on the ground and in the actor's hands across each handoff.
+function drawStorySupplyBag(mesh,center,scale=1) {
+  const [x,y,z]=center,at=h=>[x,y,z+h*scale];
+  const sections=[[-.30,.13],[-.22,.25],[.01,.29],[.22,.21],[.27,.075],[.34,.10]];
+  for(let i=1;i<sections.length;i++){
+    const [a,r]=sections[i-1],[b,s]=sections[i];
+    mesh.cylinder(at(a),at(b),r*scale,i===4?'#94704c':'#cdb183',7,s*scale);
+  }
+}
+
+function storyGearPose(actor,pose) {
+  const drawn=pose.action==='shield'||pose.action==='attack'?1:0;
+  const {sword,shield}=actor.gear || {sword:drawn,shield:drawn};
+  const mouth=[.02,-.31,pose.hip[2]+.10],end=[-.31,-.35,pose.hip[2]-.53];
+  const axis=storyActorUnit(end.map((v,i)=>v-mouth[i]));
+  const extraction=storyActorEase((sword-.18)/.49),swing=storyActorEase((sword-.67)/.33);
+  const handle=storyActorMix(storyActorAdd(mouth,storyActorScale(axis,-(.04+.68*extraction))),pose.hands[0],swing);
+  const bladeDirection=storyActorUnit(storyActorMix(axis,pose.action==='attack'?[.8,0,.6]:[.25,0,-.97],swing));
+  pose.hands[0]=storyActorMix(pose.hands[0],handle,storyActorEase(sword/.18));
+
+  const angle=(1-shield)*Math.PI,arc=Math.sin(angle),normal=[Math.cos(angle),arc,0];
+  const cloak=actor.role==='commander'||actor.role==='enemy-commander';
+  const parked=[pose.lean*.75-(cloak?.32:.15),0,pose.shoulderZ-.25];
+  const grip=storyActorMix(parked,pose.hands[1],shield);
+  grip[1]+=.52*arc;grip[2]+=.21*arc;
+  pose.hands[1]=storyActorMix(pose.hands[1],grip,storyActorEase(shield/.20));
+  return {mouth,end,handle,axis:bladeDirection,length:.72*extraction,shield,
+    center:storyActorAdd(grip,storyActorScale(normal,.065+.055*shield)),normal};
 }
 
 function drawStoryActors(mesh,actors,time=0) {
@@ -165,7 +297,7 @@ function drawStoryActor(mesh,actor,time) {
   const officer=role==='commander'||role==='enemyCommander';
   const warrior=officer||role==='soldier'||role==='guard'||role==='archer';
   const female=role==='queen'||role==='mother'||role==='healer';
-  const featured=actor.featured!==false&&(royal||officer||['scout','engineer','healer','mother','child'].includes(role));
+  const featured=actor.featured!==false&&(royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
   const detail=actor.detail===0?false:featured;
   const sides=detail?8:6;
   const palette={...(STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
@@ -181,6 +313,7 @@ function drawStoryActor(mesh,actor,time) {
   const heading=Number.isFinite(actor.heading)?actor.heading:0,c=Math.cos(heading),s=Math.sin(heading);
   const root=[actor.x,actor.y,Number(actor.z)||0];
   const pose=storyActorPose(actor,time),{hip,feet,lean,shoulderZ,shoulders,hands}=pose;
+  const gear=warrior&&role!=='archer'?storyGearPose(actor,pose):null;
   function point(p){return [root[0]+(p[0]*c-p[1]*s)*scale,root[1]+(p[0]*s+p[1]*c)*scale,root[2]+p[2]*scale];}
   function face(points,color){
     const p=points.map(point);
@@ -211,6 +344,91 @@ function drawStoryActor(mesh,actor,time) {
   }
   function panel(points,color){face(points,color);}
 
+  // The sole, ball and instep share the foot's planted heading, even while
+  // the hips turn a corner. The underside sits two millimetres above the set.
+  function boot(side,simple){
+    const ankle=feet[side],pitch=pose.footPitch[side],yaw=pose.footYaw[side];
+    const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
+    const outline=[[-.10,-.058],[-.055,-.086],[.128,-.094],[.203,-.054],[.203,.054],[.128,.094],[-.055,.086],[-.10,.058]];
+    const bands=simple?[[-.098,1,0],[-.034,.99,0],[.088,.56,-.034]]:
+      [[-.098,.97,0],[-.065,1,0],[-.031,.99,0],[.04,.75,-.017],[.105,.52,-.040]];
+    let previous;
+    for(let row=0;row<bands.length;row++){
+      const [z,size,shift]=bands[row];
+      const ring=outline.map(([x,y])=>{
+        const along=x*size+shift,across=y*size*(child?.89:1);
+        const horizontal=along*cp-z*sp;
+        return [ankle[0]+horizontal*cy-across*sy,ankle[1]+horizontal*sy+across*cy,ankle[2]+along*sp+z*cp];
+      });
+      if(previous)for(let j=0;j<ring.length;j++){
+        const k=(j+1)%ring.length;
+        face([previous[j],previous[k],ring[k],ring[j]],row===1?'#3f3430':leather);
+      }
+      if(row===bands.length-1)face(ring,leather);
+      previous=ring;
+    }
+  }
+  function shapedLimb(a,b,bulge,startRadius,fullRadius,endRadius,color){
+    const widest=storyActorMix(a,b,bulge);
+    tube(a,widest,startRadius,color,fullRadius);
+    tube(widest,b,fullRadius,color,endRadius);
+  }
+  function sculptHand(side,arm){
+    const hand=hands[side],size=child?.86:1;
+    const at=(along,across,depth)=>hand.map((v,i)=>v+size*(arm.forward[i]*along+arm.thumb[i]*across+arm.palm[i]*depth));
+    const contour=[[-1,-.5],[-.7,-1],[.7,-1],[1,-.5],[1,.5],[.7,1],[-.7,1],[-1,.5]];
+    let previous;
+    for(const [along,width,depth]of [[-.055,.023,.017],[-.012,.035,.021],[.025,.038,.019]]){
+      const ring=contour.map(([y,z])=>at(along,width*y,depth*z));
+      if(previous)for(let i=0;i<8;i++)face([previous[i],previous[(i+1)%8],ring[(i+1)%8],ring[i]],skin);
+      previous=ring;
+    }
+    face(previous,skin);
+    const pointing=pose.action==='point'&&side===0;
+    const gripping=actor.heldItem||actor.handTarget||['pull','carry','work','attack','shield'].includes(pose.action)||
+      (side===1&&role==='king')||(side===1&&role==='archer');
+    const curl=gripping?.90:.34;
+    for(let finger=0;finger<(detail?4:3);finger++){
+      const across=detail?-.028+finger*.018:-.026+finger*.026;
+      const index=finger===(detail?3:2),extended=pointing&&index;
+      const length=extended?.112:finger===0?.052:index?.071:.079;
+      const bend=extended?.035:pointing?1.17:curl;
+      const first=at(.023,across,0);
+      const middle=at(.023+length*.57*Math.cos(bend*.38),across,length*.57*Math.sin(bend*.38));
+      const end=at(.023+length*(.57*Math.cos(bend*.38)+.43*Math.cos(bend*1.8)),across,
+        length*(.57*Math.sin(bend*.38)+.43*Math.sin(bend*1.8)));
+      tube(first,middle,.0105*size,skin,.0095*size,3);
+      tube(middle,end,.0095*size,skin,.0073*size,3);
+    }
+    // The thumb starts on the side of the palm and folds towards the fingers.
+    // Its joints never turn back through the wrist or point out of the hand.
+    const base=at(-.018,.031,.002),knuckle=at(.006,.058,.009),tip=at(gripping?.038:.032,gripping?.042:.061,gripping?.035:.022);
+    tube(base,knuckle,.016*size,skin,.014*size,4);
+    tube(knuckle,tip,.014*size,skin,.010*size,4);
+  }
+
+  function drapedSkirt(hem,spread){
+    const count=detail?10:6,rows=[
+      [hip[2]+.06,.17,.23,0,hip[1],0],
+      [hip[2]-.23,.27,.30,0,hip[1]*.5,.48],
+      [hem,.32+spread,.35,-.03,-hip[1]*.6,1]
+    ];
+    let previous;
+    for(const [z,rx,ry,x,y,drop]of rows){
+      const ring=Array.from({length:count},(_,i)=>{
+        const angle=i*Math.PI*2/count,fold=1+drop*.035*Math.cos(angle*5);
+        const sway=storyActorFabric(pose,time,Math.sin(angle),drop);
+        return [x+Math.cos(angle)*rx*fold+sway[0]*.35,y+Math.sin(angle)*ry*fold+sway[1],z+sway[2]];
+      });
+      if(previous)for(let i=0;i<count;i++){
+        const j=(i+1)%count;
+        panel([previous[i],previous[j],ring[j],ring[i]],i%5===2?palette.dark:palette.cloth);
+      }
+      if(drop===1&&role==='queen')for(let i=0;i<count;i++)tube(ring[i],ring[(i+1)%count],.016,gold,.016,4);
+      previous=ring;
+    }
+  }
+
   if(actor.heldItem==='flag'){
     const hand=hands[0],bottom=[hand[0],hand[1],hand[2]-.36],top=[hand[0],hand[1],hand[2]+1.42];
     tube(bottom,top,.027,'#a78c60',.023,5);
@@ -228,34 +446,30 @@ function drawStoryActor(mesh,actor,time) {
   // It is explicitly chosen by the camera renderer and does not alter the cast.
   if(actor.detail===0){
     for(let side=0;side<2;side++){
-      const top=[0,side===0?-.145:.145,hip[2]],ankle=feet[side];
-      const knee=storyActorJoint(top,ankle,.445,.455,[1,0,0]);
+      const top=[0,hip[1]+(side===0?-.145:.145),hip[2]],ankle=feet[side];
+      const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
       tube(top,knee,.12,palette.dark,.10,3);tube(knee,ankle,.09,leather,.075,3);
-      box([ankle[0]+.055,ankle[1],ankle[2]-.02],[.27,.17,.14],leather);
-      const elbow=storyActorJoint(shoulders[side],hands[side],.32,.33,[.18,side===0?-.7:.7,-.5]);
+      boot(side,true);
+      const {elbow,wrist}=storyActorArm(shoulders[side],hands[side],side);
       tube(shoulders[side],elbow,.105,warrior?iron:palette.cloth,.075,3);
-      tube(elbow,hands[side],.070,warrior?darkIron:skin,.060,3);
+      tube(elbow,wrist,.070,warrior?darkIron:skin,.045,3);
+      tube(wrist,hands[side],.045,skin,.040,3);
     }
-    loft([[hip[2]-.15,.23,.26],[shoulderZ-.06,.19,.29,lean],[shoulderZ+.03,.14,.22,lean]],warrior?iron:palette.cloth,4);
+    const breadth=(shoulders[1][1]-shoulders[0][1])/2;
+    loft([[hip[2]-.15,.21,breadth*.90,0,hip[1]],[hip[2]+.14,.16,breadth*.77,lean*.3,hip[1]],
+      [shoulderZ-.06,.20,breadth*1.06,lean,hip[1]],[shoulderZ+.04,.12,breadth*.68,lean,hip[1]]],warrior?iron:palette.cloth,5);
     if(female)loft([[.15,.32,.35],[hip[2]+.04,.17,.23]],palette.cloth,5);
-    const head=[lean+.015,0,shoulderZ+.30];
-    oval(head,[.18,.18,.24],skin,4);
-    oval([head[0]-.025,0,head[2]+.15],[.18,.185,.105],warrior?darkIron:palette.hair,4);
+    const head=[lean+.025,hip[1]*.72,shoulderZ+.30],size=child?1.16:1;
+    oval(head,[.178*size,.18*size,.232*size],skin,5);
+    oval([head[0]+.17*size,head[1],head[2]-.012],[.049,.043,.07],skin,4);
+    const cap=warrior?darkIron:role==='healer'?'#eee6ce':role==='scout'?palette.dark:palette.hair;
+    oval([head[0]-.025,head[1],head[2]+.15*size],[.18*size,.188*size,.105*size],cap,5);
     if(royal){
       loft([[head[2]+.18,.19,.19,head[0]],[head[2]+.31,.19,.19,head[0]]],gold,5);
       panel([[lean-.19,-.31,shoulderZ],[lean-.19,.31,shoulderZ],[-.38,.38,.37],[-.38,-.38,.37]],palette.dark);
     }else if(officer)panel([[lean-.19,-.30,shoulderZ],[lean-.19,.30,shoulderZ],[-.38,.34,.44],[-.38,-.34,.44]],palette.cloth);
-    if(warrior){
-      if(['carry','kneel','pull','talk','point','wave','bow'].includes(pose.action)){
-        tube([-.16,-.29,hip[2]+.08],[-.32,-.31,hip[2]-.61],.04,leather,.035,3);
-      }else{
-        const h=hands[0],raised=pose.action==='attack',tip=[h[0]+(raised?.60:.22),h[1],h[2]+(raised?.46:-.69)];
-        tube(h,tip,.027,'#d2dbd8',.012,3);
-        const sh=hands[1],x=sh[0]+.07,y=sh[1],z=sh[2];
-        panel([[x,y-.24,z+.28],[x,y+.24,z+.28],[x+.045,y+.20,z-.14],[x+.07,y,z-.35],[x+.045,y-.20,z-.14]],palette.cloth);
-      }
-    }
-    if(actor.heldItem==='sack'||actor.heldItem==='box')oval([.44,0,hip[2]+.17],[.27,.29,.29],'#cdb183',5);
+    if(gear)drawKit(true);
+    drawCargo();
     return;
   }
 
@@ -271,23 +485,23 @@ function drawStoryActor(mesh,actor,time) {
   // Feet remain tied to gait contacts. Knees bend rather than pivoting whole legs.
   for(let side=0;side<2;side++){
     const lateral=side===0?-.145:.145;
-    const top=[hip[0],lateral,hip[2]],ankle=feet[side];
-    const knee=storyActorJoint(top,ankle,.445,.455,[1,0,0]);
-    if(pose.action==='kneel'&&!pose.movement&&side===0)knee[2]=.13;
-    tube(top,knee,warrior?.13:.12,palette.dark,.105);
-    tube(knee,ankle,.10,warrior?darkIron:palette.dark,.078);
-    if(detail&&warrior)oval(knee,[.11,.12,.10],iron,6);
-    const foot=[ankle[0]+.055,ankle[1],ankle[2]-.02];
-    box(foot,[.29,.18,.15],leather);
-    if(detail)box([foot[0]+.025,foot[1],foot[2]-.060],[.27,.19,.025],'#3b302c');
+    const top=[hip[0],hip[1]+lateral,hip[2]],ankle=feet[side];
+    const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
+    const thigh=child?.107:warrior?.136:.121;
+    shapedLimb(top,knee,.28,thigh*.90,thigh,thigh*.70,palette.dark);
+    shapedLimb(knee,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
+    if(warrior)oval([knee[0]+.04,knee[1],knee[2]],[.087,.094,.095],iron,detail?6:5);
+    if(detail)tube(storyActorMix(knee,ankle,.61),storyActorMix(knee,ankle,.76),thigh*.76,leather,thigh*.69);
+    boot(side,false);
   }
 
   // Clothing has separate hem, waist, breast and shoulder volumes.
   const bodyFront=warrior?.22:female?.18:.20;
-  const width=female?.235:.255;
+  const width=child?.199:warrior?.286:role==='scout'?.228:female?.242:.256;
   const shirtColor=warrior?darkIron:palette.cloth;
-  loft([[hip[2]-.10,bodyFront*.92,width,0],[hip[2]+.13,bodyFront*.80,width*.86,lean*.30],
-    [shoulderZ-.12,bodyFront,width*1.08,lean*.86],[shoulderZ+.02,.14,width*.90,lean]],shirtColor);
+  loft([[hip[2]-.10,bodyFront*.92,width,0,hip[1]],[hip[2]+.13,bodyFront*.76,width*.82,lean*.30,hip[1]],
+    [shoulderZ-.18,bodyFront*1.05,width*1.05,lean*.81,hip[1]],[shoulderZ-.055,bodyFront*.99,width*1.12,lean*.94,hip[1]],
+    [shoulderZ+.042,.12,width*.58,lean,hip[1]]],shirtColor);
   if(warrior){
     // Convex breastplate, with visible brass edging and cloth skirt.
     panel([[lean+.205,-.21,shoulderZ-.09],[lean+.242,0,shoulderZ-.04],[lean+.205,.21,shoulderZ-.09],
@@ -296,11 +510,10 @@ function drawStoryActor(mesh,actor,time) {
     loft([[hip[2]-.32,.22,.29],[hip[2]+.04,.18,.23]],palette.cloth,6);
     if(detail)for(let k=-1;k<=1;k++)panel([[.223,k*.14-.045,hip[2]-.29],[.223,k*.14+.045,hip[2]-.29],[.20,k*.12+.04,hip[2]-.02],[.20,k*.12-.04,hip[2]-.02]],darkIron);
   } else if(female){
-    const hem=pose.action==='kneel'&&!pose.movement ? .20 : .16;
-    loft([[hem,.33,.36,-.03],[hip[2]-.13,.26,.29],[hip[2]+.06,.17,.23]],
-      [palette.dark,palette.cloth,palette.cloth],detail?10:6);
+    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'?.35:.23;
+    const spread=.12*Math.abs(feet[0][0]-feet[1][0]);
+    drapedSkirt(hem,spread);
     if(role==='queen'){
-      loft([[hem,.338,.368,-.03],[hem+.045,.33,.36,-.03]],gold,10);
       panel([[.19,-.07,hip[2]+.08],[lean+.20,-.10,shoulderZ-.08],[lean+.20,.10,shoulderZ-.08],[.19,.07,hip[2]+.08]],palette.dark);
       tube([lean+.19,-.14,shoulderZ-.03],[lean+.19,.14,shoulderZ-.03],.022,gold);
     }
@@ -308,50 +521,68 @@ function drawStoryActor(mesh,actor,time) {
     loft([[hip[2]-.23,.23,.28],[hip[2]+.08,.18,.23]],palette.cloth,6);
     if(detail)panel([[.227,-.08,hip[2]-.21],[.227,.08,hip[2]-.21],[lean+.20,.06,shoulderZ-.07],[lean+.20,-.06,shoulderZ-.07]],palette.dark);
   }
-  loft([[hip[2]+.055,.214,.267],[hip[2]+.12,.214,.267]],leather,8);
-  box([.224,0,hip[2]+.09],[.035,.11,.10],gold);
+  if(role==='scout'||child||role==='healer'){
+    const collar=child?'#bc6b43':role==='scout'?'#88956c':palette.trim;
+    loft([[shoulderZ-.079,.193,width*.99,lean,hip[1]],[shoulderZ-.023,.184,width*1.01,lean,hip[1]],
+      [shoulderZ+.059,.107,.122,lean+.018,hip[1]]],collar,8);
+    const end=role==='scout'?.26:.16;
+    const flutter=storyActorFabric(pose,time,.3,1);
+    panel([[lean+.168,-.095+hip[1],shoulderZ+.006],[lean+.196,.088+hip[1],shoulderZ-.033],
+      [lean+.219+flutter[0]*.3,.033+hip[1]+flutter[1]*.6,shoulderZ-end+flutter[2]],
+      [lean+.215+flutter[0]*.3,-.050+hip[1]+flutter[1]*.6,shoulderZ-end+.036+flutter[2]]],collar);
+  }
+  loft([[hip[2]+.055,bodyFront*.96,width*.93,lean*.15,hip[1]],[hip[2]+.12,bodyFront*.96,width*.93,lean*.15,hip[1]]],leather,8);
+  box([bodyFront+lean*.15+.013,hip[1],hip[2]+.09],[.035,.095,.080],gold);
 
   // Cloaks belong to their role and lag the gait; they do not obscure hands.
   if(royal||officer||role==='scout'){
     const length=role==='scout'?.69:role==='queen'?1.05:.98;
     const topZ=shoulderZ+.025,bottomZ=Math.max(.15,topZ-length);
-    const back=-.22+lean*.8,flutter=Math.sin(time*2+pose.offset)*.035+(pose.movement?.12:0);
+    const back=-.22+lean*.8;
     const widthCape=royal?.38:.34;
-    const top=[back,-widthCape,topZ],middle=[back-.10,0,topZ+.03],last=[back,widthCape,topZ];
-    const hem=[[-.36-flutter,-widthCape*1.18,bottomZ+.03],[-.48-flutter,-.12,bottomZ],[-.43-flutter,.13,bottomZ+.06],[-.34-flutter,widthCape*1.18,bottomZ+.02]];
-    panel([top,middle,hem[1],hem[0]],palette.dark);
-    panel([middle,hem[2],hem[1]],palette.cloth);
-    panel([middle,last,hem[3],hem[2]],palette.cloth);
+    let previous;
+    for(let row=0;row<=4;row++){
+      const drop=row/4,ring=[];
+      for(let i=0;i<=6;i++){
+        const across=(i-3)/3,ridge=i%2,flutter=storyActorFabric(pose,time,across,drop);
+        ring.push([back+(1-drop)*.12*Math.abs(across)-drop*(.13+.085*ridge)+flutter[0],
+          across*widthCape*(.78+drop*.34)+hip[1]*(1-drop*1.25)+flutter[1],
+          topZ+(bottomZ-topZ)*drop+Math.abs(across)*(-.045+drop*.087)+.023*ridge*drop+flutter[2]]);
+      }
+      if(previous)for(let i=0;i<6;i++)panel([previous[i],previous[i+1],ring[i+1],ring[i]],i%3===1?palette.dark:palette.cloth);
+      if(row===4&&royal)for(let i=0;i<6;i++)tube(ring[i],ring[i+1],.017,gold,.017,4);
+      previous=ring;
+    }
     if(royal){
-      tube(hem[0],hem[1],.024,gold,.024,4);tube(hem[2],hem[3],.024,gold,.024,4);
       for(const side of [-1,1])oval([lean-.03,side*.26,shoulderZ],[.17,.11,.07],'#ece1c6',6);
+      if(detail)for(const side of [-1,1])oval([lean+.13,hip[1]+side*.205,shoulderZ-.035],[.026,.041,.041],gold,5);
     }
   }
 
   for(let side=0;side<2;side++){
     const shoulder=shoulders[side],hand=hands[side];
-    const elbow=storyActorJoint(shoulder,hand,.32,.33,[.18,side===0?-.7:.7,-.5]);
-    tube(shoulder,elbow,warrior?.115:.10,warrior?iron:palette.cloth,.08);
-    tube(elbow,hand,warrior?.092:.073,warrior?darkIron:skin,.062);
-    if(warrior)oval(shoulder,[.17,.145,.12],iron,detail?8:5);
-    if(detail)tube(storyActorMix(elbow,hand,.63),storyActorMix(elbow,hand,.91),warrior?.087:.077,leather,warrior?.078:.07,5);
-    oval(hand,[.086,.065,.085],skin,detail?6:4);
+    const limb=storyActorArm(shoulder,hand,side),{elbow,wrist}=limb;
+    const arm=child?.076:warrior?.104:.091;
+    shapedLimb(shoulder,elbow,.26,arm*.90,arm*1.06,arm*.74,warrior?iron:palette.cloth);
+    shapedLimb(elbow,wrist,.32,arm*.72,arm*.85,arm*.43,warrior?darkIron:skin);
+    oval(shoulder,warrior?[.126,.118,.102]:[arm,arm*1.05,arm*.97],warrior?iron:palette.cloth,detail?9:6);
+    if(detail)tube(storyActorMix(elbow,wrist,.64),storyActorMix(elbow,wrist,.92),warrior?.072:.060,leather,warrior?.053:.048,5);
+    sculptHand(side,limb);
   }
-  if(pose.action==='point')tube(hands[0],[hands[0][0]+.15,hands[0][1],hands[0][2]+.01],.027,skin,.020,4);
 
   // The head turns independently to a partner and nods only during the proper cue.
-  const neck=[lean,0,shoulderZ+.065];
-  tube(neck,[lean,0,shoulderZ+.20],.09,skin);
+  const neck=[lean,hip[1],shoulderZ+.025];
+  tube(neck,[lean+.012,hip[1]*.72,shoulderZ+.20],child?.079:.092,skin,.085);
   let headYaw=0;
   if(Array.isArray(actor.lookAt)&&actor.lookAt.length>=2){
     const target=Math.atan2(actor.lookAt[1]-actor.y,actor.lookAt[0]-actor.x)-heading;
     headYaw=storyActorClamp(Math.atan2(Math.sin(target),Math.cos(target)),-.68,.68);
   }
-  const headCenter=[lean+.015,0,shoulderZ+.30];
+  const headCenter=[lean+.015,hip[1]*.72,shoulderZ+.30],headScale=child?1.17:1;
   const hc=Math.cos(headYaw),hs=Math.sin(headYaw),pc=Math.cos(pose.headPitch),ps=Math.sin(pose.headPitch);
   function headPoint(p){
     const px=p[0]*pc+p[2]*ps,pz=-p[0]*ps+p[2]*pc;
-    return [headCenter[0]+px*hc-p[1]*hs,headCenter[1]+px*hs+p[1]*hc,headCenter[2]+pz];
+    return [headCenter[0]+(px*hc-p[1]*hs)*headScale,headCenter[1]+(px*hs+p[1]*hc)*headScale,headCenter[2]+pz*headScale];
   }
   function headFace(points,color){face(points.map(headPoint),color);}
   function headOval(center,r,color,count=detail?8:5){
@@ -363,30 +594,72 @@ function drawStoryActor(mesh,actor,time) {
     headFace([...rings[0]].reverse(),color);headFace(rings[rings.length-1],color);
   }
   const faceWidth=child?.185:female?.178:.19;
-  headOval([0,0,0],[.18,faceWidth,.24],skin);
-  for(const side of [-1,1])headOval([-.01,side*(faceWidth+.005),-.015],[.065,.04,.085],skin,5);
+  const jaw=child?.61:officer?.96:female?.74:.84;
+  const profile=[[-.207,.067,faceWidth*jaw*.48,.042],[-.173,.103,faceWidth*jaw*.78,.037],
+    [-.105,.145,faceWidth*jaw,.020],[-.018,.171,faceWidth,.002],
+    [.065,.178,faceWidth,-.007],[.132,.166,faceWidth*.94,-.018],
+    [.193,.128,faceWidth*.82,-.025],[.230,.071,faceWidth*.52,-.025]];
+  let previousRing;
+  const cheeks=detail?12:6;
+  for(const [z,depth,width,x] of profile){
+    const ring=Array.from({length:cheeks},(_,i)=>[x+depth*Math.cos(i*2*Math.PI/cheeks),width*Math.sin(i*2*Math.PI/cheeks),z]);
+    if(previousRing)for(let i=0;i<cheeks;i++){
+      const j=(i+1)%cheeks;headFace([previousRing[i],previousRing[j],ring[j],ring[i]],skin);
+    }
+    else headFace([...ring].reverse(),skin);
+    previousRing=ring;
+  }
+  headFace(previousRing,skin);
+  for(const side of [-1,1]){
+    headOval([-.013,side*faceWidth,-.010],[.045,.032,.064],skin,6);
+    if(detail)headOval([-.009,side*(faceWidth+.025),-.010],[.022,.011,.035],'#b88069',5);
+  }
   // Hair cap and locks follow the head orientation, not the torso.
   headOval([-.035,0,.15],[.18,faceWidth+.012,.13],palette.hair);
   if(female){
-    for(const side of [-1,1])headOval([-.09,side*.16,-.03],[.10,.06,.22],palette.hair,5);
+    for(const side of [-1,1]){
+      let previous;
+      for(let row=0;row<4;row++){
+        const drop=row/3,lag=storyActorFabric(pose,time,side,drop);
+        const rx=.07*(1-drop*.38),ry=.057*(1-drop*.25);
+        const ring=Array.from({length:6},(_,i)=>{
+          const a=i*Math.PI/3;
+          return [-.08-.035*drop+Math.cos(a)*rx+lag[0]*.27,side*.16+Math.sin(a)*ry+lag[1]*.40,.17-drop*.43];
+        });
+        if(previous)for(let i=0;i<6;i++)headFace([previous[i],previous[(i+1)%6],ring[(i+1)%6],ring[i]],palette.hair);
+        previous=ring;
+      }
+      headFace(previous,palette.hair);
+    }
     headOval([-.17,0,-.02],[.08,.17,.20],palette.hair,6);
     if(role==='queen')headOval([-.18,0,.10],[.10,.12,.10],palette.hair,6);
   }
-  // Eyes are on the forward plane; the separate nose makes a readable profile.
-  const eyeZ=.04,eyeX=.168;
-  for(const side of [-1,1]){
-    const y=side*.072;
-    headFace([[eyeX,y-.029,eyeZ-.019],[eyeX+.008,y+.029,eyeZ-.019],[eyeX+.008,y+.029,eyeZ+.019],[eyeX,y-.029,eyeZ+.019]],'#eee7d4');
-    headFace([[eyeX+.011,y-.012,eyeZ-.016],[eyeX+.015,y+.012,eyeZ-.016],[eyeX+.015,y+.012,eyeZ+.016],[eyeX+.011,y-.012,eyeZ+.016]],'#2d302e');
-    if(detail)headFace([[eyeX-.002,y-.036,eyeZ+.045],[eyeX+.003,y+.030,eyeZ+.049],[eyeX+.007,y+.030,eyeZ+.064],[eyeX+.003,y-.036,eyeZ+.061]],palette.hair);
+  if(child){
+    for(const side of [-1,1])headFace([[.127,side*.089,.197],[.170,side*.046,.141],
+      [.164,side*.104,.083],[.109,side*.148,.134]],palette.hair);
   }
-  headFace([[.165,-.037,.055],[.225,0,-.026],[.165,.037,.055]],skin);
-  headFace([[.165,-.037,.055],[.160,0,-.052],[.225,0,-.026]],'#bb8569');
+  // Wrap the eyelids and brows around the cheek planes so they read in profile.
+  const blinkClock=((time+variation*4.7)%4.7+4.7)%4.7;
+  const blink=blinkClock<.19?Math.sin(Math.PI*blinkClock/.19)**2:0;
+  for(const side of [-1,1]){
+    const eye=(y,z,depth=0)=>[.194-y*.35+depth,side*y,.042+(z-.042)*(1-blink*.96)];
+    headFace([eye(.035,.039),eye(.069,.059),eye(.115,.051),eye(.081,.026),eye(.049,.027)],'#f2e5ce');
+    headFace(Array.from({length:6},(_,i)=>eye(.072+Math.cos(i*Math.PI/3)*.014,.043+Math.sin(i*Math.PI/3)*.013,.004)),'#35342f');
+    if(detail)headFace([eye(.062,.046,.005),eye(.068,.050,.005),eye(.074,.046,.005),eye(.067,.042,.005)],'#fff4da');
+    const brow=(y,z)=>[.194-y*.35,side*y,z];
+    headFace([brow(.034,.077),brow(.076,.092),brow(.118,.082),brow(.113,.073),brow(.074,.081),brow(.038,.069)],palette.hair);
+  }
+  const bridge=[.170,0,.070],tip=[child?.206:.227,0,-.022],nostrils=[[.166,-.037,-.040],[.166,.037,-.040]];
+  headFace([bridge,nostrils[0],tip],skin);headFace([bridge,tip,nostrils[1]],skin);
+  headFace([tip,nostrils[0],nostrils[1]],'#b67e64');
   const talking=actor.speaking||pose.action==='talk';
   const opening=talking?.010+(Math.sin(time*13+pose.offset)+1)*.013:.006;
-  headFace([[.169,-.050,-.085-opening],[.179,.050,-.085-opening],[.179,.050,-.075+opening],[.169,-.050,-.075+opening]],'#754b43');
+  headFace([[.164,-.049,-.082],[.181,-.020,-.078+opening],[.184,0,-.080+opening],
+    [.181,.020,-.078+opening],[.164,.049,-.082],[.178,.025,-.085-opening],[.181,0,-.089-opening],[.178,-.025,-.085-opening]],'#754b43');
+  if(detail)headFace([[.164,-.045,-.085],[.178,-.022,-.087-opening],[.181,0,-.091-opening],
+    [.178,.022,-.087-opening],[.164,.045,-.085],[.176,.023,-.099-opening],[.177,0,-.102-opening],[.176,-.023,-.099-opening]],'#c68a75');
   if(role==='king'||role==='enemyCommander'||role==='engineer'){
-    headFace([[.17,-.13,-.066],[.195,-.055,-.11],[.17,0,-.13],[.195,.055,-.11],[.17,.13,-.066],[.12,.13,-.17],[.10,0,-.24],[.12,-.13,-.17]],palette.hair);
+    headFace([[.17,-.13,-.066],[.195,-.055,-.11],[.17,0,-.13],[.195,.055,-.11],[.17,.13,-.066],[.12,.115,-.17],[.11,0,-.215],[.12,-.115,-.17]],palette.hair);
     headFace([[.185,-.10,-.057],[.190,0,-.064],[.185,.10,-.057],[.189,.10,-.086],[.195,0,-.076],[.189,-.10,-.086]],palette.hair);
   }
   if(royal){
@@ -421,9 +694,21 @@ function drawStoryActor(mesh,actor,time) {
 
   if(role==='healer'||role==='engineer'||role==='merchant'){
     // Aprons and shoulder satchels identify work, rather than army uniforms.
-    panel([[lean+.217,-.17,shoulderZ-.12],[lean+.217,.17,shoulderZ-.12],[.25,.23,hip[2]-.28],[.25,-.23,hip[2]-.28]],role==='healer'?'#f0e7cb':leather);
+    const flutter=storyActorFabric(pose,time,0,1),apronColor=role==='healer'?'#f0e7cb':leather;
+    const apronTop=[[lean+.217,-.17+hip[1],shoulderZ-.12],[lean+.217,.17+hip[1],shoulderZ-.12]];
+    const apronWaist=[[.229,-.18+hip[1],hip[2]+.06],[.229,.18+hip[1],hip[2]+.06]];
+    const apronHem=[[.25+flutter[0]*.22,-.23+hip[1]*.5+flutter[1]*.6,hip[2]-.28+flutter[2]],
+      [.25+flutter[0]*.22,.23+hip[1]*.5+flutter[1]*.6,hip[2]-.28+flutter[2]]];
+    panel([apronTop[0],apronTop[1],apronWaist[1],apronWaist[0]],apronColor);
+    panel([apronWaist[0],apronWaist[1],apronHem[1],apronHem[0]],apronColor);
     tube([lean+.22,-.20,shoulderZ-.04],[lean+.22,-.13,shoulderZ-.16],.025,role==='healer'?palette.trim:'#c99c6c',.025,4);
-    box([-.04,.30,hip[2]-.03],[.22,.16,.25],role==='healer'?'#a18a62':palette.dark);
+    const bag=[-.04,.30+hip[1],hip[2]-.03];
+    box(bag,[.22,.16,.25],role==='healer'?'#a18a62':palette.dark);
+    if(detail){
+      tube([lean+.15,-.17+hip[1],shoulderZ-.03],[.06,bag[1],bag[2]+.08],.022,leather,.022,4);
+      box([bag[0]+.115,bag[1],bag[2]+.02],[.014,.13,.08],leather);
+      box([bag[0]+.126,bag[1],bag[2]+.02],[.013,.031,.038],gold);
+    }
     if(role==='healer'){
       panel([[.255,-.035,hip[2]+.08],[.255,.035,hip[2]+.08],[lean+.225,.035,shoulderZ-.21],[lean+.225,-.035,shoulderZ-.21]],palette.trim);
       box([lean+.228,0,shoulderZ-.25],[.015,.20,.06],palette.trim);
@@ -434,51 +719,59 @@ function drawStoryActor(mesh,actor,time) {
     }
   }
 
-  function sword(hand,raised){
-    const tip=[hand[0]+(raised?.60:.25),hand[1],hand[2]+(raised?.46:-.76)];
-    const base=[hand[0]+.045,hand[1],hand[2]-.01];
-    const d=storyActorUnit(tip.map((v,i)=>v-base[i]));
-    const cross=[0,.065,0],middle=storyActorMix(base,tip,.48);
-    face([base,storyActorAdd(middle,cross),tip], '#d2dbd8');
-    face([base,tip,storyActorAdd(middle,storyActorScale(cross,-1))],iron);
-    tube([hand[0],hand[1]-.13,hand[2]],[hand[0],hand[1]+.13,hand[2]],.025,gold,.025,5);
-    tube(storyActorAdd(hand,storyActorScale(d,-.13)),hand,.035,leather,.035,5);
-  }
-  function shield(hand){
-    const x=hand[0]+.09,y=hand[1],z=hand[2];
-    const rim=[[x,y-.26,z+.29],[x+.035,y,z+.35],[x,y+.26,z+.29],[x+.01,y+.23,z-.14],[x+.05,y,z-.39],[x+.01,y-.23,z-.14]];
+  function drawKit(simple){
+    const {mouth,end,handle,axis,length,center,normal}=gear;
+    const count=simple?4:6;
+    tube(mouth,end,.059,leather,.035,count);
+    tube(mouth,storyActorMix(mouth,end,.10),.064,gold,.058,count);
+    const pommel=storyActorAdd(handle,storyActorScale(axis,-.15));
+    tube(pommel,handle,.04,leather,.04,count);
+    tube([handle[0],handle[1]-.11,handle[2]],[handle[0],handle[1]+.11,handle[2]],.025,gold,.025,count);
+    if(length>.002){
+      const tip=storyActorAdd(handle,storyActorScale(axis,length));
+      const middle=storyActorMix(handle,tip,.40),edge=[0,.043,0];
+      face([handle,storyActorAdd(middle,edge),tip],'#e0e4db');
+      face([handle,tip,storyActorAdd(middle,storyActorScale(edge,-1))],iron);
+    }
+    const pointOnShield=(side,up,depth=0)=>[center[0]-side*normal[1]+depth*normal[0],
+      center[1]+side*normal[0]+depth*normal[1],center[2]+up];
+    const outline=[[-.25,.27],[0,.35],[.25,.27],[.22,-.12],[0,-.38],[-.22,-.12]];
+    const rear=outline.map(([x,y])=>pointOnShield(x,y,-.045));
+    const rim=outline.map(([x,y])=>pointOnShield(x,y));
+    face(rear,leather);
+    for(let i=0;i<rim.length;i++){
+      const j=(i+1)%rim.length;
+      face([rear[i],rear[j],rim[j],rim[i]],gold);
+    }
     face(rim,gold);
-    face([[x+.03,y-.21,z+.25],[x+.06,y,z+.30],[x+.03,y+.21,z+.25],[x+.04,y+.18,z-.13],[x+.075,y,z-.32],[x+.04,y-.18,z-.13]],palette.cloth);
-    tube([x+.07,y,z+.24],[x+.07,y,z-.20],.018,gold,.018,4);
-    tube([x+.065,y-.17,z+.08],[x+.065,y+.17,z+.08],.018,gold,.018,4);
-    oval([x+.085,y,z+.06],[.045,.063,.063],iron,5);
-  }
-  if(warrior&&role!=='archer'){
-    const weaponRaised=pose.action==='attack';
-    if(['carry','kneel','pull','talk','point','wave','bow'].includes(pose.action)){
-      tube([-.16,-.29,hip[2]+.08],[-.32,-.31,hip[2]-.61],.04,leather,.035,5);
-    } else {
-      sword(hands[0],weaponRaised);
-      if(role!=='enemyCommander'||pose.action==='shield')shield(hands[1]);
+    face(outline.map(([x,y])=>pointOnShield(.88*x,.88*y,.018)),palette.cloth);
+    tube(pointOnShield(0,-.17,.028),pointOnShield(0,.23,.028),.019,gold,.019,count);
+    if(!simple){
+      tube(pointOnShield(-.17,.07,.03),pointOnShield(.17,.07,.03),.018,gold,.018,5);
+      tube(pointOnShield(0,.065,.03),pointOnShield(0,.065,.09),.062,iron,.043,6);
+    }
+    if(gear.shield<1){
+      tube([pose.lean+.15,-.19,shoulderZ-.03],[.22,.20,hip[2]+.10],.03,leather,.03,count);
+      const shoulder=[pose.lean-.12,-.18,shoulderZ+.025];
+      tube(shoulder,[pose.lean+.15,-.19,shoulderZ-.03],.03,leather,.03,count);
+      if(gear.shield<.05)tube(shoulder,pointOnShield(-.15,.18,-.05),.035,leather,.035,count);
     }
   }
+  function drawCargo(){
+    if(actor.heldItem==='sack')drawStorySupplyBag(mesh,point(pose.cargo),scale);
+    if(actor.heldItem==='box')box(pose.cargo,[.44,.53,.44],'#ab8559');
+  }
+  if(gear)drawKit(false);
   if(role==='archer'){
-    const h=hands[1],top=[h[0]+.08,h[1],h[2]+.45],bottom=[h[0]+.08,h[1],h[2]-.45];
-    tube(top,[h[0]-.12,h[1],h[2]],.025,'#9d7550',.029,5);
-    tube(bottom,[h[0]-.12,h[1],h[2]],.025,'#9d7550',.029,5);
+    const h=hands[1],top=[h[0]-.12,h[1],h[2]+.45],bottom=[h[0]-.12,h[1],h[2]-.45];
+    tube(top,[h[0],h[1],h[2]+.055],.025,'#9d7550',.029,5);
+    tube(bottom,[h[0],h[1],h[2]-.055],.025,'#9d7550',.029,5);
+    tube([h[0],h[1],h[2]-.065],[h[0],h[1],h[2]+.065],.032,leather,.032,5);
     tube(top,bottom,.007,'#e3d5ae',.007,3);
     tube([-.24,.20,hip[2]+.02],[-.28,.20,shoulderZ+.15],.105,leather,.10,5);
     if(detail)for(let k=0;k<3;k++)tube([-.28+k*.03,.20,shoulderZ+.10],[-.30+k*.03,.20,shoulderZ+.32],.012,'#d6bd8b',.012,3);
   }
-  if(actor.heldItem==='sack'||actor.heldItem==='box'){
-    const boxItem=actor.heldItem==='box';
-    if(boxItem)box([.46,0,hip[2]+.20],[.44,.53,.44],'#ab8559');
-    else{
-      oval([.45,0,hip[2]+.18],[.27,.30,.29],'#cdb183',8);
-      tube([.44,-.25,hip[2]+.33],[.44,.25,hip[2]+.33],.018,'#7f6848',.018,4);
-      oval([.45,0,hip[2]+.46],[.10,.10,.06],'#b49366',5);
-    }
-  }
+  drawCargo();
   if(role==='king'){
     const hand=hands[1];
     const low=[hand[0]-.03,hand[1],Math.max(.12,hand[2]-.72)];
@@ -488,8 +781,8 @@ function drawStoryActor(mesh,actor,time) {
     oval([high[0],high[1],high[2]+.08],[.045,.045,.05],'#9d5648',6);
   }
   if(actor.bandaged){
-    const h=hands[0],elbow=storyActorJoint(shoulders[0],h,.32,.33,[.18,-.7,-.5]);
-    tube(storyActorMix(elbow,h,.30),storyActorMix(elbow,h,.76),.091,'#e8dcc1',.084,6);
+    const {elbow,wrist}=storyActorArm(shoulders[0],hands[0],0);
+    tube(storyActorMix(elbow,wrist,.30),storyActorMix(elbow,wrist,.76),.083,'#e8dcc1',.073,6);
   }
   if(role==='scout'){
     box([-.21,.24,hip[2]+.04],[.14,.15,.22],leather);
