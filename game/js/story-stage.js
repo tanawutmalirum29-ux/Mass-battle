@@ -77,9 +77,46 @@ class StoryMesh {
   }
 }
 
+const storyStageFloorLayers=new WeakMap();
 function storyStageFloor(mesh, x, y, width, depth, z, colour) {
+  const layers=storyStageFloorLayers.get(mesh);
+  if(layers) {
+    layers.push({x0:x-width/2,x1:x+width/2,y0:y-depth/2,y1:y+depth/2,z,colour});
+    return;
+  }
   mesh.quad([x-width/2,y-depth/2,z],[x+width/2,y-depth/2,z],
     [x+width/2,y+depth/2,z],[x-width/2,y+depth/2,z],colour);
+}
+function storyStageFloorPieces(layers,{coplanarOnly=false}={}) {
+  // Roads, paving, grass and interior tiles used to be nearly coplanar sheets.
+  // At aerial distances their millimetre gaps fell into the same depth-buffer
+  // value. Bake only the exposed part of each sheet, including road junctions
+  // at exactly the same elevation. Material colors and elevations stay intact.
+  const ordered=layers.map((layer,order)=>({...layer,order})).sort((a,b)=>b.z-a.z||b.order-a.order);
+  const above=[],exposed=[],epsilon=1e-7;
+  for(const layer of ordered) {
+    let pieces=[layer];
+    for(const cover of above) {
+      if(coplanarOnly&&cover.z!==layer.z)continue;
+      if(cover.x1<=layer.x0||cover.x0>=layer.x1||cover.y1<=layer.y0||cover.y0>=layer.y1)continue;
+      const next=[];
+      for(const piece of pieces) {
+        const x0=Math.max(piece.x0,cover.x0),x1=Math.min(piece.x1,cover.x1);
+        const y0=Math.max(piece.y0,cover.y0),y1=Math.min(piece.y1,cover.y1);
+        if(x1-x0<=epsilon||y1-y0<=epsilon){next.push(piece);continue;}
+        // Disjoint side strips and the two remaining middle strips conserve
+        // the surface without changing its height or its walking footprint.
+        if(x0-piece.x0>epsilon)next.push({...piece,x1:x0});
+        if(piece.x1-x1>epsilon)next.push({...piece,x0:x1});
+        if(y0-piece.y0>epsilon)next.push({...piece,x0,x1,y1:y0});
+        if(piece.y1-y1>epsilon)next.push({...piece,x0,x1,y0:y1});
+      }
+      pieces=next;
+      if(!pieces.length)break;
+    }
+    above.push(layer);exposed.push(...pieces);
+  }
+  return exposed;
 }
 function storyStageRoof(mesh, x, y, z, width, depth, rise, colour, ridgeColour='#734a38') {
   const w=width/2,d=depth/2;
@@ -472,10 +509,13 @@ function storyStageOuterDistricts(mesh) {
   storyStageRoof(mesh,68,43,15.7,6,6,3,'#607c73','#4c6b65');
 }
 
-function buildStorySet(mesh) {
+function buildStorySet(mesh,{partitionFloors=true}={}) {
   const grass='#738360',stone='#b9b49c';
+  // The river bed stays below the entire landscape. All walkable surfaces are
+  // partitioned together, so no hidden grass/road/tile sheet can fight another.
   storyStageFloor(mesh,0,0,680,680,-1.25,'#536d5c');
-  storyStageFloor(mesh,0,-188,680,292,0,grass);
+  const floorLayers=[];storyStageFloorLayers.set(mesh,floorLayers);
+  storyStageFloor(mesh,0,-189,680,290,0,grass);
   storyStageFloor(mesh,0,153,680,370,0,grass);
   storyStageFloor(mesh,0,-38,680,8,-.68,'#447c83');
   for(const [a,b] of [[-44,-42],[-34,-32]]) {
@@ -604,6 +644,13 @@ function buildStorySet(mesh) {
   }
   // Wall banners and castle standards; fabric itself is drawn each frame.
   for(const [x,y,z] of STORY_SET_FLAGS)mesh.cylinder([x,y,z],[x,y,z+4.2],.065,'#a89362',6);
+  storyStageFloorLayers.delete(mesh);
+  const floors=storyStageFloorPieces(floorLayers,{coplanarOnly:!partitionFloors});
+  for(const floor of floors) {
+    const {x0,x1,y0,y1,z,colour}=floor;
+    mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],colour);
+  }
+  return floors;
 }
 
 const STORY_SET_FLAGS = [
@@ -777,8 +824,14 @@ function storyStageLookAt(eye,target) {
   const y=storyStageCross(z,x),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
   return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
 }
-function storyStagePerspective(aspect,fov) {
-  const f=1/Math.tan(fov*Math.PI/360),near=.12,far=750;
+function storyStageNear(camera) {
+  // Ground-level and interior cameras keep their close range. Above the city
+  // roofs an aerial camera has ample empty foreground: use that range for
+  // depth precision instead of wasting it on a 12 cm near plane 200 m away.
+  return Math.max(.12,Math.min(2,(camera.eye[2]-40)*.03));
+}
+function storyStagePerspective(aspect,fov,near=.12) {
+  const f=1/Math.tan(fov*Math.PI/360),far=750;
   return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0]);
 }
 function storyStageMultiply(a,b) {
@@ -896,7 +949,7 @@ function createStoryStage() {
       const fov=Number.isFinite(frame.camera.fov)?Math.max(24,Math.min(78,frame.camera.fov)):46;
       // Portrait preserves the horizontal composition by increasing vertical FOV.
       const safeFov=w/h<1?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
-      lastVP=storyStageMultiply(storyStagePerspective(w/h,safeFov),storyStageLookAt(eye,target));
+      lastVP=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),storyStageLookAt(eye,target));
       gl.uniformMatrix4fv(vpLoc,false,lastVP);gl.uniform3fv(eyeLoc,eye);
       gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
       gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
@@ -956,7 +1009,12 @@ let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
   if(!storySoftwareCache) {
-    const world=new StoryMesh();buildStorySet(world);
+    // Canvas paints floors in elevation order, without a competing depth
+    // buffer. Keep its broad source polygons, cutting only equal-height road
+    // intersections so their paint order cannot change the visible material.
+    // Splitting the grass around every raised surface would expose per-face
+    // fog/antialias seams in this flat-shaded fallback.
+    const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
     storySoftwareCache={world:world.data,canvas:document.createElement('canvas'),key:null};
   }
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
@@ -991,7 +1049,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   const triangles=[];
   const sun=storyStageUnit([-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=warm?[.79,.78,.65]:[.69,.77,.71];
-  const clipPlanes=[p=>p[2]-.12,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
+  const near=storyStageNear(frame.camera);
+  const clipPlanes=[p=>p[2]-near,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
     p=>p[1]+p[2]*halfH,p=>-p[1]+p[2]*halfH];
   const clipPolygon=polygon=>{
     for(const plane of clipPlanes) {

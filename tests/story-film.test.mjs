@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-film'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 vm.runInContext('globalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHOTS,actors:FILM_ACTORS};',context);
-const {STORY_FILM,CinematicStory,filmInternals}=context;
+const {STORY_FILM,CinematicStory,filmInternals,filmShotIndex}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
 const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect']);
@@ -86,6 +86,77 @@ test('camera shots cover the timeline without gaps and subtitles identify exactl
     assert.equal(actor(frame,speaker).speaking,true);
     lastLineEnd=end;
   }
+});
+
+test('editing scenes are camera cuts with fresh seek-safe timing metadata',()=>{
+  const film=new CinematicStory(),shots=filmInternals.shots;
+  assert.equal(shots.length,31);
+  for(const [index,shot] of shots.entries()){
+    for(const time of [shot.start,shot.start+(shot.end-shot.start)/2,shot.end-.00001]){
+      const frame=film.sample(time);
+      assert.equal(filmShotIndex(time),index);
+      assert.equal(frame.shotIndex,index);
+      assert.deepEqual(plain(frame.shot),{index,number:index+1,total:shots.length,start:shot.start,end:shot.end,
+        duration:shot.end-shot.start,elapsed:time-shot.start,remaining:shot.end-time,label:shot.label});
+      assert.equal(frame.camera.label,frame.shot.label);
+      assert.equal(frame.scene,STORY_FILM.scenes[frame.sceneIndex],'story chapters keep their own meaning');
+    }
+    if(index)assert.equal(filmShotIndex(shot.start-.00001),index-1);
+  }
+  assert.equal(filmShotIndex(-1),0);
+  assert.equal(filmShotIndex(NaN),0);
+  for(const time of [300,999]){
+    const frame=film.sample(time);
+    assert.equal(filmShotIndex(time),shots.length-1);
+    assert.equal(frame.shotIndex,shots.length-1);
+    assert.equal(frame.shot.elapsed,frame.shot.duration);
+    assert.equal(frame.shot.remaining,0);
+  }
+  const original=plain(film.sample(8).shot),changed=film.sample(8);
+  changed.shot.number=999;changed.shot.label='changed';changed.shot.start=-999;
+  assert.deepEqual(plain(film.sample(8).shot),original,'inspector edits cannot mutate film timing');
+  film.seek(299);film.seek(8);assert.deepEqual(plain(film.sample().shot),original);
+});
+
+test('road life is already in motion before the opening and the mother-child camera cut',()=>{
+  const film=new CinematicStory(),refugees=filmInternals.actors.filter(a=>a.id.startsWith('citizen-'));
+  assert.equal(refugees.length,10);
+  for(const def of refugees){
+    assert.ok(def.path[0][0]<-5,`${def.id} needs walking history before the first frame`);
+    assert.ok(def.steps[0].start<0,'planted-foot planning must include the pre-roll');
+  }
+  for(const time of [0,7.95,8,8.05,12,18.9]){
+    const frame=film.sample(time),people=frame.actors.filter(a=>a.id.startsWith('citizen-'));
+    assert.ok(people.every(a=>a.moving&&a.speed>=.9&&a.speed<=1.4),`ordinary walking, not waiting or crawling at ${time}`);
+    assert.ok(people.every(a=>a.footwork&&a.footwork.weight>.9),'steps must be established, not fading in for the camera');
+    assert.ok(new Set(people.map(a=>a.speed.toFixed(2))).size>=7,'solo walkers and companion groups have different paces');
+    assert.ok(new Set(people.map(a=>a.x.toFixed(1))).size>=7,'the crowd must not become two fixed columns');
+    const ahead=film.sample(time+.1);
+    for(const a of people){
+      const b=actor(ahead,a.id);
+      assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>.085,`${a.id} must continue through the cut`);
+    }
+    for(const [first,second] of [['citizen-1','citizen-2'],['citizen-5','citizen-6']]){
+      const a=actor(frame,first),b=actor(frame,second),distance=Math.hypot(a.x-b.x,a.y-b.y);
+      assert.ok(distance>.8&&distance<1.2,'companions stay together with personal space');
+    }
+  }
+  for(const time of [0,8]){
+    const people=film.sample(time).actors.filter(a=>a.id.startsWith('citizen-'));
+    const north=people.map(a=>a.y).sort((a,b)=>a-b),gaps=north.slice(1).map((y,i)=>y-north[i]);
+    assert.ok(Math.max(...gaps)>5&&Math.min(...gaps)<.6,'small groups and open gaps must replace uniform queue spacing');
+    const phases=people.map(a=>(a.footwork.phase%(Math.PI*2)).toFixed(1));
+    assert.ok(new Set(phases).size>=6,'independent footfalls must not share a march beat');
+  }
+  for(const time of [0,8]){
+    const ordinary=film.sample(time).actors.filter(a=>/^(citizen-|town-|district-|promenade-)/.test(a.id));
+    assert.ok(ordinary.filter(a=>a.moving&&a.speed>.15).length>ordinary.length/2,`most pedestrians are active at ${time}`);
+    assert.ok(ordinary.some(a=>!a.moving&&['talk','inspect','work'].includes(a.action)),
+      'a living city also has people browsing and working, rather than everyone walking');
+  }
+  const opening=plain(film.sample(0)),familyCut=plain(film.sample(8));
+  film.seek(236);film.seek(8);assert.deepEqual(plain(film.sample()),familyCut);
+  film.seek(19);assert.deepEqual(plain(film.restart()),opening);
 });
 
 test('actors never teleport between scenes or waypoints, and remain on the authored streets',()=>{
@@ -262,12 +333,20 @@ test('stance feet keep both their world position and heading through turns and s
 });
 
 
-test('casual market errands use distinct departures, pauses and activities rather than a crowd loop',()=>{
+test('market errands are already underway at the cut and overlap browsing and conversation',()=>{
   const film=new CinematicStory(),market=filmInternals.actors.filter(a=>a.id.startsWith('town-'));
   assert.equal(market.length,8);
   const departures=market.map(def=>def.path.find((point,i)=>i<def.path.length-1&&
     Math.hypot(point[1]-def.path[i+1][1],point[2]-def.path[i+1][2])>.1)[0]);
-  assert.equal(new Set(departures).size,market.length,'neighbours must begin their own errands at different times');
+  assert.equal(new Set(departures).size,market.length,'neighbours have independent errand clocks');
+  assert.ok(departures.filter(time=>time<0).length>=6,'most market routines must start before recording');
+  for(const time of [0,5,8]){
+    const people=film.sample(time).actors.filter(a=>a.id.startsWith('town-'));
+    const moving=people.filter(a=>a.moving);
+    assert.ok(moving.length>=3&&moving.length<people.length,'walking and browsing coexist from the first frame');
+    if(time>0)for(const person of moving)
+      assert.ok(actor(film.sample(time-.1),person.id).moving,`${person.id} cannot wait for the camera cut`);
+  }
   let mixed=0,peakMoving=0;
   for(let time=0;time<35;time+=.25){
     const people=film.sample(time).actors.filter(a=>a.id.startsWith('town-'));

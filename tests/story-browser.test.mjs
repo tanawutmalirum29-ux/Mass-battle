@@ -39,21 +39,123 @@ async function chooseFilm(page){
   await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
 }
 test('film is reachable by its Thai title and keeps the battle editor off screen on mobile',{timeout:45000},async t=>{
-  for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390]]) {
+  for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390],[568,320]]) {
     const page=await open(t,{viewport:{width,height}});
+    assert.match(await page.locator('#filmChoices').textContent(),/31 ฉากตามมุมกล้อง/,'The library and player use the same scene definition');
     assert.equal(await page.title(),'ประตูแห่งรุ่งอรุณ · Mass Battle');
     assert.deepEqual(await page.evaluate(()=>[canvas.width,canvas.height,storyPlayer.film.time,running]),[1920,1080,0,false]);
     assert.equal(await page.locator('#panel').isVisible(),false);
     assert.equal(await page.locator('#presets').isVisible(),false);
+    assert.equal(await page.locator('#storyShotMonitor').isVisible(),true);
+    assert.equal(await page.locator('#storyShotPosition').textContent(),'ฉาก 1 / 31');
     await page.locator('#storyPanelToggle').click();
     for(let tab=0;tab<4;tab++){
       await page.locator('#storyTab'+tab).click();
-      const metrics=await page.evaluate(()=>({scroll:document.body.scrollWidth,width:innerWidth,stage:$('stage').clientHeight,bottom:$('storyControls').getBoundingClientRect().bottom}));
+      const metrics=await page.evaluate(()=>({scroll:document.body.scrollWidth,width:innerWidth,stage:$('stage').clientHeight,
+        stageBottom:$('stage').getBoundingClientRect().bottom,monitorTop:$('storyShotMonitor').getBoundingClientRect().top,
+        bottom:$('storyControls').getBoundingClientRect().bottom}));
       assert.ok(metrics.scroll<=width+1,'Film UI must not overflow horizontally');
       assert.ok(metrics.stage>50,'The film remains visible while editing');
       assert.ok(metrics.bottom<=height+1,'Transport remains reachable');
+      assert.ok(metrics.monitorTop>=metrics.stageBottom,'Shot notes stay outside the film picture');
     }
     await page.close();
+  }
+});
+test('each camera cut is a reachable scene with immediate timing after seeks, playback and take preparation',{timeout:45000},async t=>{
+  const page=await open(t,{sdk:true});
+  const report=await page.evaluate(()=>{
+    const controls=window.filmRegistration.scene.controls,control=id=>controls.find(item=>item.id===id);
+    const summary=()=>({index:storyPlayer.frame.shotIndex,time:storyPlayer.film.time,running,
+      number:$('storyShotPosition').textContent,timing:$('storyShotTiming').textContent,host:control('shotPosition').read()});
+    const all=FILM_SHOTS.map((shot,index)=>{
+      control('chapter').apply(index+1);
+      return {index:storyPlayer.frame.shotIndex,time:storyPlayer.film.time,number:$('storyShotPosition').textContent,
+        active:Number($('storyChapters').querySelector('[aria-current="step"]').dataset.scene),start:shot.start};
+    });
+    seekStoryFilm(12.4);const middle=summary();
+    $('storyShotReplay').click();const replay=summary();
+    $('storyShotNext').click();const next=summary();
+    $('storyShotPrevious').click();const previous=summary();
+    seekStoryFilm(4.95);running=true;updateStoryLoop(performance.now(),.1,.1);running=false;
+    const played=summary();
+    window.filmRegistration.recording.prepareRestart();const prepared=summary();
+    seekStoryFilm(18.95);window.filmRegistration.recording.launch();
+    updateStoryLoop(performance.now(),.1,.1);running=false;const take=summary();
+    seekStoryFilm(300);const finished=summary();
+    return {all,middle,replay,next,previous,played,prepared,take,finished,
+      sceneCards:$('storyChapters').children.length,keypad:control('chapter').input,
+      previousDisabled:$('storyShotPrevious').disabled,nextDisabled:$('storyShotNext').disabled};
+  });
+  assert.equal(report.sceneCards,31);assert.equal(report.keypad,'keypad');
+  report.all.forEach((state,index)=>{
+    assert.equal(state.index,index);assert.equal(state.active,index);assert.equal(state.time,state.start);
+    assert.equal(state.number,`ฉาก ${index+1} / 31`);
+  });
+  assert.match(report.middle.timing,/ผ่าน 4\.4 \/ 11\.0 วิ/);
+  assert.match(report.middle.timing,/0:08–0:19/);
+  assert.equal(report.replay.time,8);assert.equal(report.replay.running,false);assert.match(report.replay.timing,/ผ่าน 0\.0/);
+  assert.equal(report.next.time,19);assert.equal(report.next.index,3);
+  assert.equal(report.previous.time,8);assert.equal(report.previous.index,2);
+  assert.equal(report.played.index,1);assert.equal(report.played.number,'ฉาก 2 / 31');
+  assert.match(report.played.host,/ฉาก 2 \/ 31/);
+  assert.equal(report.prepared.time,0);assert.equal(report.prepared.index,0);assert.match(report.prepared.timing,/ผ่าน 0\.0 \/ 5\.0 วิ/);
+  assert.equal(report.take.index,3);assert.equal(report.take.number,'ฉาก 4 / 31');
+  assert.equal(report.finished.number,'ฉาก 31 / 31');assert.match(report.finished.timing,/ผ่าน 6\.0 \/ 6\.0 วิ · เหลือ 0\.0/);
+  assert.equal(report.previousDisabled,false);assert.equal(report.nextDisabled,true);
+});
+test('shot notes follow the visible cast, camera and current gestures without listing the whole city',{timeout:30000},async t=>{
+  const page=await open(t,{sdk:true});
+  const report=await page.evaluate(()=>{
+    const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
+    const mother=at(12),palace=at(32),ward=at(61),scout=at(114.5),treatment=at(232),escort=at(240);
+    seekStoryFilm(32);
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:31,duration:3}];
+    const cue=storyShotInspector().activity;
+    storyPlayer.camera='follow';storyPlayer.actor='medic';
+    const follow=storyShotInspector();
+    storyPlayer.camera='scripted';storyPlayer.cues=[];
+    const sizes=FILM_SHOTS.flatMap(shot=>{
+      storyPlayer.film.seek(shot.start+.1);
+      const info=storyShotInspector();
+      return [info.cast.length,info.activity.length,info.context.length];
+    });
+    return {mother,palace,ward,scout,treatment,escort,cue,follow:follow.label,sizes};
+  });
+  assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
+  assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/ชาวเมือง:.*เดิน/);
+  assert.match(report.palace.cast,/ราชาอัคริน.*ราชินีมาลินี.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
+  assert.deepEqual(report.palace.visibleIds,['king','queen','commander','scout']);
+  assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
+  assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
+  assert.match(report.treatment.activity,/คุกเข่ารักษาคนเจ็บ/);
+  assert.match(report.escort.cast,/ราชินีมาลินี.*พิม.*ทหารเหนือ/);assert.match(report.escort.activity,/เดินจับมือ/);
+  assert.match(report.cue,/ราชินี: โบกมือ/);assert.match(report.follow,/ติดตาม พิม/);
+  assert.ok(report.sizes.every(length=>length<=235),'Host summaries fit without slicing a Thai word or an item');
+});
+test('shot diagnostics and numbered chapter or location cards never enter landscape or portrait recordings',{timeout:25000},async t=>{
+  const page=await open(t);
+  const report=await page.evaluate(()=>{
+    const text=[],original=ctx.fillText;
+    try {
+      ctx.fillText=function(value){text.push(String(value));};
+      for(const [width,height]of [[1280,720],[1080,1920]]){
+        for(const prepared of [false,true]){
+          recordingPrepared=prepared;
+          for(const shot of FILM_SHOTS)drawStoryCaptions(storyPlayer.film.sample(shot.start+.5),width,height);
+        }
+      }
+      return {text,oldToggle:$('storyTitles')!==null,oldControl:buildStorySceneControls().some(item=>item.id==='storyTitles'),
+        chapterNames:storyPlayer.story.scenes.map(scene=>scene.title)};
+    } finally {ctx.fillText=original;recordingPrepared=false;}
+  });
+  assert.equal(report.oldToggle,false);assert.equal(report.oldControl,false);
+  assert.ok(report.text.some(line=>line.includes('ประตูแห่งรุ่งอรุณ')),'The movie title remains');
+  assert.ok(report.text.some(line=>line==='มะลิ'),'Dialogue speaker captions remain');
+  for(const line of report.text){
+    assert.doesNotMatch(line,/^\d{1,2}\s*\/|^ฉาก \d|^ผ่าน \d|^ในกล้อง ·|^การแสดง ·|^รอบฉาก ·/);
+    assert.notEqual(line,'พระราชวัง','Location cards belong to the monitor, not the recording');
+    assert.ok(!report.chapterNames.some(name=>new RegExp('^\\d+.*'+name).test(line)));
   }
 });
 test('playing, pausing, seeking and restarting keep frame and subtitle deterministic',{timeout:30000},async t=>{

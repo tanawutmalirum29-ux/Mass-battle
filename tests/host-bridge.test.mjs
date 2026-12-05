@@ -90,6 +90,12 @@ test('actual Studio bridge switches between exact army placement and film contro
     assert.equal(result.ok, true, `${id}: ${result.message || 'command failed'}`);
     return result;
   };
+  const hostValues = () => page.evaluate(() => Object.fromEntries(
+    bridgeMessages.findLast(message => message.type === 'scene').controls.map(control => [control.id, control.value])));
+  const waitHostShot = number => page.waitForFunction(number => {
+    const controls = bridgeMessages.findLast(message => message.type === 'scene')?.controls;
+    return controls?.find(control => control.id === 'chapter')?.value === number;
+  }, number);
   await send({type:'host-ui',enabled:true});
   await frame.waitForFunction(()=>document.body.classList.contains('studio-hosted'));
   await command('workspace','battle');
@@ -115,11 +121,17 @@ test('actual Studio bridge switches between exact army placement and film contro
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(ids.length <= 96);
   for (const id of ['start', 'pause', 'restart', 'chapter', 'storyTime', 'storyCamera', 'storyActor',
-    'storyAction', 'storyActionDuration', 'storyAddCue', 'storyCaptions', 'resolution', 'audioStatus']) {
+    'storyAction', 'storyActionDuration', 'storyAddCue', 'storyCaptions', 'resolution', 'audioStatus',
+    'shotPosition', 'shotTiming', 'shotCast', 'shotActivity', 'shotPrevious', 'shotReplay', 'shotNext']) {
     assert.ok(ids.includes(id), 'Actual SDK exposes story control ' + id);
   }
   assert.ok(!ids.some(id => /^(?:army|preset|generate|deploy|formation|view3D)/.test(id)),
     'The film host surface shows controls for the selected film');
+  assert.ok(!ids.includes('storyTitles'), 'Scene numbers are control information, not a burn-in title option');
+  const shotControl = controls.find(control => control.id === 'chapter');
+  assert.deepEqual([shotControl.kind, shotControl.min, shotControl.max, shotControl.step, shotControl.input],
+    ['number', 1, 31, 1, 'keypad'], 'All 31 shots remain reachable despite the host select-option limit');
+  assert.equal((await hostValues()).chapter, 1);
 
   await send({ type: 'host-ui', enabled: true });
   await frame.waitForFunction(() => document.body.classList.contains('studio-hosted'));
@@ -132,8 +144,28 @@ test('actual Studio bridge switches between exact army placement and film contro
   }
   await command('quality', 'low');
   await command('speed', '2');
-  await command('chapter', '2');
-  assert.equal(await frame.evaluate(() => storyPlayer.film.sceneIndex), 2);
+  await command('chapter', 31);
+  assert.deepEqual(await frame.evaluate(() => [storyPlayer.film.time, storyPlayer.frame.shotIndex]), [294, 30]);
+  assert.equal((await hostValues()).chapter, 31);
+  await command('shotPrevious', null);
+  assert.deepEqual(await frame.evaluate(() => [storyPlayer.film.time, storyPlayer.frame.shotIndex]), [284, 29]);
+  await command('shotNext', null);
+  assert.deepEqual(await frame.evaluate(() => [storyPlayer.film.time, storyPlayer.frame.shotIndex]), [294, 30]);
+  await command('chapter', 3);
+  assert.deepEqual(await frame.evaluate(() => [storyPlayer.film.time, storyPlayer.frame.shotIndex]), [8, 2]);
+  const familyShot = await hostValues();
+  assert.ok(familyShot.shotPosition && familyShot.shotTiming && familyShot.shotCast && familyShot.shotActivity,
+    'A paused seek immediately publishes the scene, timing, visible cast and action');
+  assert.match(familyShot.shotCast, /มะลิ/);
+  await command('storyTime', 12);
+  await command('shotReplay', null);
+  assert.equal(await frame.evaluate(() => storyPlayer.film.time), 8);
+  // Host status must follow ordinary playback without another control command.
+  await command('storyTime', 4.8);
+  await command('start', null);
+  await waitHostShot(2);
+  await command('pause', true);
+  assert.equal(await frame.evaluate(() => storyPlayer.frame.shotIndex), 1);
   await command('storyTime', 32);
   await command('storyActor', 'queen');
   await command('storyCamera', 'follow');
@@ -167,11 +199,12 @@ test('actual Studio bridge switches between exact army placement and film contro
   await command('restart', null);
   await frame.evaluate(() => recordingPrepare());
   const prepared = await frame.evaluate(() => ({ prepared: recordingPrepared, running,
-    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex }));
-  assert.deepEqual(prepared, { prepared: true, running: false, time: 0, scene: 0 });
+    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex, shot: storyPlayer.frame.shotIndex }));
+  assert.deepEqual(prepared, { prepared: true, running: false, time: 0, scene: 0, shot: 0 });
   await page.waitForTimeout(180);
   assert.deepEqual(await frame.evaluate(() => ({ prepared: recordingPrepared, running,
-    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex })), prepared);
+    time: storyPlayer.film.time, scene: storyPlayer.film.sceneIndex, shot: storyPlayer.frame.shotIndex })), prepared);
+  await waitHostShot(1);
 
   const waitState = async (runId, state) => {
     await page.waitForFunction(({ runId, state }) => bridgeMessages.some(message => message.runId === runId &&
@@ -203,7 +236,8 @@ test('actual Studio bridge switches between exact army placement and film contro
   assert.equal(await frame.evaluate(() => recordingPrepared), false);
   await finish('prepared-current');
   await command('pause', true);
-  await command('storyTime', 71);
+  await command('speed', '1');
+  await command('storyTime', 7.7);
   const beforeResume = await frame.evaluate(() => ({ time: storyPlayer.film.time,
     count: storyPlayer.frame.actors.length, scene: storyPlayer.film.sceneIndex }));
   await record('resume-current', 'current');
@@ -212,11 +246,16 @@ test('actual Studio bridge switches between exact army placement and film contro
   assert.equal(resumed.count, beforeResume.count);
   assert.ok(resumed.time >= beforeResume.time, 'Current-scene recording must not return to the opening');
   assert.equal(resumed.scene, beforeResume.scene);
+  // The encoder crosses the market-to-family cut while the inspector stays live
+  // in the host controls, outside the captured game canvas.
+  await waitHostShot(3);
+  assert.match((await hostValues()).shotCast, /มะลิ/);
   await finish('resume-current');
   await record('restart-scene', 'restart');
   assert.ok(await frame.evaluate(() => storyPlayer.film.time < 5), 'Restart recording begins in the opening shot');
   assert.equal(await frame.evaluate(() => storyPlayer.film.sceneIndex), 0);
   assert.equal(await frame.evaluate(() => recordingPrepared), false);
+  await waitHostShot(1);
   await finish('restart-scene');
   assert.equal(await frame.evaluate(() => battleAudio.capture.stream.id), initial.stream);
   await command('pause', true);

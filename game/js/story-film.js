@@ -146,16 +146,55 @@ function filmFormationAt(def,time) {
   return def.id.startsWith('north-')?time>=95&&time<225:def.id.startsWith('guard-')&&time>=96&&time<225;
 }
 
+// Start an errand before the film clock. The first visible frame is already
+// partway through a real walking bout, including its planted-foot history.
+// Coordinates specify the position at t=0 and later bends in the walkable road;
+// elapsed time comes from distance and the person's pace, never from a cut cue.
+function filmOngoingRoute(points,speed,preRoll) {
+  const [x,y]=points[0],dx=points[1][0]-x,dy=points[1][1]-y,length=Math.hypot(dx,dy);
+  const path=[[-preRoll,x-dx/length*speed*preRoll,y-dy/length*speed*preRoll]];
+  let time=0;
+  for(let i=1;i<points.length;i++){
+    const distance=Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
+    const last=i===points.length-1;
+    time+=distance/speed*(last?2:1);
+    path.push(last?[time,...points[i],0,'stop']:[time,...points[i]]);
+  }
+  path.push([300,...points.at(-1)]);
+  return path;
+}
+
 function filmActorDefinitions() {
   const actors=STORY_FILM.cast.map(c=>({...c,path:FILM_PATHS[c.id],actions:FILM_ACTIONS[c.id]||[],scale:c.role==='child'?.62:1,heading:c.id==='king'?-Math.PI/2:Math.PI/2}));
   // Each gear mark starts a continuous hand-to-belt/back transfer, sampled by film time.
   const equipment={commander:[[42,1],[133,0],[145,1],[272,0]],enemyCommander:[[94,1],[252,0]],woundedEnemy:[[94,1],[184,0]]};
   for(const def of actors)def.gear=equipment[def.id];
-  // Refugees traverse the real central road and turn only onto the clear lane.
-  for(let i=0;i<10;i++) {
-    const arrival=88+i*8,x=(i%2?1:-1)*3.55,finishX=i%2?14+i:-15-i;
-    const departure=[1.4,5.8,0,12.3,8.7,17.1,3.9,21.5,14.9,25.8][i];
-    actors.push({id:'citizen-'+i,name:'ชาวเมือง',role:'civilian',scale:i===3?.75:1,color:['#b87b50','#9675a7','#7e9f74','#be9f66'][i%4],path:[[0,x,-49-i*3.6],...(departure?[[departure,x,-49-i*3.6]]:[]),[arrival-15,x,-32],[arrival,x,-14],[arrival+10,finishX,-14],[arrival+14,finishX,-11.5],[300,finishX,-11.5]],actions:[{start:arrival+14,end:300,action:i%3===0?'carry':'idle',heldItem:i%3===0?'box':undefined}],heading:Math.PI/2});
+  // Ordinary foot traffic is already on its way when the camera arrives.
+  // Two companion pairs share a comfortable pace; solo walkers pass along
+  // separate bends. Irregular gaps and destinations avoid two marching files.
+  // All bends remain on the road, bridge, gate opening and the town cross street.
+  const refugees=[
+    {pace:1.18,lead:8.6,route:[[1.15,-47.9],[.75,-42],[1.1,-32],[.9,-27],[1.6,-18],[3.9,-14.7],[15,-14.7],[15,-11.5]]},
+    {pace:.98,lead:6.3,friend:2,route:[[-3.35,-54.1],[-3.15,-46],[-2.5,-39],[-2.6,-32],[-3.55,-26],[-3.55,-18],[-6.2,-14.7],[-15,-14.7],[-15,-11.5]]},
+    {pace:.98,lead:9.1,friend:1,route:[[-4.3,-54.45],[-4.1,-46.35],[-3.45,-39.35],[-3.55,-32.35],[-4.5,-26.35],[-4.5,-18.35],[-7.15,-15.05],[-17,-15.05],[-17,-11.5]]},
+    {pace:1.32,lead:7.4,route:[[3.1,-60.2],[3.35,-56.8],[2.15,-47.2],[1.8,-40.2],[2.6,-32],[3.6,-26],[3.65,-18.8],[5.4,-13.8],[17,-13.8],[17,-11.5]]},
+    {pace:1.25,lead:10.7,route:[[-3.4,-66.8],[-3,-59.2],[-1,-52.8],[-.65,-43.8],[-.5,-35],[-.7,-25],[-.8,-19.2],[-4.5,-16.2],[-19,-16.2],[-19,-11.5]]},
+    {pace:.99,lead:5.8,friend:6,route:[[3.1,-70.5],[3.3,-65.9],[3.25,-57],[2.7,-49],[2.25,-41],[2.55,-32],[.65,-26],[.75,-20],[4.7,-15.7],[19,-15.7],[19,-11.5]]},
+    {pace:.99,lead:8.2,friend:5,route:[[4.08,-70.14],[4.28,-65.54],[4.23,-56.64],[3.68,-48.64],[3.23,-40.64],[3.53,-31.64],[1.63,-25.64],[1.73,-19.64],[5.68,-15.34],[21,-15.34],[21,-11.5]]},
+    {pace:.94,lead:6.9,route:[[-4.05,-75.1],[-4.2,-66],[-4.15,-58.2],[-3.8,-48.5],[-3.45,-39],[-3.4,-31.5],[-3.55,-25.2],[-3.7,-20],[-7,-14.1],[-21,-14.1],[-21,-11.5]]},
+    {pace:1.16,lead:9.8,route:[[-.75,-79.4],[-2.85,-69.5],[-2.95,-65.6],[-2.95,-58.2],[-1.55,-49.5],[-1.45,-40],[-1.45,-32],[-1.45,-25],[-1.1,-17],[-5.6,-12.8],[-23,-12.8],[-23,-11.5]]},
+    {pace:1.09,lead:7.9,route:[[1.45,-81.7],[2.2,-72.6],[2.45,-66],[2.6,-57.8],[.2,-50],[.35,-41],[.15,-32],[.1,-25],[.1,-18],[5.5,-14.6],[23,-14.6],[23,-11.5]]}
+  ];
+  for(const [i,walk] of refugees.entries()) {
+    const path=filmOngoingRoute(walk.route,walk.pace,walk.lead),arrival=path.at(-2)[0];
+    const boxed=[0,4,7].includes(i),friend=walk.friend===undefined?null:'citizen-'+walk.friend;
+    actors.push({id:'citizen-'+i,name:'ชาวเมือง',role:'civilian',scale:i===2?.75:1,
+      color:['#b87b50','#9675a7','#7e9f74','#be9f66'][i%4],path,heading:Math.PI/2,
+      actions:[...(boxed?[{start:-walk.lead,end:arrival,action:'carry',heldItem:'box'},
+        {start:arrival,end:arrival+2,action:'setdown',heldItem:'box'}]:[]),
+        {start:arrival+2.6,end:arrival+7.3,action:friend?'talk':'inspect',lookAt:friend||[0,-28,1.5]}],
+      attention:friend?[{start:-3.2+i*.31,end:5.7+i*.28,lookAt:friend},
+        {start:13.8+i*.23,end:17.4+i*.29,lookAt:friend}]:[]});
   }
   // Gate defenders keep the center lane open until the final retreat.
   for(let i=0;i<8;i++) {
@@ -197,60 +236,66 @@ function filmActorDefinitions() {
         {start:238,end:240,action:'pickup',heldItem:'sack'},
         {start:240,end:300,action:'carry',heldItem:'sack'}],heading:Math.PI/2});
   }
-  // The market is an ensemble of small errands. Different departures, pauses,
-  // destinations and conversations keep everyday life away from parade timing.
-  // Narrow, separate aisles also leave the fountain and the evacuation lane clear.
+  // The shop routines predate the establishing shot. Some neighbours are in
+  // mid-stride, others already browsing, and return trips continue through the
+  // market cut. Separate aisles keep the fountain and evacuation lane clear.
   const market=[
-    {y:-3.4,to:-.4,depart:2.3,arrive:6.1,returnAt:16.6,homeAt:20.8,rest:-4.8,clear:43.1},
-    {y:-.9,to:-3.2,depart:7.2,arrive:10.7,returnAt:22.4,homeAt:26.0,rest:-4.1,clear:49.4},
-    {y:1.6,to:3.5,depart:.7,arrive:3.9,returnAt:14.2,homeAt:17.8,rest:-3.1,clear:55.8},
-    {y:-3.4,to:-.5,depart:11.6,arrive:15.8,returnAt:29.1,homeAt:33.5,rest:-4.5,clear:47.3},
-    {y:-.9,to:2.2,depart:5.2,arrive:9.6,returnAt:24.3,homeAt:28.5,rest:-5.1,clear:61.5},
-    {y:1.6,to:-.9,depart:17.3,arrive:21.1,returnAt:33.8,homeAt:38.1,rest:-2.8,clear:57.2},
-    {y:-3.4,to:-1.4,depart:1.1,arrive:4.4,returnAt:12.8,homeAt:16.4,rest:-4.6,clear:51.7},
-    {y:-.9,to:1.9,depart:9.8,arrive:13.8,returnAt:26.7,homeAt:31.2,rest:-3.9,clear:65.2}
+    {y:-3.4,to:-.4,depart:-2.3,arrive:2.6,returnAt:13.4,homeAt:17.6,again:24.1,stopAt:28.0,rest:-4.8,clear:43.1},
+    {y:-.9,to:-3.2,depart:-6.7,arrive:-1.8,returnAt:3.2,homeAt:7.2,again:14.8,stopAt:18.3,rest:-4.1,clear:49.4},
+    {y:1.6,to:3.5,depart:-1.1,arrive:3.2,returnAt:10.7,homeAt:14.4,again:22.7,stopAt:26.6,rest:-3.1,clear:55.8},
+    {y:-3.4,to:-.5,depart:2.8,arrive:6.3,returnAt:18.2,homeAt:22.6,again:30.0,stopAt:34.2,rest:-4.5,clear:47.3},
+    {y:-.9,to:2.2,depart:-4.8,arrive:.2,returnAt:8.6,homeAt:12.8,again:20.1,stopAt:24.7,rest:-5.1,clear:61.5},
+    {y:1.6,to:-.9,depart:-.7,arrive:3.9,returnAt:6.1,homeAt:10.2,again:17.3,stopAt:21.4,rest:-2.8,clear:57.2},
+    {y:-3.4,to:-1.4,depart:-1.8,arrive:1.8,returnAt:4.3,homeAt:8.6,again:18.9,stopAt:22.6,rest:-4.6,clear:51.7},
+    {y:-.9,to:1.9,depart:-5.6,arrive:-.9,returnAt:5.9,homeAt:9.7,again:25.0,stopAt:29.2,rest:-3.9,clear:65.2}
   ];
   for(const [i,errand] of market.entries()){
-    const x=-22.5+i*.82,drift=i%2?.07:-.07,friend='town-'+(i%2?i-1:i+1);
+    const x=-22.5+[0,.88,1.69,2.54,3.38,4.32,5.15,5.96][i],drift=i%2?.07:-.07,friend='town-'+(i%2?i-1:i+1);
     const boxed=i===0||i===4,settled=errand.clear+6.5+(i%3)*.7,resume=279+i*1.13;
     actors.push({id:'town-'+i,name:boxed?'คนจัดร้าน':i%2?'ชาวตลาด':'พ่อค้าแม่ค้า',role:'civilian',scale:.96+(i%4)*.025,
       color:['#7e9d74','#c1a06f','#ab7786','#7798a2'][i%4],heading:i%2?Math.PI:0,
-      path:[[0,x,errand.y],[errand.depart,x,errand.y],[errand.arrive,x+drift,errand.to,0,'stop'],
+      path:[...(errand.depart>0?[[-8.4,x,errand.y]]:[]),[errand.depart,x,errand.y],[errand.arrive,x+drift,errand.to,0,'stop'],
         [errand.returnAt,x+drift,errand.to],[errand.homeAt,x,errand.y,0,'stop'],
-        [errand.clear,x,errand.y],[settled,x,errand.rest,0,'stop'],[resume,x,errand.rest],
+        [errand.again,x,errand.y],[errand.stopAt,x+drift,errand.to,0,'stop'],
+        [errand.clear,x+drift,errand.to],[settled,x,errand.rest,0,'stop'],[resume,x,errand.rest],
         [resume+7.5,x,errand.y,0,'stop'],[300,x,errand.y]],
-      actions:[{start:0,end:errand.depart,action:boxed?'work':i%3===0?'talk':'idle',lookAt:friend},
+      actions:[{start:-9,end:errand.depart,action:boxed?'work':i%3===0?'talk':'idle',lookAt:friend},
         ...(boxed?[{start:errand.depart,end:errand.arrive,action:'carry',heldItem:'box'},
           {start:errand.arrive,end:errand.arrive+2,action:'setdown',heldItem:'box'}]:[]),
         {start:errand.arrive+2.2,end:errand.arrive+5.7,action:i%3===1?'inspect':'talk',lookAt:friend},
         {start:errand.homeAt+.6,end:errand.homeAt+3.8,action:i%2?'talk':'work',lookAt:i%2?friend:[-25,errand.y,1]},
+        {start:errand.stopAt+.4,end:errand.stopAt+4.1,action:boxed?'work':'inspect',lookAt:friend},
         {start:settled+.4,end:settled+4.6,action:'idle',lookAt:[0,-28,2]},
         {start:resume+8,end:300,action:i===1?'wave':i%2?'talk':'work',lookAt:friend}],
       attention:[{start:errand.depart,end:errand.arrive,lookAt:[-25,errand.to,1.1]},
-        {start:errand.returnAt,end:errand.homeAt,lookAt:friend}]});
+        {start:errand.returnAt,end:errand.homeAt,lookAt:friend},
+        {start:errand.again,end:errand.stopAt,lookAt:[-25,errand.to,1.1]}]});
   }
   // Residents inhabit the new outer districts. Each stays on a short, clear
   // neighbourhood route; errands do not flood the central dramatic action.
   for(const side of [-1,1])for(let i=0;i<6;i++){
     const id='district-'+(side<0?'west':'east')+'-'+i,x=side*43+(i%2?1:-1)*.95;
-    const y=18+i*10.5,otherY=y+(i%2?-1:1)*(3.0+(i%3)*.45),depart=.6+i*2.7+(side>0?1.8:0);
-    const arrive=depart+5.1+(i%3)*.7,pause=arrive+8.2+i*.9,home=pause+5.3,second=home+13.7+i*.8;
-    const final=280+(i*2.3+(side>0?1.1:0))%11;
+    const distance=i===0?9.3:i===2?10.8:3+(i%3)*.45,longErrand=i===0||i===2;
+    const y=18+i*10.5,otherY=y+(i%2?-1:1)*distance,depart=[-2.7,-10.4,-.9,-4.8,-7.7,-1.5][i]-(side>0?1.1:0);
+    const arrive=depart+(longErrand?distance*2/(1.34+i*.015):5.1+(i%3)*.7),pause=arrive+8.2+i*.9;
+    const home=pause+(longErrand?distance*2/(1.32+(i%3)*.05):5.3),second=home+13.7+i*.8;
+    const secondSpan=longErrand?distance*2/1.35:5.5,finalSpan=longErrand?distance*2/1.4:6.4;
+    const final=Math.min(280+(i*2.3+(side>0?1.1:0))%11,299.2-finalSpan);
     actors.push({id,name:i===4?'ช่างประจำย่าน':'ชาวย่านพักอาศัย',role:i===5?'guard':'civilian',scale:.95+(i%3)*.04,
       color:['#a47e5c','#758b92','#8f9a6b','#aa7d8a'][i%4],heading:side<0?Math.PI:0,
-      path:[[0,x,y],[depart,x,y],[arrive,x,otherY,0,'stop'],[pause,x,otherY],[home,x,y,0,'stop'],
-        [second,x,y],[second+5.5,x,otherY,0,'stop'],[final,x,otherY],[final+6.4,x,y,0,'stop'],[300,x,y]],
+      path:[[depart,x,y],[arrive,x,otherY,0,'stop'],[pause,x,otherY],[home,x,y,0,'stop'],
+        [second,x,y],[second+secondSpan,x,otherY,0,'stop'],[final,x,otherY],[final+finalSpan,x,y,0,'stop'],[300,x,y]],
       actions:[{start:arrive+.5,end:pause-.8,action:i%3===0?'talk':i%3===1?'inspect':'work',lookAt:[side*49,otherY,1.2]},
         {start:home+.8,end:home+4.5,action:'idle',lookAt:[side*37,y,1.4]},
-        {start:second+6,end:second+11,action:'work',lookAt:[side*49,otherY,1.1]},
+        {start:second+secondSpan+.5,end:second+secondSpan+5.5,action:'work',lookAt:[side*49,otherY,1.1]},
         ...(i===2?[{start:depart,end:arrive,action:'carry',heldItem:'box'}]:[])],
       attention:[{start:depart,end:arrive,lookAt:[side*49,otherY,1.2]}]});
   }
   for(const [i,x] of [-61,-28,28,61].entries()){
-    const depart=2.6+i*3.9,y=68+(i%2?.85:-.85),destination=x+(i%2?1:-1)*4.2;
+    const depart=[-3.1,-1.4,-9.6,-4.7][i],y=68+(i%2?.85:-.85),destination=x+(i%2?1:-1)*4.2;
     actors.push({id:'promenade-'+i,name:'คนเดินถนนสายเหนือ',role:'civilian',scale:.96+(i%2)*.06,
       color:['#8c9c75','#b2956b','#7b96a3','#ab817e'][i],heading:i%2?0:Math.PI,
-      path:[[0,x,y],[depart,x,y],[depart+6.2,destination,y,0,'stop'],[depart+18.7,destination,y],
+      path:[[depart,x,y],[depart+6.2,destination,y,0,'stop'],[depart+18.7,destination,y],
         [depart+25.4,x,y,0,'stop'],[282+i*1.7,x,y],[292+i*.9,destination,y,0,'stop'],[300,destination,y]],
       actions:[{start:depart+7,end:depart+15,action:i%2?'talk':'inspect',lookAt:[destination,74,1.4]}]});
   }
@@ -325,6 +370,13 @@ const FILM_EFFECT_CUES = [
 function filmSceneIndex(time) {
   const found=STORY_FILM.scenes.findIndex(scene=>time<scene.end);
   return found<0?STORY_FILM.scenes.length-1:found;
+}
+
+// Editing scenes are camera cuts; the twelve story chapters stay independent.
+// Normalize exactly like frame sampling, including the final frame at 300 s.
+function filmShotIndex(value) {
+  const time=filmTime(value),found=FILM_SHOTS.findIndex(shot=>time<shot.end);
+  return found<0?FILM_SHOTS.length-1:found;
 }
 
 function filmLookTarget(target,positions) {
@@ -403,7 +455,7 @@ function filmFrameAt(value) {
     const handholdWeight=clip?.handWith?filmEase(filmClamp(Math.min((time-clip.start)/.45,(clip.end-time)/.35),0,1)):undefined;
     return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,visible:true,speaking,lookAt,gazeTarget,formation:filmFormationAt(def,time),heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
   });
-  const shot=FILM_SHOTS.find(s=>time<s.end)||FILM_SHOTS[FILM_SHOTS.length-1];
+  const shotIndex=filmShotIndex(time),shot=FILM_SHOTS[shotIndex];
   const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));
   let eye,target;
   if(shot.follow){
@@ -425,7 +477,10 @@ function filmFrameAt(value) {
   const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmPathSample(FILM_SUPPLY_PATH,time);
   const effects=FILM_EFFECT_CUES.flatMap((cue,i)=>time>=cue.at&&time<cue.at+cue.duration?[{id:'film-fx-'+i,type:cue.type,x:cue.x,y:cue.y,z:cue.z,age:time-cue.at,duration:cue.duration,intensity:cue.intensity,seed:i+1}]:[]);
   return {
-    time,sceneIndex,scene,actors,camera:{eye,target,fov:shot.fov,label:shot.label},subtitle,objective:scene.objective,gateOpen,
+    time,sceneIndex,scene,shotIndex,
+    shot:{index:shotIndex,number:shotIndex+1,total:FILM_SHOTS.length,start:shot.start,end:shot.end,
+      duration:shot.end-shot.start,elapsed:time-shot.start,remaining:shot.end-time,label:shot.label},
+    actors,camera:{eye,target,fov:shot.fov,label:shot.label},subtitle,objective:scene.objective,gateOpen,
     locationCard:shot.location && time-shot.start<3 ? {text:shot.location,age:time-shot.start} : null,
     looseSack:time<50 ? [-15,17.24] : time>=61 && time<238 ? [-15,12.96] : null,
     cart:{x:wagon.x,y:wagon.y,z:wagon.z,rotation:wagon.heading,travel:wagon.travel,broken:time<146,loaded:time<185,visible:true},
