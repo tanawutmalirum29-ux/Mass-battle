@@ -3,13 +3,13 @@
 // Length is a single step in metres on the unscaled rig. Width is measured
 // from the centre line to an ankle. The left leg is the patient's sound leg.
 const STORY_GAITS = {
-  walk:    {step:.55, width:.139, lift:.135, lean:.030, sway:.034, arms:.235, bob:.023},
+  walk:    {step:.55, width:.121, lift:.087, lean:.024, sway:.026, arms:.177, bob:.017},
   march:   {step:.61, width:.151, lift:.19,  lean:.012, sway:.026, arms:.275, bob:.029},
   run:     {step:.86, width:.111, lift:.30,  lean:.165, sway:.027, arms:.37,  bob:.055},
   retreat: {step:.35, width:.181, lift:.083, lean:.059, sway:.044, arms:.09,  bob:.015},
   carry:   {step:.38, width:.177, lift:.079, lean:-.067,sway:.044, arms:.06,  bob:.012},
-  child:   {step:.50, width:.127, lift:.20,  lean:.065, sway:.046, arms:.30,  bob:.042},
-  escort:  {step:.46, width:.146, lift:.113, lean:.024, sway:.031, arms:.16,  bob:.015},
+  child:   {step:.50, width:.127, lift:.16,  lean:.052, sway:.039, arms:.25,  bob:.033},
+  escort:  {step:.46, width:.139, lift:.090, lean:.024, sway:.026, arms:.14,  bob:.014},
   limp:    {step:.34, width:.162, lift:.116, lean:.091, sway:.069, arms:.085, bob:.018}
 };
 
@@ -20,16 +20,40 @@ function storyGaitStyle(actor) {
   if(actor.role==='child')return 'child';
   if(actor.handWith||actor.handTarget)return 'escort';
   if(actor.action==='run'||actor.speed>2.2||actor.hurrying)return 'run';
-  if(['soldier','guard','enemy','commander','enemy-commander','archer'].includes(actor.role))return 'march';
+  // Wearing a uniform does not make an off-duty walk a parade. Only an
+  // authored formation cue uses the deliberate, regular marching stride.
+  if(actor.formation===true||actor.action==='march')return 'march';
   return 'walk';
 }
 
 function storyRestWidth(role){return role==='child'?.127:.145;}
 
+// Avalanche the identity bits so adjacent cast names do not acquire nearly
+// identical phases. This is pure: replaying or seeking never draws a random value.
+function storyMotionHash(value) {
+  let hash=2166136261;
+  for(const letter of String(value))hash=Math.imul(hash^letter.charCodeAt(0),16777619);
+  hash=Math.imul(hash^(hash>>>16),0x85ebca6b);
+  hash=Math.imul(hash^(hash>>>13),0xc2b2ae35);
+  return ((hash^(hash>>>16))>>>0)/4294967296;
+}
+
+function storyMotionDrift(identity,time,period,channel) {
+  const clock=time/period+storyMotionHash(identity+':'+channel+':phase')*8;
+  const index=Math.floor(clock),u=clock-index,blend=u*u*u*(u*(u*6-15)+10);
+  const a=storyMotionHash(identity+':'+channel+':'+index)*2-1;
+  const b=storyMotionHash(identity+':'+channel+':'+(index+1))*2-1;
+  return a+(b-a)*blend;
+}
+
 // Plan each moving stretch once. The path clock is kept by the film, so a
 // reverse seek or a different render rate picks the same two footprints.
-function storyPlanSteps(path,role,scale,firstFoot,sample) {
+function storyPlanSteps(path,role,scale,firstFoot,sample,identity=role) {
   const bouts=[];
+  const personality={stride:.90+storyMotionHash(identity+':stride')*.20,
+    width:.94+storyMotionHash(identity+':width')*.12,
+    lift:.88+storyMotionHash(identity+':lift')*.23,
+    swing:.405+storyMotionHash(identity+':swing')*.045};
   let segments=[];
   for(let i=1;i<path.length;i++){
     const a=path[i-1],b=path[i],length=Math.hypot(b[1]-a[1],b[2]-a[2]);
@@ -54,13 +78,17 @@ function storyPlanSteps(path,role,scale,firstFoot,sample) {
     }
     const start=timeAt(0),end=timeAt(length),marks=[0];
     const inside=t=>Math.max(start+.000001,Math.min(end-.000001,t));
+    const opening=sample(inside(start)),regular=opening.style==='march';
+    const leadFoot=firstFoot^(regular?0:Number(storyMotionHash(identity+':lead:'+start)>.5));
     const styles=[];
     let distance=0;
     while(distance<length){
       const state=sample(inside(timeAt(distance))),style=state.style,gait=STORY_GAITS[style];
-      const side=(firstFoot+styles.length)%2;
+      const side=(leadFoot+styles.length)%2;
       const support=style==='limp'?(side===0?1.22:.73):1;
-      const step=Math.min(gait.step*scale,Math.max(.14*scale,state.speed*.54))*support;
+      const variation=style==='march'||style==='limp'?1:personality.stride*
+        (1+(storyMotionHash(identity+':step:'+start+':'+styles.length)-.5)*.07);
+      const step=Math.min(gait.step*scale,Math.max(.14*scale,state.speed*.54))*support*variation;
       const remaining=length-distance;
       let next=distance+step;
       if(!styles.length)next=Math.min(distance+.48*step,length/2);
@@ -77,20 +105,21 @@ function storyPlanSteps(path,role,scale,firstFoot,sample) {
     const initial=[plant(0,0,rest),plant(0,1,rest)],last=initial.slice();
     const swings=[[],[]],beats=[];
     for(let i=0;i<styles.length;i++){
-      const side=(firstFoot+i)%2,style=styles[i],gait=STORY_GAITS[style];
+      const side=(leadFoot+i)%2,style=styles[i],gait=STORY_GAITS[style];
       const t0=timeAt(marks[i]),t1=timeAt(marks[i+1]),duration=t1-t0;
       const final=i+2>=styles.length;
       const target=final?length:(marks[i+1]+marks[i+2])/2;
-      const to=plant(target,side,final?rest:gait.width);
+      const natural=style!=='march'&&style!=='limp';
+      const to=plant(target,side,final?rest:gait.width*(natural?personality.width:1));
       const flight=style==='run'&&i>0&&!final;
-      const mid=(t0+t1)/2,half=Math.min(duration*(flight?.57:.43),style==='limp'?.32:.37);
+      const mid=(t0+t1)/2,half=Math.min(duration*(flight?.57:natural?personality.swing:.43),style==='limp'?.32:.37);
       const advance=Math.hypot(to[0]-last[side][0],to[1]-last[side][1]);
-      const lift=gait.lift*scale*Math.min(1,advance/(gait.step*scale))*(style==='limp'&&side===0?.46:1);
+      const lift=gait.lift*scale*Math.min(1,advance/(gait.step*scale))*(style==='limp'&&side===0?.46:1)*(natural?personality.lift:1);
       swings[side].push({start:mid-half,end:mid+half,from:last[side],to,lift,style});
       last[side]=to;
       beats.push({start:t0,end:t1,style});
     }
-    return {start,end,firstFoot,initial,swings,beats};
+    return {start,end,firstFoot:leadFoot,initial,swings,beats};
   }
 }
 
