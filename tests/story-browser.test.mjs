@@ -254,7 +254,7 @@ test('Studio registers only story controls and records the same paused/restarted
     const ids=config.scene.controls.map(c=>c.id);
     const before=storyPlayer.film.time;config.scene.setHostedUI(true);
     const hosted=storyPlayer.film.time===before;
-    config.recording.prepareRestart();const ready={time:storyPlayer.film.time,running,prepared:recordingPrepared};
+    config.recording.prepareRestart();const ready={time:storyPlayer.film.time,running,prepared:recordingPrepared,clean:captureClean};
     await new Promise(resolve=>setTimeout(resolve,150));const frozen=storyPlayer.film.time===0;
     const video=canvas.captureStream(20),tracks=[...video.getVideoTracks(),...battleAudio.capture.stream.getAudioTracks()];
     const capture=new MediaStream(tracks),chunks=[];
@@ -267,21 +267,27 @@ test('Studio registers only story controls and records the same paused/restarted
     recorder.start();await encoderReady;
     const preparedUntilEncoder=storyPlayer.film.time===0&&!running;
     config.recording.launch();
+    config.scene.setHostedUI(false);
+    const monitorDuringRecording=$('storyShotMonitor').getBoundingClientRect().height>0&&$('storyControls').getBoundingClientRect().height>0&&!captureClean;
     await new Promise(resolve=>setTimeout(resolve,650));recorder.stop();await stopped;
     setPaused(true);const played=storyPlayer.film.time>0;
     const at=storyPlayer.film.time;config.recording.launch();setPaused(true);const resumed=storyPlayer.film.time===at;
     video.getVideoTracks().forEach(track=>track.stop());
     config.scene.setHostedUI(false);
-    return {ids,registered:window.filmRegistrations,hosted,ready,frozen,preparedUntilEncoder,played,resumed,bytes:new Blob(chunks).size,
+    const monitorAfterRecording=$('storyShotMonitor').getBoundingClientRect().height>0;
+    setCaptureClean(true);config.recording.prepareRestart();config.recording.launch();setPaused(true);
+    const explicitClean=captureClean;setCaptureClean(false);
+    return {ids,registered:window.filmRegistrations,hosted,ready,frozen,preparedUntilEncoder,played,resumed,monitorDuringRecording,monitorAfterRecording,explicitClean,bytes:new Blob(chunks).size,
       sameCanvas:originalCanvas===canvas,sameStream:stream===battleAudio.capture.stream.id,audioLive:battleAudio.capture.stream.getAudioTracks().every(track=>track.readyState==='live')};
   });
   assert.equal(report.registered,1);assert.equal(new Set(report.ids).size,report.ids.length);
   assert.ok(report.ids.includes('chapter')&&report.ids.includes('storyAddCue'));
   assert.ok(!report.ids.some(id=>/army|preset|generate|deploy|clear/.test(id)));
-  assert.equal(report.hosted,true);assert.deepEqual(report.ready,{time:0,running:false,prepared:true});
+  assert.equal(report.hosted,true);assert.deepEqual(report.ready,{time:0,running:false,prepared:true,clean:false});
   assert.equal(report.frozen,true);assert.equal(report.played,true);assert.equal(report.resumed,true);assert.ok(report.bytes>1000);
   assert.equal(report.preparedUntilEncoder,true,'Encoder startup must not advance the prepared screenplay');
   assert.equal(report.sameCanvas,true);assert.equal(report.sameStream,true);assert.equal(report.audioLive,true);
+  assert.equal(report.monitorDuringRecording,true);assert.equal(report.monitorAfterRecording,true);assert.equal(report.explicitClean,true);
 });
 test('software rendering preserves the film and subtitles without WebGL',{timeout:45000},async t=>{
   const page=await open(t,{noGL:true});

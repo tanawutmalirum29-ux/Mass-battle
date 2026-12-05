@@ -111,6 +111,44 @@ test('portrait touch placement maps to the displayed battlefield and can be undo
   assert.equal(await page.evaluate(() => sim.n), before.n);
 });
 
+test('battle recording keeps the chosen editor and live monitor visible outside the captured canvas', { timeout: 30000 }, async t => {
+  const page = await open(t, { width: 768, height: 1024 }, true);
+  await page.locator('#togglePanel').click();
+  const report = await page.evaluate(async () => {
+    setIntro(false);
+    const originalCanvas = canvas, originalAudio = battleAudio.capture.stream;
+    const visible = id => $(id).getBoundingClientRect().height > 0 && getComputedStyle($(id)).display !== 'none';
+    recordingPrepare();
+    const prepared = {clean:captureClean, panel:visible('panel'), monitor:visible('battleMonitor'), running, time:sim.time};
+    const video = canvas.captureStream(15), chunks = [];
+    const recorder = new MediaRecorder(new MediaStream([...video.getVideoTracks(), ...originalAudio.getAudioTracks()]));
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const stopped = new Promise(resolve => recorder.onstop = resolve);
+    const ready = new Promise(resolve => recorder.onstart = resolve);
+    recorder.start(); await ready; recordingLaunch();
+    await new Promise(resolve => setTimeout(resolve, 450));
+    const recording = {clean:captureClean, panel:visible('panel'), monitor:visible('battleMonitor'), time:sim.time,
+      activity:$('battleMonitor_activity').textContent,
+      monitorOutside: $('battleMonitor').getBoundingClientRect().top >= $('stage').getBoundingClientRect().bottom};
+    recorder.stop(); await stopped; setPaused(true);
+    video.getVideoTracks().forEach(track => track.stop());
+    const preserved = originalCanvas === canvas && originalAudio === battleAudio.capture.stream && originalAudio.getAudioTracks().every(track => track.readyState === 'live');
+    setCaptureClean(true); recordingPrepare(); recordingLaunch(); setPaused(true);
+    return {prepared, recording, preserved, bytes:new Blob(chunks).size, explicitClean:captureClean};
+  });
+  assert.deepEqual(report.prepared, {clean:false,panel:true,monitor:true,running:false,time:0});
+  assert.equal(report.recording.clean, false); assert.equal(report.recording.panel, true); assert.equal(report.recording.monitor, true);
+  assert.ok(report.recording.time > 0); assert.ok(report.recording.activity.length > 0); assert.equal(report.recording.monitorOutside, true);
+  assert.equal(report.preserved, true); assert.ok(report.bytes > 1000); assert.equal(report.explicitClean, true);
+  await page.locator('#exitClean').click();
+  assert.equal(await page.locator('#panel').isVisible(), true);
+  assert.equal(await page.locator('#battleMonitor').isVisible(), true);
+  await page.locator('#togglePanel').click();
+  await page.evaluate(() => { recordingPrepare(); recordingLaunch(); setPaused(true); });
+  assert.equal(await page.locator('#panel').isVisible(), false, 'An explicitly collapsed editor stays collapsed');
+  assert.equal(await page.locator('#battleMonitor').isVisible(), true, 'Scene information is available with the editor collapsed');
+});
+
 test('controls remain reachable on phone, tablet, square and short landscape viewports', { timeout: 30000 }, async t => {
   for (const [width, height] of [[320, 640], [768, 1024], [900, 900], [844, 390]]) {
     const page = await open(t, { width, height }, true);

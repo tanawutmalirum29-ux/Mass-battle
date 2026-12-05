@@ -722,7 +722,7 @@ function updateButtons() {
   if ($('displayMode')) $('displayMode').value = displayMode;
   if ($('view3D') && battle3D) $('view3D').value = battle3D.view;
   refreshDeck();
-  if ($("togglePanel")) $("togglePanel").setAttribute("aria-expanded", String(!document.body.classList.contains("collapsed") && (!started || document.body.classList.contains("editor-open") || sim.winner !== null)));
+  if ($("togglePanel")) $("togglePanel").setAttribute("aria-expanded", String(!document.body.classList.contains("collapsed")));
   if ($('outroToggle')) $('outroToggle').textContent = outroEnabled ? 'สรุปผลท้ายคลิป: เปิด' : 'สรุปผลท้ายคลิป: ปิด';
   $('orientation').textContent = canvas.width === canvas.height ? '1:1 □' : portrait() ? canvas.height / canvas.width < 1.5 ? '4:5 ↕' : '9:16 ↕' : '16:9 ↔';
   $('directionNote').textContent = sim.story ? 'คุ้มกันจอมเวท · ปิดประตูให้ครบ 3 วง' : portrait() ? 'น้ำเงินอยู่ด้านบน ↓ · แดงอยู่ด้านล่าง ↑' : 'น้ำเงินอยู่ด้านซ้าย → · แดงอยู่ด้านขวา ←';
@@ -1321,6 +1321,13 @@ function refreshDeck() {
   $('liveState').textContent = sim.story ? 'ผนึก '+sim.story.rings+'/3 · ซอมบี้ '+sim.story.spawned+'/'+sim.story.config.total : sim.winner !== null ? 'จบการแข่งขัน' : intro ? 'ฉากเปิด' : running ? 'กำลังรบ' : started ? 'หยุดพัก' : 'จัดกองทัพ';
   const n = sim.count[0] + sim.count[1];
   $('liveMeter').firstChild.style.width = (n ? 100 * sim.count[0] / n : 50) + '%';
+  if ($('battleMonitor')) {
+    const info = battleMonitorInfo();
+    for (const key of ['phase', 'elapsed', 'forces', 'activity', 'objective', 'camera']) {
+      const element = $('battleMonitor_' + key);
+      if (element.textContent !== info[key]) element.textContent = info[key];
+    }
+  }
 }
 function redesignWorkspace() {
   const ui = $('ui'),
@@ -1330,8 +1337,13 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<button type="button" id="brand" aria-label="กลับหน้าแรก Mass Battle">‹ Mass Battle<small>SIMVERSE · v3.4.0</small></button><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<button type="button" id="brand" aria-label="กลับหน้าแรก Mass Battle">‹ Mass Battle<small>SIMVERSE · v3.4.1</small></button><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
+  const monitor = document.createElement('section');
+  monitor.id = 'battleMonitor';
+  monitor.setAttribute('aria-label', 'ข้อมูลเหตุการณ์ในสนาม');
+  monitor.innerHTML = '<div class="battleMonitorHeading"><strong id="battleMonitor_phase"></strong><span id="battleMonitor_elapsed"></span></div><dl><div><dt>เหตุการณ์</dt><dd id="battleMonitor_activity"></dd></div><div><dt>กำลังที่รอด / ลงสนาม</dt><dd id="battleMonitor_forces"></dd></div><div><dt>เป้าหมาย</dt><dd id="battleMonitor_objective"></dd></div><div><dt>กล้อง</dt><dd id="battleMonitor_camera"></dd></div></dl>';
+  panel.before(monitor);
   $('brand').onclick = () => selectWorkspace('home');
   top.append(show);
   show.textContent = 'ซ่อน UI';
