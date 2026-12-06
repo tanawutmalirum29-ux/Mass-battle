@@ -18,7 +18,7 @@ const FILM_CHILD_SEAT=[FILM_CART_STOP[0]-FILM_CART_SEAT.side-.22,FILM_CART_STOP[
 const FILM_KITCHEN={bench:{x:-15,y:12.96,z:.44,width:.86,depth:.76,height:.11},
   pot:{x:-14.12,y:12.12,z:.04,width:.75,depth:.62,height:.48},
   reserve:{x:-11.7,y:11.5,z:.04,width:2.5,depth:.60,height:.16},
-  guardY:13.78,cookX:-14.23,cookY:12.77};
+  guardY:13.82,cookX:-14.23,cookY:12.77};
 const FILM_WHEEL_SINK=.54;
 const FILM_WRAP_START=232.4,FILM_WRAP_END=236.4;
 const FILM_GATE_LATCH=224;
