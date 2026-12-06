@@ -8,6 +8,7 @@ function storyShotLastTime(film) {
 
 function storyPlaybackEnded() {
   const film=storyPlayer.film;
+  if(storyVideo.enabled)return storyVideo.done;
   return film.finished || (storyPlayer.referenceMode && film.time>=storyShotLastTime(film));
 }
 
@@ -20,6 +21,8 @@ function seekStoryTimeline(value) {
 }
 
 function setStoryReferenceMode(enabled) {
+  if(storyVideo.local)return;
+  if(enabled&&storyVideo.enabled)storyVideoEnable(false);
   if (storyPlayer.referenceMode===enabled) return;
   if (enabled && running) setPaused(true);
   storyPlayer.referenceMode=enabled;
@@ -70,7 +73,7 @@ function saveStorySnapshot() {
   photo.width=canvas.width;photo.height=canvas.height;
   const g=photo.getContext('2d',{alpha:false});
   g.drawImage(canvas,0,0);
-  if(!storyPlayer.referenceMode) drawStoryReference(g,story,frame);
+  if(!storyPlayer.referenceMode&&!storyVideo.enabled) drawStoryReference(g,story,frame);
   const shot=String(frame.shot.number).padStart(2,'0');
   const filename=story.id+'-ep'+story.episode+'-shot'+shot+'-'+Math.floor(frame.time*1000)+'ms.png';
   const status=$('storySnapshotStatus');

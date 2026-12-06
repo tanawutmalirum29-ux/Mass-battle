@@ -129,6 +129,7 @@ function selectWorkspace(target) {
     filmResolution = $('resolution').value;
     filmSpeed = speed;
     storyPlayer.referenceMode = false;
+    storyVideoLeave();
   } else flushArmyEdit();
   running = false;
   recordingPrepared = false;

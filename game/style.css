@@ -359,3 +359,23 @@ body.choosing-mode #game { width:100%; height:100%; object-fit:cover; }
 #filmChoices strong { font-size:clamp(16px,2vw,20px); }
 #filmChoices button:first-child { border-color:#dfbb7d; }
 .story-tabs [hidden] { display:none; }
+
+/* Shot recording is a separate compact dialog; the host uses its Scene inspector. */
+.story-export-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:220px}
+.story-export-actions button{min-height:32px;font-size:11px;padding:4px 8px}
+#storyVideoStatus{display:block;color:#e2c58c;font-size:11px;overflow-wrap:anywhere}
+#storyVideoStatus:empty{display:none}
+#storyVideoDialog{box-sizing:border-box;width:min(94vw,560px);max-height:min(90dvh,720px);overflow:auto;border:1px solid #566971;border-radius:12px;background:#14242d;color:#e8f2f2;padding:16px}
+#storyVideoDialog::backdrop{background:#061018bb}
+.story-video-head,.story-video-actions,.story-video-range{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.story-video-head{justify-content:space-between}
+.story-video-head h2{font-size:18px;margin:0}
+#storyVideoDialog p,#storyVideoDialog small{font-size:12px;color:#b5c8ca}
+#storyVideoSummary{display:block;padding:6px 0;color:#e2c58c}
+.story-video-range{margin:8px 0}
+.story-video-range input{width:64px;min-height:32px}
+#storyVideoList{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px;max-height:min(38dvh,310px);overflow:auto;overscroll-behavior:contain;margin:8px 0}
+.story-video-item{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid #354b55;border-radius:5px;cursor:pointer;font-size:12px;min-height:36px}
+.story-video-item input{flex:none;width:18px;height:18px}
+#storyVideoDialog .story-video-actions button{min-height:36px}
+@media(max-height:520px){#storyVideoDialog{padding:10px;max-height:94dvh}#storyVideoList{max-height:30dvh}.story-export-actions{max-width:150px}}

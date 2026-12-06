@@ -540,3 +540,71 @@ test('offline mobile build plays the market in both renderers and records later 
     assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
   }
 });
+
+
+test('selected shot video plays only chosen cuts and requests scoped Studio stop after final paint', {timeout:35000},async t=>{
+  const page=await open(t,{sdk:true});
+  await page.locator('#storyVideoOpen').click();
+  assert.equal(await page.locator('#storyVideoDialog').isVisible(),true);
+  await page.locator('#storyVideoClear').click();
+  await page.locator('#storyVideoList input[data-shot="1"]').check();
+  await page.locator('#storyVideoList input[data-shot="3"]').check();
+  await page.locator('#storyVideoUse').click();
+  const result=await page.evaluate(()=>{
+    const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
+    const registration=filmRegistration.recording,shots=storyPlayer.film.shots;
+    const selected=storyVideoIndices();
+    registration.prepareRestart();const first=storyPlayer.film.time;
+    registration.launch();let stops=0;registration.onCaptureStart({requestStop:()=>{stops++;return true;}});
+    updateStoryLoop(1000,.1,shots[1].end-shots[1].start+.2);
+    const jumped=storyPlayer.film.shotIndex,time=storyPlayer.film.time;
+    updateStoryLoop(2000,.1,10000);const last=storyPlayer.film.time,ended=storyVideo.done,stopped=!running;
+    const before=stops;updateStoryLoop(2300,.1,.1);updateStoryLoop(2600,.1,.1);
+    const after=stops;
+    control('shotVideoMode').apply(false);control('shotVideoClear').apply();
+    control('shotVideoFrom').apply(2);control('shotVideoTo').apply(4);control('shotVideoRange').apply();
+    const range=storyVideoIndices();control('shotVideoMode').apply(true);
+    registration.prepareRestart();registration.launch();
+    updateStoryLoop(3000,.1,shots[1].end-shots[1].start+.1);
+    return {selected,first,firstExpected:shots[1].start,jumped,time,nextStart:shots[3].start,last,end:shots[3].end,ended,stopped,before,after,range,continuous:storyPlayer.film.shotIndex};
+  });
+  assert.deepEqual(result.selected,[1,3]);assert.equal(result.first,result.firstExpected);
+  assert.equal(result.jumped,3);assert.ok(result.time>result.nextStart && result.time<result.nextStart+.3);
+  assert.ok(result.last<result.end&&result.last>result.end-.002);assert.ok(result.ended&&result.stopped);
+  assert.equal(result.before,0);assert.equal(result.after,1);
+  assert.deepEqual(result.range,[1,2,3]);assert.equal(result.continuous,2);
+});
+
+
+test('standalone shot-video button downloads a decodable clip and preserves shared audio and canvas', {timeout:35000}, async t=>{
+  const page=await open(t,{noGL:true});
+  if(!await page.evaluate(()=>typeof MediaRecorder!=='undefined'&&typeof canvas.captureStream==='function'))return t.skip('MediaRecorder unavailable');
+  await page.evaluate(()=>{setResolution('1280x720');chooseStoryScene(1);window.videoCanvas=canvas;window.videoAudio=battleAudio.capture?.stream;});
+  await page.locator('#storyVideoOpen').click();
+  await page.locator('#storyVideoCurrent').click();
+  const download=page.waitForEvent('download',{timeout:20000});
+  await page.locator('#storyVideoRecord').click();
+  await page.waitForFunction(()=>storyVideo.local?.recorder.state==='recording'&&running);
+  await page.waitForTimeout(600);
+  await page.evaluate(()=>updateStoryLoop(performance.now(),.1,10000));
+  const clip=await download;
+  assert.match(clip.suggestedFilename(),/^gate-of-dawn-ep1-shots-2\.(mp4|webm)$/);
+  const bytes=await readFile(await clip.path());assert.ok(bytes.length>1000);
+  const mime=clip.suggestedFilename().endsWith('.mp4')?'video/mp4':'video/webm';
+  const result=await page.evaluate(async({encoded,mime})=>{
+    const bytes=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:mime})),video=document.createElement('video');
+    video.muted=true;video.playsInline=true;video.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px';document.body.append(video);
+    try{
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Selected video did not decode')),10000);
+        video.onerror=()=>{clearTimeout(timer);reject(Error('Invalid selected video'));};
+        video.requestVideoFrameCallback(()=>{clearTimeout(timer);resolve();});
+        video.src=url;video.play().catch(error=>{clearTimeout(timer);reject(error);});
+      });
+      video.pause();
+      return {width:video.videoWidth,height:video.videoHeight,canvas:window.videoCanvas===canvas,audio:window.videoAudio===battleAudio.capture?.stream,live:window.videoAudio?.getAudioTracks().every(track=>track.readyState==='live')??true,stopped:!running&&!storyVideo.local};
+    }finally{video.pause();video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url);}
+  },{encoded:bytes.toString('base64'),mime});
+  assert.deepEqual(result,{width:1280,height:720,canvas:true,audio:true,live:true,stopped:true});
+});
