@@ -277,20 +277,41 @@ function storyShotInspector() {
 }
 
 const storyWords = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th',{granularity:'word'}) : null;
+const storyGraphemes = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('th',{granularity:'grapheme'}) : null;
+function storyClusters(text,segmenter=storyGraphemes){
+  // Preserve combining marks even on older WebKit without Intl.Segmenter.
+  return segmenter ? [...segmenter.segment(text)].map(v=>v.segment)
+    : (text.match(/\P{M}\p{M}*|\p{M}+/gu)||[]);
+}
 function storyWrapText(context,text,maxWidth) {
-  // Grapheme segmentation keeps Thai marks attached to their base character.
-  const segments=storyWords
-    ? [...storyWords.segment(text)].map(v=>v.segment)
-    : Array.from(text);
+  // Shape complete Thai words; split an oversized word only at a grapheme
+  // boundary. Never detach vowel/tone marks or insert spaces inside a word.
+  const words=storyWords ? [...storyWords.segment(text)].map(v=>v.segment) : storyClusters(text);
   const lines=[];let line='';
-  for(const segment of segments) {
-    if(line&&context.measureText(line+segment).width>maxWidth){lines.push(line.trim());line=segment.trimStart();}
-    else line+=segment;
+  const push=()=>{if(line.trim())lines.push(line.trim());line='';};
+  const append=segment=>{
+    if(line&&context.measureText(line+segment).width>maxWidth)push();
+    line+=line?segment:segment.trimStart();
+  };
+  for(const word of words){
+    if(context.measureText(word).width>maxWidth){
+      if(line)push();
+      for(const cluster of storyClusters(word))append(cluster);
+    }else append(word);
   }
-  if(line)lines.push(line.trim());
-  // The caller can reduce the font before using these lines; never silently
-  // truncate a sentence in a recorded frame.
+  push();
   return lines;
+}
+// Canvas text shaping uses the embedded Thai face at its actual weight. Use
+// measured ink extents (including marks), rather than a guessed top baseline.
+function storyCaptionInk(context,lines,size){
+  let ascent=size*.80,descent=size*.24;
+  for(const line of lines){
+    const m=context.measureText(line);
+    if(Number.isFinite(m.actualBoundingBoxAscent))ascent=Math.max(ascent,m.actualBoundingBoxAscent);
+    if(Number.isFinite(m.actualBoundingBoxDescent))descent=Math.max(descent,m.actualBoundingBoxDescent);
+  }
+  return {ascent:Math.ceil(ascent),descent:Math.ceil(descent)};
 }
 function drawStoryboardCard(g,frame,w,h) {
   g.save();g.setTransform(1,0,0,1,0,0);
@@ -348,25 +369,34 @@ function drawStoryCaptions(frame,w,h) {
   }
   if(storyPlayer.captions && frame.subtitle && !frame.finished) {
     const text=frame.subtitle.text;
-    let font=tall?w*.044:Math.max(21,Math.min(w*.032,h*.043));
-    const boxWidth=Math.min(w-safe*2,tall?w:w*.76);
+    let font=Math.round(tall?w*.047:Math.max(22,Math.min(w*.035,h*.049)));
+    const boxWidth=Math.min(w-safe*2,tall?w:w*.80);
     let padding,maxWidth,lines;
     do {
       g.font='500 '+font+'px "Story Thai", system-ui, sans-serif';
-      padding=font*1.1; maxWidth=boxWidth-2*padding;
+      padding=font*.95;maxWidth=boxWidth-2*padding;
       lines=storyWrapText(g,text,maxWidth);
       if(lines.length<=(tall?3:2)||font<=17)break;
       font--;
-    } while(true);
+    }while(true);
     const name=storyCast(frame.subtitle.speaker)?.name||frame.subtitle.speaker;
-    const lineH=font*1.55,boxH=lines.length*lineH+font*1.55;
-    const y=h-bottomBar-Math.max(12,h*.025)-boxH, x=(w-boxWidth)/2;
+    g.textAlign='left';g.textBaseline='alphabetic';
+    const bodyInk=storyCaptionInk(g,lines,font);
+    const nameFont=Math.round(font*.68);
+    g.font='650 '+nameFont+'px "Story Thai", system-ui, sans-serif';
+    const nameInk=storyCaptionInk(g,[name],nameFont);
+    const topPad=font*.28,bottomPad=font*.30,gap=font*.15;
+    const lineH=Math.max(font*1.35,bodyInk.ascent+bodyInk.descent+font*.16);
+    const boxH=Math.ceil(topPad+nameInk.ascent+nameInk.descent+gap+
+      bodyInk.ascent+bodyInk.descent+(Math.max(1,lines.length)-1)*lineH+bottomPad);
+    const y=h-bottomBar-Math.max(12,h*.025)-boxH,x=(w-boxWidth)/2;
     g.fillStyle='#09131cec';g.beginPath();g.roundRect(x,y,boxWidth,boxH,Math.max(6,9*scale));g.fill();
-    g.fillStyle='#dfbd79';g.fillRect(x+font*.8,y+font*.54,3*scale,font*.74);
-    g.textAlign='left';g.textBaseline='top';g.font='650 '+font*.65+'px "Story Thai", system-ui, sans-serif';
-    g.fillText(name,x+padding,y+font*.51,maxWidth);
-    g.font='500 '+font+'px "Story Thai", system-ui, sans-serif';g.textAlign='left';g.fillStyle='#fff7e9';
-    lines.forEach((line,index)=>g.fillText(line,x+padding,y+font*1.37+index*lineH,maxWidth));
+    const nameY=y+topPad+nameInk.ascent;
+    g.fillStyle='#dfbd79';g.fillRect(x+font*.58,y+topPad,3*scale,nameInk.ascent+nameInk.descent);
+    g.fillText(name,x+padding,nameY,maxWidth);
+    g.font='500 '+font+'px "Story Thai", system-ui, sans-serif';g.fillStyle='#fff7e9';
+    const firstY=nameY+nameInk.descent+gap+bodyInk.ascent;
+    lines.forEach((line,index)=>g.fillText(line,x+padding,firstY+index*lineH,maxWidth));
   }
   g.restore();
 }
@@ -824,4 +854,10 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){storyVoice.stop();stopStoryScore();}
   storyPlayer.forcePaint=true;
 });
-document.fonts?.ready.then(()=>{storyPlayer.forcePaint=true;});
+// Preload both real caption weights, including the stacked-mark glyphs.
+if(document.fonts){
+  const sample='นี้ นั้น ที่ ตั้ง ขึ้น น้ำ พื้นที่';
+  Promise.all([400,500,650,700].map(weight=>document.fonts.load(weight+' 48px "Story Thai"',sample)))
+    .then(()=>{storyPlayer.forcePaint=true;},()=>{storyPlayer.forcePaint=true;});
+  document.fonts.ready.then(()=>{storyPlayer.forcePaint=true;});
+}

@@ -148,3 +148,7 @@ npm run test:browser
 
 #### พากย์ผ่าน SimVerse Studio
 SDK voice bridge ให้ Studio ขอรายการบทพากย์พร้อมตัวละคร/อารมณ์จากตอนที่เปิด แล้วส่งชุดเสียงกลับเข้ามาโดยตรวจบทและเวลาให้ตรงกัน ต้องพักภาพยนตร์ก่อนพากย์ และใช้เสียงจาก audio capture mix เดิม. เมนูจะปรากฏเมื่อ Studio รองรับ bridge นี้; เว็บเดี่ยวยังนำเข้าชุดเสียงได้ตามเดิม.
+
+### ตัวอักษรไทยในภาพยนตร์ (3.9.3)
+
+ซับไตเติลใช้ Noto Sans Thai Looped รุ่น variable จาก [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosansthailooped) (Git blob `c19035bafa8d8124e38c78614cc35b69d03e24ff`, SIL OFL: `docs/THAI-FONT-OFL.txt`) ฝังไว้ใน CSS เพื่อให้ทำงานออฟไลน์ใน SimVerse โดยไม่ต้องโหลดฟอนต์ภายนอก จัดบรรทัดตามกลุ่มอักขระและวัดขอบเขตหมึกจริงก่อนวางซับไตเติลลง Canvas; ไม่เปลี่ยนคำสะกดในบทหรือเสียงพากย์ ทดสอบวรรณยุกต์ซ้อนทั้ง Chromium และ WebKit (ไม่ใช่การรับรองผลบน iPad จริง)

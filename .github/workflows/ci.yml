@@ -26,3 +26,16 @@ jobs:
           path: |
             dist/*.html
             dist/Gate-of-Dawn-Screenplay.th.md
+
+  thai-caption:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: node --test tests/thai-caption-browser.test.mjs
