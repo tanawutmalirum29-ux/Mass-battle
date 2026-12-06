@@ -18,4 +18,4 @@ This is an experimental integration; the model binaries are fetched by the expli
 
 ## Thai pronunciation
 
-Screenplay cues contain the original `text` plus `speechText`, a separate synthesis input. Voice packs retain the original subtitle and exact timing key. The phrase ล้อจมถึงเพลา is spoken as ล้อจมถึงแกนล้อ (the same meaning); ศรัณย์ is submitted as สะรัน. Bare เพลา is deliberately unchanged. The separate lab and the SimVerse host both need to consume the audio-only field; reimport or regenerate old audio packs after a correction. Exact phoneme support and actual pronunciation still require listening tests.
+Screenplay cues contain the original `text` plus `speechText`, a separate synthesis input. Voice packs retain the original subtitle and exact timing key. The authored line now uses ล้อจมถึงแกนล้อ in both text and speechText; ศรัณย์ is submitted as สะรัน. Bare เพลา is deliberately unchanged. The separate lab and the SimVerse host both need to consume the audio-only field; reimport or regenerate old audio packs after a correction. Exact phoneme support and actual pronunciation still require listening tests.
