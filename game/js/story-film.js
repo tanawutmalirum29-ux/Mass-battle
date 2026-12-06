@@ -514,7 +514,8 @@ const FILM_SHOTS = [
     insert:{start:141.75,end:145.90,eye:[-4.05,-65.75,2.15],target:[-1.20,-62.60,.74],fov:43},label:'ช่วยกันยกเกวียน'},
   {start:146,end:160,follow:'child',offset:[3.2,5.4,2.55],fov:49,label:'ติดตามมะลิและรินกลับประตู'},
   {start:160,end:174,eye:[3.6,-27.1,3.45],endEye:[3.55,-21.8,3.55],target:[1,-40.5,1.35],endTarget:[1.4,-28.4,1.22],fov:51,label:'กล้องรอหน้าประตู · เห็นทุกคนข้ามสะพาน'},
-  {start:174,end:187,eye:[3,-20,8],target:[0,-31,1.5],fov:52,label:'ประตูและแนวป้องกันในภาพเดียว'},
+  {start:174,end:187,eye:[3,-20,8],target:[0,-31,1.5],fov:52,
+    insert:{start:181,end:187,eye:[6,-25.3,3.45],target:[.4,-21.8,1.1],fov:52},label:'ประตูและแนวป้องกันในภาพเดียว'},
   {start:187,end:202,follow:'woundedEnemy',offset:[1.55,4.2,2.12],targetOffset:[.35,0,1.1],finishOn:{start:195.5,end:201.7,eye:[-1.9,-21.7,2.6],target:[-4.2,-24.9,1.08]},fov:51,label:'แนวโล่ถอย · คนเจ็บผ่านธรณีประตู'},
   {start:202,end:214,eye:[-2.72,-26.63,2.38],endEye:[-3,-26.45,2.27],target:[-4.68,-24.32,1.12],fov:46,
     insert:{start:209.65,end:212.40,eye:[-2.90,-27.85,2.40],target:[-4.85,-24.90,.96],fov:49},label:'กว้านประตู · ร่วมแรงงัดเศษไม้'},
@@ -525,7 +526,7 @@ const FILM_SHOTS = [
   // guards, while the lower target keeps their joined hands and soles visible.
   {start:238,end:252,follow:'woundedEnemy',offset:[.7,-4.2,2.65],endOffset:[2.6,-4.2,2.65],
     moveStart:245.5,moveEnd:248.5,targetOffset:[.25,0,.97],fov:53,label:'เดินไปด้วยกัน · คนเจ็บ หมอ และราชินี'},
-  {start:252,end:262,eye:[-16.25,-17.6,2.68],endEye:[-20.74,-16.5,2.54],target:[-15.4,-13.65,1.1],endTarget:[-21.3,-11.35,1.06],fov:51,label:'สองแม่ลูกเลี้ยวเข้าตลาด'},
+  {start:252,end:262,eye:[-16.25,-17.6,2.68],endEye:[-20.74,-16.5,2.54],target:[-15.72,-13.65,1.10],endTarget:[-22.26,-11.35,1.06],fov:54,label:'สองแม่ลูกเลี้ยวเข้าตลาด'},
   {start:262,end:272,eye:[-17.2,-12.25,2.75],endEye:[-19.04,-10.45,2.43],target:[-20.36,-9.5,1.10],endTarget:[-22.67,-5.1,1.18],fov:54,label:'ผ่านน้ำพุ · มะลิจำทางได้'},
   {start:272,end:281,eye:[-19.5,-7.1,2.6],target:[-22.5,-4.4,1.1],fov:55,label:'ป้าแป้นเห็นคนที่กลับมา'},
   {start:281,end:290,eye:[-20.89,-4.46,1.54],endEye:[-21.22,-4.34,1.43],target:[-22.81,-4.64,1.00],fov:48,label:'มะลิจำรอยบิ่น'},

@@ -226,3 +226,32 @@ test('the winch operator stays in both crops through his cue before cutting to R
   assert.equal(follow.subtitle?.speaker,'scout');
   assert.ok(head.depth>.12&&head.x>.2&&head.x<.8&&head.y>.15&&head.y<.70);
 });
+
+test('Rin stays above captions for the bridge report while the wide establishing shot remains',()=>{
+  const before=api.filmFrameAt(180.9);
+  assert.deepEqual(Array.from(before.camera.eye),[3,-20,8]);
+  for(let i=0;i<60;i++){
+    const frame=api.filmFrameAt(181+i/10),rin=frame.actors.find(a=>a.id==='scout');
+    assert.equal(frame.subtitle?.speaker,'scout');
+    assert.equal(frame.shotIndex,21);
+    for(const aspect of [16/9,9/16]){
+      const mark=project([rin.x,rin.y,rin.z+1.62],frame.camera,aspect);
+      assert.ok(mark.depth>1&&mark.x>.16&&mark.x<.85&&mark.y>.17&&mark.y<.72,
+        `Rin must be visible in ${aspect} at ${frame.time}`);
+    }
+  }
+});
+
+test('Sai and Mali remain in frame as the path turns into the market',()=>{
+  for(let i=0;i<100;i++){
+    const frame=api.filmFrameAt(252+i/10);
+    for(const id of ['mother','child']){
+      const person=frame.actors.find(a=>a.id===id);
+      for(const aspect of [16/9,9/16]){
+        const mark=project([person.x,person.y,person.z+1.62*person.scale],frame.camera,aspect);
+        assert.ok(mark.depth>1&&mark.x>.09&&mark.x<.90&&mark.y>.13&&mark.y<.73,
+          `${id} must be visible in ${aspect} at ${frame.time}: ${mark.x}`);
+      }
+    }
+  }
+});
