@@ -13,6 +13,7 @@ function recordingPrepare() {
   // the user's view choice, including across the normal reset helpers.
   const cleanView = captureClean;
   if (typeof filmMode !== 'undefined' && filmMode) {
+    if(typeof storyVideoBeginTake==='function')storyVideoBeginTake();
     resetStoryFilm();
     setCaptureClean(cleanView);
     recordingPrepared = true;
@@ -39,6 +40,9 @@ function recordingLaunch() {
   if (menuPage) throw Error('เลือกสนามรบหรือภาพยนตร์ก่อนบันทึก');
   // Current-scene resume keeps the simulation, camera and intro progress.
   // A prepared restart (including a cancelled preparation) starts only once.
+  if(filmMode&&typeof storyVideo!=='undefined'&&storyVideo.enabled&&(!recordingPrepared||!storyVideo.active)){
+    const cleanView=captureClean;storyVideoBeginTake();resetStoryFilm();setCaptureClean(cleanView);
+  }
   recordingPrepared = false;
   setPaused(false);
   last = 0;

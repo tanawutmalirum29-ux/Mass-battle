@@ -391,3 +391,14 @@ body.choosing-mode #game { width:100%; height:100%; object-fit:cover; }
 .story-video-item.current:not(.selected){border-color:#cdb77e}
 #storyVideoRecord{width:100%;min-height:44px;margin-top:4px;font-size:15px}
 @media(max-height:520px){.story-export-actions{max-width:165px}#storyVideoOpen{min-height:30px}.story-export-actions button{min-height:28px}#storyVideoList{max-height:32dvh}}
+
+/* Always-visible shot numbers and the next-take selection. */
+.story-shot-jump{display:flex;align-items:center;gap:4px;font-size:11px;color:#b5c8ca;white-space:nowrap}
+.story-shot-jump input{width:46px;min-height:30px;text-align:center;padding:3px 4px;font-size:14px}
+.story-video-inline{grid-column:1/-1;display:flex;align-items:center;gap:4px;font-size:10px;color:#b5c8ca;min-width:0}
+.story-video-inline input{width:100%;min-width:0;min-height:30px;padding:4px 6px;font-size:12px}
+#storyVideoInline[aria-invalid=true],#storyVideoRange[aria-invalid=true]{border-color:#ef8c7f}
+.story-video-row{display:flex;min-width:0;gap:3px;align-items:stretch}
+.story-video-row label{flex:1;min-width:0;overflow-wrap:anywhere}
+.story-video-view{flex:none;padding:3px 8px;min-height:34px}
+@media(max-height:520px){.story-shot-jump input,.story-video-inline input{min-height:26px;padding-block:2px}.story-shot-jump{font-size:10px}.story-video-inline span{display:none}.story-shot-details{max-height:22px}}
