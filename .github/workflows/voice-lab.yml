@@ -1,0 +1,47 @@
+name: Local Thai voice models
+on:
+  push:
+    branches:
+      - feat/local-thai-voice-lab
+    paths:
+      - 'voice-lab/**'
+      - 'game/js/story-voice.js'
+      - 'scripts/prepare-voice-lab.mjs'
+      - 'tests/voice-lab-browser.mjs'
+      - '.github/workflows/voice-lab.yml'
+  pull_request:
+    paths:
+      - 'voice-lab/**'
+      - 'game/js/story-voice.js'
+      - 'scripts/prepare-voice-lab.mjs'
+      - 'tests/voice-lab-browser.mjs'
+      - '.github/workflows/voice-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/story-voice.test.mjs
+      - run: node scripts/prepare-voice-lab.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/voice-lab-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-thai-voice-samples
+          path: dist/voice-samples/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: local-voice-lab
+          path: voice-lab/

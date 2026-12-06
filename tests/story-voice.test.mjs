@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const context=vm.createContext({atob});
+for(const name of ['story-gait','story-props','story-film','story-season','story-voice'])
+  vm.runInContext(readFileSync(new URL('../game/js/'+name+'.js',import.meta.url),'utf8'),context);
+const {story,lines,parse,Track}=vm.runInContext('({story:STORY_FILM,lines:storyVoiceLines(STORY_FILM),parse:parseStoryVoicePack,Track:StoryVoiceTrack})',context);
+function pack(){const {start,end,speaker,text}=lines[0];return {schema:1,engine:'makham',episodeId:story.id,lines:[{start,end,speaker,text,sampleRate:24000,pcm:'AAAAAA=='}]};}
+test('voice packs match exact episode, cues and PCM, reject stale or duplicated lines',()=>{
+  assert.ok(lines.length>10);
+  assert.equal(parse(pack(),story).clips[0].samples.length,2);
+  const bad=pack();bad.lines[0].text+='x';assert.throws(()=>parse(bad,story));
+  const duplicate=pack();duplicate.lines.push(duplicate.lines[0]);assert.throws(()=>parse(duplicate,story));
+  assert.throws(()=>parse({...pack(),episodeId:'wrong'},story));
+  const malformed=pack();malformed.lines[0].pcm='!';assert.throws(()=>parse(malformed,story));
+});
+test('audio is routed into capture mix and stopped on pause or seek',()=>{
+  const p=pack();p.lines[0].pcm=Buffer.alloc(24000*2).toString('base64');
+  const track=new Track();track.pack=parse(p,story);
+  let starts=0,stops=0,route=null;
+  const gain={gain:{},connect:x=>{route=x;},disconnect(){}};
+  const source={playbackRate:{},connect(){},disconnect(){},start(){starts++;},stop(){stops++;}};
+  const ctx={state:'running',currentTime:0,createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),createGain:()=>gain,createBufferSource:()=>source};
+  const mix={};track.tick(story,lines[0].start,true,1,ctx,mix);
+  assert.equal(starts,1);assert.equal(route,mix);
+  track.tick(story,lines[0].start,true,1,ctx,mix);assert.equal(starts,1);
+  track.tick(story,lines[0].start,false,1,ctx,mix);assert.equal(stops,1);
+});

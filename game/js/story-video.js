@@ -99,7 +99,7 @@ function storyVideoAdvance(advance) {
     time=shots[next].start;
   }
   if(jumped){
-    stopStoryScore();battleAudio.reset(seed);
+    storyVoice.stop();stopStoryScore();battleAudio.reset(seed);
     storyPlayer.scoreBeat=-1;storyPlayer.lastAudioTime=film.time;
   }
 }
