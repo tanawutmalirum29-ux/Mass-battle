@@ -462,3 +462,18 @@ test('handed props, the drum and the completed dressing survive nonsequential ta
   assert.ok(actor(film.sample(234),'woundedEnemy').wrap>0&&actor(film.sample(234),'woundedEnemy').wrap<1);
   assert.equal(actor(film.sample(243),'woundedEnemy').wrap,1);
 });
+
+test('both porters move real reserve sacks to separate storage slots and retrieve them for the convoy',()=>{
+  const film=new CinematicStory(),find=(t,id)=>film.sample(t).props.find(p=>p.id===id+'-cargo');
+  for(const [id,source,delivered,slot]of [['porter-1',50.8,63.2,-12.55],['porter-2',53,65.4,-10.85]]){
+    const origin=find(source,id),stored=find(delivered,id),person=actor(film.sample(delivered),id);
+    assert.ok(Math.hypot(origin.point[0]-stored.point[0],origin.point[1]-stored.point[1])>6,
+      'a reserve delivery must not be a short return to the pickup mark');
+    assert.equal(stored.point[0],slot);assert.equal(stored.point[1],11.5);
+    assert.ok(Math.abs(stored.point[2]-.30*person.scale-.20)<1e-8,'sack rests on the raised platform');
+    assert.deepEqual(plain(find(200,id).point),plain(stored.point),'same sack remains stored');
+    assert.deepEqual(plain(find(238.5,id).point),plain(stored.point),'pickup starts at the actual stored mark');
+    const later=find(242,id);assert.ok(later.point[2]>stored.point[2]+.4,'reserve sack joins later ration convoy');
+    assert.equal(actor(film.sample(242),id).heldItem,'sack');
+  }
+});

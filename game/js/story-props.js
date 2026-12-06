@@ -13,6 +13,12 @@ const FILM_BOWL_CHIP=filmOffset(FILM_BOWL_HOME,FILM_CHIP_OFFSET);
 // The family cart faces north at rest. The front seat stands on its plank deck.
 const FILM_CART_STOP=[0,-63],FILM_CART_SEAT={forward:1.69,side:-.28,deck:.87,top:1.15};
 const FILM_CHILD_SEAT=[FILM_CART_STOP[0]-FILM_CART_SEAT.side-.22,FILM_CART_STOP[1]+FILM_CART_SEAT.forward,FILM_CART_SEAT.deck];
+// Physical kitchen furniture and reserve platform share the same marks with
+// the authored walking routes, cargo score and stage mesh.
+const FILM_KITCHEN={bench:{x:-15,y:12.96,z:.44,width:.86,depth:.76,height:.11},
+  pot:{x:-14.12,y:12.12,z:.04,width:.75,depth:.62,height:.48},
+  reserve:{x:-11.7,y:11.5,z:.04,width:2.5,depth:.60,height:.16},
+  guardY:13.82,cookX:-14.23,cookY:12.77};
 const FILM_WHEEL_SINK=.54;
 const FILM_WRAP_START=232.4,FILM_WRAP_END=236.4;
 const FILM_GATE_LATCH=224;
@@ -149,7 +155,7 @@ function filmPlanCargo(def){
       rest??=floorAt(clip.start+.85);
       keys.push([clip.start,rest],[clip.start+.86,rest],[clip.end,held]);
     }else if(clip.action==='setdown'){
-      rest=def.id==='store-guard'&&clip.start<100?[-15,12.96,.85]:floorAt(clip.start+1.2);
+      rest=clip.restPoint??(def.id==='store-guard'&&clip.start<100?[-15,12.96,.85]:floorAt(clip.start+1.2));
       keys.push([clip.start,held],[clip.start+1.18,rest],[clip.end,rest]);
     }else if(!keys.length)keys.push([clip.start,held]);
   }

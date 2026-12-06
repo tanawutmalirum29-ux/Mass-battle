@@ -308,7 +308,11 @@ function storyActorPose(actor,time) {
     reach=storyActorEase(progress/.45);
     lift=storyActorEase((progress-.45)/.55);
     const crouch=reach*(1-lift);
-    hipHeight-=crouch*.52;lean+=crouch*.26;dip+=crouch*.08;
+    // An elevated worktop is a waist-level transfer, not a floor lift.
+    // Preserve the planted soles while reaching forward instead of kneeling
+    // into the furniture. Ground pickups retain the original deep bend.
+    const elevated=storyActorClamp(((actor.cargoRestHeight??.335*bodyScale)/bodyScale-.335)/.515,0,1);
+    hipHeight-=crouch*.52*(1-.90*elevated);lean+=crouch*.26;dip+=crouch*.08;
   }
   if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
   if(actor.effort){

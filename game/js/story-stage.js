@@ -678,9 +678,13 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   for(const x of [-23.39,-21.71])mesh.box(x,20.06,.8,.12,.18,2.06,'#856341');
   for(const x of [-22.92,-22.22])mesh.ellipsoid(x,20.12,1.08,.27,.10,.22,'#cdb183',7);
   // Market kitchen receiving bench, pot and ladle. The sac arrives on top.
-  mesh.box(-15,12.96,.44,.86,.76,.11,'#987550');
+  const {bench,pot,reserve}=FILM_KITCHEN;
+  const furniture=(part,colour)=>mesh.box(part.x,part.y,part.z,part.width,part.depth,part.height,colour);
+  furniture(bench,'#987550');
   for(const x of [-15.34,-14.66])mesh.box(x,12.96,.04,.10,.51,.4,'#776047');
-  mesh.box(-14.12,12.12,.04,.75,.62,.48,'#8d7962');
+  furniture(pot,'#8d7962');
+  furniture(reserve,'#886d47');
+  for(let i=0;i<5;i++)mesh.box(reserve.x-.98+i*.49,reserve.y,.19,.03,.60,.01,'#715737');
   storyStageBowl(mesh,-14.12,12.12,.52,.35,.34,'#585f54');
   mesh.box(21.63,6.72,.04,.64,.58,.72,'#9d8965');
   mesh.box(17.24,5.55,.04,.50,.46,.72,'#99805d');

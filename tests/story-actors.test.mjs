@@ -440,3 +440,23 @@ test('skirt rings follow blended hips without turning upward or flaring during w
     assert.deepEqual(context.storySkirtRings(pose,t,.23),rings,'exact seek preserves folds');
   }
 });
+
+test('the guard places and retrieves the bag without driving his knees through the kitchen bench',()=>{
+  const film=new context.CinematicStory();
+  const bench=vm.runInContext('FILM_KITCHEN.bench',context);
+  for(const [start,end]of [[54,61],[238,240]])for(let i=0;i<=(end-start)*40;i++){
+    const time=start+i/40,person=film.sample(time).actors.find(a=>a.id==='store-guard');
+    const pose=storyActorPose(person,time);
+    for(let side=0;side<2;side++){
+      const top=[pose.hip[0],pose.hip[1]+(side?.145:-.145),pose.hip[2]];
+      const knee=worldPoint(person,context.storyActorJoint(top,pose.feet[side],.455,.465,[1,0,0]));
+      const distance=Math.hypot(Math.max(0,Math.abs(knee[0]-bench.x)-bench.width/2),
+        Math.max(0,Math.abs(knee[1]-bench.y)-bench.depth/2));
+      if(Math.abs(knee[2]-(bench.z+bench.height/2))<.17)
+        assert.ok(distance>.14,`knee clearance at ${time}`);
+      if(person.contacts?.[side]?.weight===1)
+        assert.ok(Math.hypot(...worldPoint(person,pose.hands[side]).map((v,j)=>v-person.contacts[side].point[j]))<.03,
+          `guard must still grip the sack at ${time}`);
+    }
+  }
+});
