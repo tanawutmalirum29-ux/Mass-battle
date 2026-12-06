@@ -26,11 +26,11 @@ const storyCast = id => storyPlayer.story.cast.find(actor=>actor.id===id) || sto
 const isGearCue = action => action==='stow' || action==='ready';
 function storyActionIsProtected(actor) {
   return !!actor && (actor.moving || Math.abs(Number(actor.speed)||0)>.03 ||
-    actor.heldItem || actor.handWith || ['walk','run','carry','pull','attack','pickup','setdown','tap'].includes(actor.action));
+    actor.treating || actor.contacts || actor.support || actor.heldItem || actor.handWith || ['walk','run','carry','pull','attack','pickup','setdown','tap'].includes(actor.action));
 }
 function storyCueAllowed(actor,action) {
   if(!actor)return false;
-  if(isGearCue(action))return !!actor.gear && !actor.heldItem && !['attack','pull','work','kneel','inspect'].includes(actor.action);
+  if(isGearCue(action))return !!actor.gear && !actor.contacts && !actor.support && !actor.heldItem && !['attack','pull','work','kneel','inspect'].includes(actor.action);
   return !storyActionIsProtected(actor);
 }
 function storyFilmStatus() {
@@ -198,6 +198,7 @@ function storyCameraVisibility(frame,width,height) {
 function storyActorActivity(actor) {
   if(actor.speaking)return actor.moving?'เดินพูด':'พูด';
   if(actor.action==='pickup'||actor.action==='setdown')return STORY_ACTION_LABELS[actor.action];
+  if(actor.support)return actor.support.patient?'ลงน้ำหนักบนแขนคนพยุง':'พยุงคนเจ็บ';
   if(actor.handWith&&actor.moving)return 'เดินจับมือ'+(storyCast(actor.handWith)?.name||'คนข้าง ๆ');
   if(actor.bandaged&&actor.moving)return 'เดินกะเผลก';
   if(actor.heldItem)return (actor.moving?'ขน':'ถือ')+(actor.heldItem==='sack'?'ถุงเสบียง':actor.heldItem==='box'?'กล่อง':'ของ');
@@ -254,7 +255,7 @@ function storyShotInspector() {
   if(frame.cart?.visible)add(frame.cart.broken?'เกวียนครอบครัวติดร่อง':'เกวียนครอบครัว',[frame.cart.x,frame.cart.y,(frame.cart.z||0)+1.2]);
   if(frame.supplyCart?.visible)add('เกวียนเสบียง',[frame.supplyCart.x,frame.supplyCart.y,(frame.supplyCart.z||0)+1.2]);
   add(frame.gateOpen===0?'ประตูปิด':frame.gateOpen===1?'ประตูเปิด':'ประตูกำลังขยับ',[0,-28,4]);
-  add('ชามใบบิ่นบนชั้นเตี้ย',[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,.94]);
+  for(const prop of frame.props||[])if(!props.includes(prop.name))add(prop.name,prop.point);
   add('สะพานข้ามคูเมือง',[0,-38,.6]);
   add('ท้องพระโรง',[0,29,3]);
   add('เตียงในหอผู้ป่วย',[24.1,7.3,1.1]);
@@ -431,26 +432,30 @@ function stopStoryScore() {
   for(const node of storyPlayer.scoreNodes)try{node.stop();}catch{}
   storyPlayer.scoreNodes.clear();
 }
-function storyTone(frequency,seconds,level,delay=0,wave='sine') {
+function storyTone(frequency,seconds,level,delay=0,wave='sine',pan=0) {
   const context=battleAudio.context;
   if(!context||context.state!=='running'||!battleAudio.mix||document.hidden)return;
   const osc=context.createOscillator(),gain=context.createGain(),at=context.currentTime+delay;
   osc.type=wave;osc.frequency.value=frequency;
   gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(level,at+.04);
   gain.gain.exponentialRampToValueAtTime(.0001,at+seconds);
-  osc.connect(gain);gain.connect(battleAudio.mix);storyPlayer.scoreNodes.add(osc);
-  osc.onended=()=>{storyPlayer.scoreNodes.delete(osc);osc.disconnect();gain.disconnect();};
+  osc.connect(gain);
+  const panner=pan&&context.createStereoPanner?context.createStereoPanner():null;
+  if(panner){panner.pan.value=pan;gain.connect(panner);panner.connect(battleAudio.mix);}
+  else gain.connect(battleAudio.mix);
+  storyPlayer.scoreNodes.add(osc);
+  osc.onended=()=>{storyPlayer.scoreNodes.delete(osc);osc.disconnect();gain.disconnect();panner?.disconnect();};
   osc.start(at);osc.stop(at+seconds+.02);
 }
 const STORY_SOUND_CUES=[
-  {at:36,type:'bell'},{at:174,type:'clash'},{at:181,type:'clash'},{at:202,type:'clash'},{at:225,type:'gate'},
+  {at:36,type:'bell'},{at:174,type:'clash'},{at:181,type:'clash'},{at:202,type:'clash'},{at:FILM_GATE_LATCH,type:'gate'},
   ...FILM_BOWL_KNOCKS.map(at=>({at,type:'bowl'})),...FILM_ANSWER_KNOCKS.map(at=>({at,type:'answer'}))
 ];
 function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
-    story:true,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+    story:true,hush:!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
   const t=storyPlayer.film.time,beat=Math.floor(t/2.4);
@@ -466,8 +471,10 @@ function updateStoryAudio() {
       if(cue.type==='bell'){storyTone(523.25,2,.04);storyTone(783.99,1.9,.016);}
       else if(cue.type==='bowl'||cue.type==='answer'){
         const near=cue.type==='bowl';
-        storyTone(near?876:296,.22,near?.075:.043,0,'triangle');
-        storyTone(near?1416:424,.32,near?.022:.012,.012);
+        const pan=near?0:.46;
+        storyTone(near?876:296,.22,near?.075:.043,0,'triangle',pan);
+        storyTone(near?1416:424,.32,near?.022:.012,.012,'sine',pan);
+        if(!near)storyTone(253,.26,.009,.095,'triangle',.22);
       }
       else {storyTone(cue.type==='gate'?55:155,.5,.06,0,'triangle');storyTone(370,.22,.025);}
     }

@@ -252,10 +252,13 @@ function drawStoryAwning(mesh,x,y,colour,time) {
   }
 }
 // A hollow glazed bowl with a missing piece on the lip, seen from the aisle.
-function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false) {
+function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false,tilt=0) {
   const count=16;
-  const ring=(i,r,h)=>[x+r*radius*Math.cos(i*2*Math.PI/count),y+r*radius*Math.sin(i*2*Math.PI/count),z+h*height];
-  const lip=i=>chipped&&i%count===14?.64:1;
+  const ring=(i,r,h)=>{
+    const a=i*2*Math.PI/count,dx=r*radius*Math.cos(a),dz=h*height;
+    return [x+dx*Math.cos(tilt)+dz*Math.sin(tilt),y+r*radius*Math.sin(a),z+dz*Math.cos(tilt)-dx*Math.sin(tilt)];
+  };
+  const lip=i=>chipped&&Math.cos(i*2*Math.PI/count-FILM_CHIP_ANGLE)>.999?.64:1;
   for(let i=0;i<count;i++) {
     const j=i+1,a=lip(i),b=lip(j);
     mesh.quad(ring(i,.45,0),ring(j,.45,0),ring(j,1,b),ring(i,1,a),glaze);
@@ -277,8 +280,8 @@ function storyStageMarketGoods(mesh,x,y,trade) {
     // A low end shelf places the saved bowl within a child's reach.
     mesh.box(-23.47,-4.46,.69,1.46,.68,.08,'#815735');
     for(const xx of [-24.07,-22.88])for(const yy of [-4.70,-4.22])mesh.box(xx,yy,0,.09,.09,.69,'#79573c');
-    const bowl=FILM_MARKET_BOWL;
-    storyStageBowl(mesh,bowl.x,bowl.y,bowl.base,bowl.radius,bowl.height,'#377c81',true);
+    // The red strip is Mali's landmark coming up the aisle.
+    mesh.box(-23.10,-3.94,1.70,.22,.10,.76,'#bd503e');
   } else if(trade==='cloth') {
     for(const [i,col] of ['#518b8d','#af6556','#d5ad72','#616f8c'].entries()){
       const xx=x-1.25+i*.78;
@@ -288,14 +291,8 @@ function storyStageMarketGoods(mesh,x,y,trade) {
       mesh.box(xx,y-.875,.55,.41,.012,.035,'#e5d3a3');
     }
   } else if(trade==='bread') {
-    for(const row of [-.44,.35]) {
-      mesh.box(x,y+row,.9,3.18,.65,.07,'#67503b');
-      for(let i=0;i<5;i++){
-        const xx=x-1.2+i*.60;
-        mesh.ellipsoid(xx,y+row,1.08,.246,.163,.125,'#cc9453',7);
-        mesh.box(xx,y+row,1.192,.105,.027,.012,'#efc78e',-.35);
-      }
-    }
+    for(const row of [-.44,.35])mesh.box(x,y+row,.9,3.18,.65,.07,'#67503b');
+    mesh.box(-12.8,-5.90,.94,.91,.48,.035,'#bf935a');
   } else {
     for(const [i,col] of ['#8eaa5d','#cca556','#b4634c'].entries()){
       const xx=x-1.14+i*1.14;
@@ -635,13 +632,10 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   // Gate winch: drum, rope, ratchet and standing handwheel inside the west tower.
   mesh.box(-5.9,-24.1,0,1.7,1.4,.3,'#9c9d84');
   for(const x of [-6.5,-5.3])mesh.box(x,-24.1,.2,.17,.55,1.3,'#74553c');
-  mesh.cylinder([-6.55,-24.1,1.14],[-5.2,-24.1,1.14],.29,'#8a6340',10);
-  mesh.cylinder([-5.1,-24.1,1.14],[-5.0,-24.1,1.14],.62,'#4a5f60',10);
-  for(let k=0;k<6;k++) {
-    const a=k*Math.PI/3;
-    mesh.cylinder([-4.95,-24.1,1.14],[-4.95,-24.1+Math.cos(a)*.62,1.14+Math.sin(a)*.62],.045,'#b7a77c',5);
-  }
-  mesh.cylinder([-5.95,-24.1,1.2],[-5.95,-26.8,9.7],.045,'#c1af7f',5);
+  mesh.cylinder([-6.55,-24.1,1.31],[-4.83,-24.1,1.31],.29,'#8a6340',10);
+  // The axle, running line and handwheel are sampled together with the gate.
+  mesh.cylinder([-5.95,-24.37,1.31],[-5.95,-26.8,9.7],.045,'#c1af7f',5);
+  mesh.cylinder([-5.95,-26.8,9.7],[-4.64,-28.03,9.7],.045,'#c1af7f',5);
   storyStagePalace(mesh);
   // Houses are arranged around walkable lanes, rather than scattered over paths.
   const houses=[[-33,-16,7.4,6,4.1,'#a36548'],[-22,-20,7,5.8,3.4,'#8a5745'],[-34,-3,7.4,6.1,4.7,'#a76d4e'],
@@ -651,6 +645,20 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   // Granary: raised door, visible stacked sacks and roof vents.
   storyStageHouse(mesh,-23,24,10,7,5.1,'#8e6647','#c5b490');
   mesh.box(-23,20.4,.4,3.2,.18,3.4,'#654c35');
+  // A glazed service hatch slides up over the stock recess. Its sill and
+  // jambs stand in front of the granary wall so the contents remain visible.
+  mesh.box(-22.55,20.20,.78,1.66,.11,1.13,'#493f34');
+  mesh.box(-22.55,20.08,.77,1.82,.35,.10,'#866548');
+  for(const x of [-23.39,-21.71])mesh.box(x,20.06,.8,.12,.18,2.06,'#856341');
+  for(const x of [-22.92,-22.22])mesh.ellipsoid(x,20.12,1.08,.27,.10,.22,'#cdb183',7);
+  // Market kitchen receiving bench, pot and ladle. The sac arrives on top.
+  mesh.box(-15,12.96,.44,.86,.76,.11,'#987550');
+  for(const x of [-15.34,-14.66])mesh.box(x,12.96,.04,.10,.51,.4,'#776047');
+  mesh.box(-14.12,12.12,.04,.75,.62,.48,'#8d7962');
+  storyStageBowl(mesh,-14.12,12.12,.52,.35,.34,'#585f54');
+  mesh.box(21.63,6.72,.04,.64,.58,.72,'#9d8965');
+  mesh.box(17.24,5.55,.04,.50,.46,.72,'#99805d');
+  mesh.box(-18.15,-3.26,.04,.64,.66,.58,'#a68055');
   for(let k=0;k<10;k++)storyStageSack(mesh,-26+(k%5)*.72,18.7-Math.floor(k/5)*.65,0,.9);
   for(let k=0;k<3;k++)storyStageBarrel(mesh,-18.9+k*.8,20.5,0,.8);
   // The apothecary faces the ward across the clear ambulance street.
@@ -694,7 +702,16 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     mesh.quad(rim(a,.46,.08),rim(b,.46,.08),rim(b,.53,.54),rim(a,.53,.54),i%2?'#9a764c':'#89683f');
     mesh.cylinder(rim(a,.52,.44),rim(b,.52,.44),.025,'#515955',4);
   }
-  for(let i=0;i<5;i++) mesh.ellipsoid(tubX+.1*Math.cos(i*2),tubY+.12*Math.sin(i*2),.15,.042,.036,.03,'#dfc18a',5);
+  mesh.box(-4.17,-86.49,.035,.73,.52,.46,'#8e7350');
+  mesh.box(.02,-83.48,.03,1.02,.62,.86,'#826342');
+  mesh.cylinder([.46,-83.39,.04],[.46,-83.39,.56],.29,'#795f47',8);
+  storyStageBowl(mesh,.46,-83.39,.55,.32,.37,'#4c5754');
+  // Raised banks and a dark wet channel surround the trapped near wheel.
+  for(const side of [-1,1]){
+    mesh.ellipsoid(-1.2+side*.26,-61.85,.09,.12,.94,.13,'#896e50',8);
+  }
+  mesh.ellipsoid(-1.20,-61.85,.044,.23,.96,.028,'#695a43',9);
+  mesh.ellipsoid(2.22,-45.65,.045,.26,.38,.16,'#958878',7);
   for(let k=0;k<9;k++) {
     const a=k*Math.PI*2/9;
     mesh.ellipsoid(17+Math.cos(a),-80+Math.sin(a),.2,.32,.28,.22,'#889084',6);
@@ -794,6 +811,7 @@ function drawStoryCart(mesh,cart,time) {
   if(!cart||cart.visible===false)return;
   const x=cart.x||0,y=cart.y||0,z=cart.z||0,heading=Number.isFinite(cart.rotation)?cart.rotation:Math.PI/2;
   const c=Math.cos(heading),s=Math.sin(heading);
+  const sink=Number.isFinite(cart.sink)?cart.sink:cart.broken?.29:0;
   const p=(a,b,h)=>[x+a*c-b*s,y+a*s+b*c,z+h];
   const box=(a,b,h,w,d,hh,col)=>{const q=p(a,b,h);mesh.box(...q,w,d,hh,col,heading);};
   box(0,0,.64,3.2,1.8,.23,'#926c45');
@@ -804,11 +822,11 @@ function drawStoryCart(mesh,cart,time) {
     mesh.cylinder(p(-1.15,side*1.07,.58),p(1.1,side*1.07,.58),.055,'#715238',5);
   }
   for(const a of [-1.15,1.15]) {
-    mesh.cylinder(p(a,-1.4,.59),p(a,1.4,.59),.085,'#5c5745',6);
+    mesh.cylinder(p(a,-1.4,.59),p(a,1.4,.59-(a>0?sink:0)),.085,'#5c5745',6);
     for(const side of [-1,1]) {
-      const broken=cart.broken&&a>0&&side<0;
-      const wheelH=broken?.43:.59, q=p(a,side*1.2,wheelH);
-      const axis=broken?[c*.25-s*.06,s*.25+c*.06,-.04]:[-s*.15,c*.15,0];
+      const depression=a>0&&side>0?sink:0;
+      const wheelH=.59-depression,q=p(a,side*1.2,wheelH);
+      const axis=[-s*.15,c*.15,-depression*.21];
       mesh.cylinder(q.map((v,i)=>v-axis[i]),q.map((v,i)=>v+axis[i]),.59,'#625c4c',12);
       mesh.cylinder(q.map((v,i)=>v-axis[i]*1.08),q.map((v,i)=>v+axis[i]*1.08),.47,'#aa8553',12);
       const spin=Number.isFinite(cart.travel)?cart.travel/.59:((cart.y+63)/.59);
@@ -820,6 +838,11 @@ function drawStoryCart(mesh,cart,time) {
     }
   }
   for(const side of [-1,1])mesh.cylinder(p(1.4,side*.58,.85),p(3.2,side*.58,.65),.075,'#8c6a44',6);
+  if(cart.sink!==undefined){
+    box(1.30,-1.48,.36,.72,.43,.06,'#9c7b52');
+    box(1.45,-1.63,.17,.60,.35,.06,'#896943');
+    box(-1.63,0,.87, .13,1.78,.10,'#9d794b');
+  }
   const sackCount=cart.loaded===false?0:5;
   for(let k=0;k<sackCount;k++) {
     const q=p(-1+(k%3)*.8,-.42+Math.floor(k/3)*.75,.89);
@@ -828,6 +851,69 @@ function drawStoryCart(mesh,cart,time) {
   // A rolled blanket makes this a refugee cart before it becomes a relief wagon.
   const blanket=p(-.4,.05,1.6);
   mesh.cylinder(blanket, p(.8,.05,1.6),.24,'#65888b',8);
+}
+function drawStoryWinch(mesh,winch){
+  const w=FILM_WINCH,point=(r,a)=>[w.x,w.y+Math.cos(a)*r,w.z+Math.sin(a)*r];
+  const centre=point(0,0);
+  for(let i=0;i<12;i++){
+    const a=winch.angle+i*Math.PI/6;
+    mesh.cylinder(point(.56,a),point(.56,a+Math.PI/6),.048,'#68543e',5);
+    if(i%2===0)mesh.cylinder(centre,point(.55,a),.039,'#bd9b67',5);
+    if(i%6===0)mesh.cylinder(point(w.pegRadius,a),filmWinchPeg(a),.053,'#cfac72',6);
+  }
+  mesh.cylinder(centre,[w.x+.2,w.y,w.z],.09,'#655542',7);
+  const turnsLeft=1-winch.rope/w.drop;
+  for(let i=0;i<8;i++){
+    const x=-6.43+i*.14,a=winch.angle+i*.68,coil=.26+.05*turnsLeft;
+    mesh.cylinder([x,w.y+Math.cos(a)*coil,w.z+Math.sin(a)*coil],
+      [x+.12,w.y+Math.cos(a+.68)*coil,w.z+Math.sin(a+.68)*coil],.043,'#d1b884',5);
+  }
+  mesh.cylinder([-4.64,-28.03,9.70],[-4.64,-28.03,1.74+winch.open*w.drop],.045,'#b8a379',5);
+  mesh.box(-5.44+.65*winch.latch,-27.86,1.35,1.22,.21,.22,'#514c41');
+  for(const x of [-5.74,-5.23])mesh.box(x,-27.86,1.29,.12,.28,.34,'#857b64');
+}
+function drawStoryProp(mesh,prop){
+  const [x,y,z]=prop.point,s=prop.scale||1;
+  switch(prop.kind){
+    case 'bowl':
+      storyStageBowl(mesh,x,y,z,FILM_MARKET_BOWL.radius,FILM_MARKET_BOWL.height,'#377c81',true);
+      break;
+    case 'sack':drawStorySupplyBag(mesh,prop.point,s,prop.open);break;
+    case 'box':
+      mesh.box(x,y,z-.22*s,.44*s,.53*s,.44*s,'#ab8559');
+      break;
+    case 'cup':storyStageBowl(mesh,x,y,z,.13,.115,'#aa6849',false,prop.tilt);break;
+    case 'coin':mesh.cylinder([x,y,z-.012],[x,y,z+.012],.051,'#e6b951',9);break;
+    case 'bread':
+      mesh.ellipsoid(x,y,z,.183,.123,.105,'#cc9453',8);
+      for(const dx of [-.063,.045])mesh.box(x+dx,y,z+.091,.026,.065,.011,'#f2cc91',-.35);
+      break;
+    case 'lid':
+      mesh.cylinder([x,y,z-.014],[x,y,z+.014],.54,'#957552',12);
+      mesh.box(x,y-.19,z+.015,.27,.10,.045,'#c4a06d');break;
+    case 'measure':
+      storyStageBowl(mesh,x,y,z,.14,.085,'#a68558');
+      mesh.cylinder([x,y-.09,z+.06],[x,y-.075,z+.34],.029,'#816647',6);break;
+    case 'ladle':
+      storyStageBowl(mesh,x,y,z,.125,.061,'#947446');
+      mesh.cylinder([x,y,z+.035],[x+.09,y-.09,z+.22],.024,'#a38760',5);break;
+    case 'grain':
+      for(let i=0;i<9;i++)mesh.ellipsoid(x+.064*Math.cos(i*2.4),y+.062*Math.sin(i*2.4),z+.021+(i%3)*.012,.032,.022,.018,'#eed39b',5);
+      break;
+    case 'shutter':
+      mesh.box(x,y,z-.51,1.56,.095,1.02,'#9e8055');
+      for(const dx of [-.55,-.19,.19,.55])mesh.box(x+dx,y-.057,z-.5,.032,.03,1,'#715b42');
+      mesh.cylinder([x+.58,y-.11,z-.37],[x+.7,y-.11,z-.37],.041,'#564b3c',6);
+      break;
+    case 'linen':
+      mesh.box(x,y,z-.043,.50,.46,.086,'#e8dfba');mesh.box(x,y-.12,z+.045,.50,.04,.008,'#748c80');break;
+    case 'jug':
+      mesh.ellipsoid(x,y,z+.17,.16,.15,.21,'#6d9999',8);
+      mesh.cylinder([x,y,z+.29],[x,y,z+.40],.102,'#739e9d',8,.12);break;
+    case 'bandage':
+      mesh.cylinder([x,y-.063,z],[x,y+.063,z],.088*prop.remaining,'#f2e8ce',8);
+      mesh.cylinder([x,y-.067,z],[x,y-.064,z],.021,'#a39478',6);break;
+  }
 }
 function drawStorySetMotion(mesh,frame) {
   const time=frame.time||0,open=Math.min(1,Math.max(0,frame.gateOpen??1));
@@ -850,17 +936,13 @@ function drawStorySetMotion(mesh,frame) {
   for(const [x,y,colour]of STORY_MARKET_STALLS)drawStoryAwning(mesh,x,y,colour,time);
   drawStoryWater(mesh,time);
   drawStoryReeds(mesh,time);
-  if(frame.looseSack)drawStorySupplyBag(mesh,[...frame.looseSack,.31]);
+  if(frame.winch)drawStoryWinch(mesh,frame.winch);
+  for(const prop of frame.props||[])drawStoryProp(mesh,prop);
   drawStoryCart(mesh,frame.cart,time);
   drawStoryCart(mesh,frame.supplyCart,time);
-  // The obstruction named by the screenplay has a visible contact point.
-  // Once levered loose it falls beside the winch and remains there afterwards.
-  if(time>=194) {
-    const drop=Math.max(0,Math.min(1,(time-211)/.8));
-    mesh.box(-4.3-1.8*drop,-25.3+1.5*drop,.8*(1-drop)+.05,
-      2.25,.23,.2,'#79583b',-.78+drop*1.4);
-    for(let k=0;k<3;k++)mesh.box(-4.8-k*.38-drop,-25.05+.22*k+drop,
-      .035+.7*(1-drop),.36,.10,.07,'#a4804e',k*.6);
+  if(frame.winch){
+    const {point,angle}=frame.winch.timber;
+    mesh.box(...point,2.25,.23,.2,'#79583b',angle);
   }
   // Small torches on either side of the gate and the castle entrance.
   for(const [x,y,z]of [[-5.9,-29.3,3.5],[5.9,-29.3,3.5],[-7.8,31.9,2.5],[7.8,31.9,2.5]]) {
@@ -1023,6 +1105,7 @@ function createStoryStage() {
     },
     render(frame,width,height,quality='high') {
       if(lost||!frame?.camera)return false;
+      if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
       const eye=frame.camera.eye,target=frame.camera.target;
       if(!eye?.every(Number.isFinite)||!target?.every(Number.isFinite)||width<1||height<1)return false;
       const cap=quality==='low'||quality===true?1152:1600,scale=Math.min(1,cap/Math.max(width,height));
@@ -1049,7 +1132,7 @@ function createStoryStage() {
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
       const meshKey=[frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
-        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.looseSack),JSON.stringify(frame.effects)].join('|');
+        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
       const cameraKey=[...eye,...target,fov].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
@@ -1086,6 +1169,7 @@ function createStoryStage() {
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
+  if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
   if(!storySoftwareCache)storySoftwareCache={world:null,canvas:document.createElement('canvas'),key:null};
   if(!frame.portrait&&!storySoftwareCache.world) {
     // Canvas paints floors in elevation order, without a competing depth
@@ -1099,7 +1183,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
-  const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.looseSack,frame.effects]);
+  const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.props,frame.winch,frame.effects]);
   const key=[live?'live':'exact',live?Math.floor(time*10):time,width,height,frame.portrait?'portrait':'city',frame.sceneIndex,frame.camera.fov,
     actors,props].join('|');
   const cameraKey=[...eye,...target].join('|');

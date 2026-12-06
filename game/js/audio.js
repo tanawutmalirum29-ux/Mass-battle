@@ -365,6 +365,8 @@ function createBattleAudio({ canvas } = {}) {
     if (!distant) distant = atmosphereVoice(noise, 280, .002, .28);
     const population = Math.max(0, Number(state.population) || 0);
     if (distant) distant.envelope.gain.setTargetAtTime(.002 + activity * .026 * Math.min(1, Math.sqrt(population / 1200)), context.currentTime, .15);
+    if(wind&&state.story)wind.envelope.gain.setTargetAtTime(state.hush?.008:.055,context.currentTime,.22);
+    if(state.hush)return;
     // March cadence follows simulation progress and actual moving troops.
     const moving = Math.max(0, Number(state.movingCount) || 0);
     if (phase === 'playing' && moving > 0 && (lastMarch < 0 || time - lastMarch >= .22) && sources.size < MAX_VOICES - 2) {

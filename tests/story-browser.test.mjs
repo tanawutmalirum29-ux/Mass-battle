@@ -217,9 +217,9 @@ test('shot notes follow the visible cast, camera and current gestures without li
   const page=await open(t,{sdk:true});
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
-    const mother=at(26),palace=at(37),ward=at(61),scout=at(114.5),treatment=at(232),escort=at(240);
+    const mother=at(26),palace=at(37),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
     seekStoryFilm(37);
-    storyPlayer.cues=[{actor:'queen',action:'wave',start:36,duration:3}];
+    storyPlayer.cues=[{actor:'king',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
     storyPlayer.camera='follow';storyPlayer.actor='medic';
     const follow=storyShotInspector();
@@ -233,13 +233,13 @@ test('shot notes follow the visible cast, camera and current gestures without li
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
   assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
-  assert.match(report.palace.cast,/ราชาอัคริน.*ราชินีมาลินี.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
-  assert.deepEqual(report.palace.visibleIds,['king','queen','commander','scout']);
+  assert.match(report.palace.cast,/ราชาอัคริน.*ศรัณย์.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
+  assert.deepEqual(report.palace.visibleIds,['king','commander','scout']);
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
   assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
   assert.match(report.treatment.activity,/คุกเข่ารักษาคนเจ็บ/);
-  assert.match(report.escort.cast,/ราชินีมาลินี.*พิม.*ทหารเหนือ/);assert.match(report.escort.activity,/เดินจับมือ/);
-  assert.match(report.cue,/ราชินี: โบกมือ/);assert.match(report.follow,/ติดตาม พิม/);
+  assert.match(report.escort.cast,/ราชินีมาลินี.*พิม.*ทหารเหนือ/);assert.match(report.escort.activity,/พยุงคนเจ็บ/);
+  assert.match(report.cue,/ราชา: โบกมือ/);assert.match(report.follow,/ติดตาม พิม/);
   assert.ok(report.sizes.every(length=>length<=235),'Host summaries fit without slicing a Thai word or an item');
 });
 test('shot diagnostics and numbered chapter or location cards never enter landscape or portrait recordings',{timeout:25000},async t=>{
