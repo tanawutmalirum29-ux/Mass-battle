@@ -15,3 +15,7 @@ SimVerse's imported-game sandbox intentionally disallows external connections an
 - ONNX Runtime Web: https://github.com/microsoft/onnxruntime (MIT).
 
 This is an experimental integration; the model binaries are fetched by the explicit preparation script, not checked into the default game. CI tests verify non-silent PCM, duration and synthesis time, not pronunciation/naturalness or performance on actual phones. Test the sample WAVs by listening before choosing the production cast.
+
+## Thai pronunciation
+
+Screenplay cues contain the original `text` plus `speechText`, a separate synthesis input. Voice packs retain the original subtitle and exact timing key. The phrase ล้อจมถึงเพลา is spoken as ล้อจมถึงแกนล้อ (the same meaning); ศรัณย์ is submitted as สะรัน. Bare เพลา is deliberately unchanged. The separate lab and the SimVerse host both need to consume the audio-only field; reimport or regenerate old audio packs after a correction. Exact phoneme support and actual pronunciation still require listening tests.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "enabled": true,
   "title": "Mass Battle",
-  "version": "3.9.1",
+  "version": "3.9.2",
   "source": {
     "type": "directory",
     "root": "game",

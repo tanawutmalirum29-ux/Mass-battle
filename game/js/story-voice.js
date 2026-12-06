@@ -40,6 +40,12 @@ function storyBoardDelivery(text,description) {
   if(/ขอให้|ต้อง|ห้าม|จง|อย่า/.test(text))return 'firm';
   return 'neutral';
 }
+// Pronunciation belongs to the audio input, never to the subtitle or cue key.
+function storySpeechText(text){
+  // A contextual paraphrase avoids the homograph เพลา (time / axle).
+  // Do not replace bare เพลา elsewhere: it may mean time.
+  return text.replaceAll('ล้อจมถึงเพลา','ล้อจมถึงแกนล้อ').replaceAll('ศรัณย์','สะรัน');
+}
 function storyVoiceScript(story){
   const lines=storyVoiceLines(story).map(line=>{
     const actor=storyVoiceIdentity(line.name),delivery=STORY_VOICE_DIRECTIONS[line.delivery]?line.delivery:'neutral';
@@ -62,9 +68,9 @@ function storyVoiceStudioApply(pack){
 
 function storyVoiceLines(story) {
   if (story.storyboard) return story.scenes.flatMap(scene=>scene.moments)
-    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,name:beat.subtitle.speaker,delivery:storyBoardDelivery(beat.subtitle.text,beat.description)}));
+    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,speechText:storySpeechText(beat.subtitle.text),name:beat.subtitle.speaker,delivery:storyBoardDelivery(beat.subtitle.text,beat.description)}));
   const names=new Map([...story.cast,...(story.supportingCast||[])].map(a=>[a.id,a.name]));
-  return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,delivery:STORY_VOICE_BEATS[start]||delivery,name:names.get(speaker)||speaker}));
+  return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,speechText:storySpeechText(text),delivery:STORY_VOICE_BEATS[start]||delivery,name:names.get(speaker)||speaker}));
 }
 function storyVoiceKey(line){return JSON.stringify([line.start,line.end,line.speaker,line.text]);}
 function storyVoiceIdentity(name){
