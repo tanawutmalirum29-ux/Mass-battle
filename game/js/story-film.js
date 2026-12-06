@@ -486,6 +486,8 @@ const FILM_PROP_SCORE=[...FILM_PROP_TRACKS,...FILM_ACTORS.flatMap(filmPlanCargo)
 // A shot owns its subject. A different speaker does not steal the camera.
 // A follow shot is evaluated from an actor's authored path, not frame-to-frame
 // smoothing state, so the first preview after a seek is already correct.
+// Keep Tham and the winch on screen across the two shot ranges for his cue.
+const FILM_EARLY_WINCH_INSERT={start:108,end:114,eye:[-2,-25.6,2.30],target:[-5.23,-22.6,1.17],fov:44};
 const FILM_SHOTS = [
   {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
   {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.05,-7.65,1.94],target:[-22.30,-3.60,1.12],fov:48,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
@@ -505,8 +507,8 @@ const FILM_SHOTS = [
   {start:77,end:83,eye:[3.2,-89,2.9],target:[-.8,-83.5,1.2],fov:49,label:'ทหารนำข่าวเสบียงไปบอกแม่ทัพ'},
   {start:83,end:89,eye:[-2.5,-86.5,2.6],endEye:[-2,-86.3,2.27],target:[.08,-83.2,1.05],fov:49,label:'แม่ทัพคราม · เหตุผลของการบุก'},
   {start:89,end:96,eye:[-15.8,-2.1,2.26],endEye:[-15.33,-2.65,2.15],target:[-13.62,-5.49,1.16],fov:47,label:'ขนมปังสองชิ้นที่ยังเก็บไว้'},
-  {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
-  {start:109,end:120,follow:'scout',offset:[2.35,3.8,2.45],targetOffset:[0,-.45,1.29],fov:48,label:'รินพบเกวียนคันสุดท้าย'},
+  {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,insert:FILM_EARLY_WINCH_INSERT,label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
+  {start:109,end:120,follow:'scout',offset:[2.35,3.8,2.45],targetOffset:[0,-.45,1.29],fov:48,insert:FILM_EARLY_WINCH_INSERT,label:'รินพบเกวียนคันสุดท้าย'},
   {start:120,end:133,eye:[-5.6,-58.4,2.64],endEye:[-4.8,-58.8,2.30],target:[-.65,-62,1.0],fov:45,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
   {start:133,end:146,eye:[-5.6,-67.8,3.05],endEye:[-4.7,-66.8,2.65],target:[-.2,-63.25,.96],fov:46,
     insert:{start:141.75,end:145.90,eye:[-4.05,-65.75,2.15],target:[-1.20,-62.60,.74],fov:43},label:'ช่วยกันยกเกวียน'},
