@@ -20,6 +20,13 @@ const storyStageUnit = a => { const n = Math.hypot(...a) || 1; return a.map(v =>
 class StoryMesh {
   constructor() { this.data = []; }
   clear() { this.data.length = 0; return this; }
+  surfaceQuad(points,normals,colour) {
+    const [r,g,b]=storyStageRGB(colour);
+    for(const i of [0,1,2,0,2,3]){
+      const p=points[i],n=normals[i];
+      this.data.push(p[0],p[1],p[2],n[0],n[1],n[2],r,g,b);
+    }
+  }
   tri(a, b, c, colour) {
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -840,6 +847,25 @@ function storyStageMultiply(a,b) {
   return out;
 }
 
+// Use the size of the on-screen performer in both renderers. A conservative
+// sphere also covers a raised hand or the cloth at the tip of the scout's flag.
+function storyVisibleActors(cast,viewProjection,width,height,fov){
+  const visible=[],p=viewProjection,halfH=Math.tan(fov*Math.PI/360);
+  const sidePlane=Math.hypot(1,height/(width*halfH)),topPlane=Math.hypot(1,1/halfH);
+  for(const actor of cast){
+    if(actor.visible===false)continue;
+    const scale=actor.scale||1,z=(actor.z||0)+scale;
+    const depth=p[3]*actor.x+p[7]*actor.y+p[11]*z+p[15];
+    const radius=(actor.heldItem==='flag'?2.6:1.48)*scale;
+    if(depth+radius<=.12)continue;
+    const x=p[0]*actor.x+p[4]*actor.y+p[8]*z+p[12],y=p[1]*actor.x+p[5]*actor.y+p[9]*z+p[13];
+    if(Math.abs(x)>depth+radius*sidePlane||Math.abs(y)>depth+radius*topPlane)continue;
+    const screenHeight=2.1*scale*height/(2*halfH*Math.max(depth,.12));
+    visible.push({...actor,screenHeight,detail:screenHeight<48?0:actor.detail});
+  }
+  return visible;
+}
+
 function createStoryStage() {
   const canvas=document.createElement('canvas');
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
@@ -871,11 +897,11 @@ function createStoryStage() {
   `,`#version 300 es
     precision highp float;
     in vec3 vNormal,vColour,vWorld;
-    uniform vec3 uEye,uHaze,uLight;
+    uniform vec3 uEye,uHaze,uLight,uSun;
     out vec4 frag;
     void main(){
       vec3 n=normalize(vNormal); if(!gl_FrontFacing)n=-n;
-      float sun=max(0.,dot(n,normalize(vec3(-.55,-.38,.74))));
+      float sun=max(0.,dot(n,normalize(uSun)));
       float sky=.12+.12*max(n.z,0.);
       vec3 colour=vColour*(vec3(.48,.52,.53)+uLight*(sun*.59)+sky);
       float fog=smoothstep(${STORY_ATMOSPHERE.near.toFixed(1)},${STORY_ATMOSPHERE.far.toFixed(1)},length(vWorld-uEye));
@@ -890,8 +916,13 @@ function createStoryStage() {
     out vec2 uv;
     void main(){uv=p[gl_VertexID]*.5+.5;gl_Position=vec4(p[gl_VertexID],1.,1.);}
   `,`#version 300 es
-    precision highp float;in vec2 uv;uniform float uWarm;out vec4 frag;
+    precision highp float;in vec2 uv;uniform float uWarm;uniform bool uPortrait;out vec4 frag;
     void main(){
+      if(uPortrait){
+        float glow=1.-smoothstep(.08,.91,length((uv-vec2(.42,.64))*vec2(.93,1.)));
+        frag=vec4(mix(vec3(.075,.14,.18),vec3(.26,.36,.37),glow),1.);
+        return;
+      }
       vec3 horizon=mix(vec3(.76,.82,.75),vec3(.92,.79,.59),uWarm);
       vec3 zenith=mix(vec3(.37,.57,.66),vec3(.51,.65,.68),uWarm);
       vec3 c=mix(horizon,zenith,smoothstep(.05,1.,uv.y));
@@ -902,7 +933,8 @@ function createStoryStage() {
   `);
   const vpLoc=gl.getUniformLocation(sceneProgram,'uVP'),eyeLoc=gl.getUniformLocation(sceneProgram,'uEye');
   const hazeLoc=gl.getUniformLocation(sceneProgram,'uHaze'),lightLoc=gl.getUniformLocation(sceneProgram,'uLight');
-  const warmLoc=gl.getUniformLocation(skyProgram,'uWarm');
+  const sunLoc=gl.getUniformLocation(sceneProgram,'uSun');
+  const warmLoc=gl.getUniformLocation(skyProgram,'uWarm'),portraitLoc=gl.getUniformLocation(skyProgram,'uPortrait');
   const staticMesh=new StoryMesh();buildStorySet(staticMesh);
   const dynamicMesh=new StoryMesh();
   const buffer=()=>{
@@ -911,14 +943,11 @@ function createStoryStage() {
     for(let k=0;k<3;k++){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,3,gl.FLOAT,false,36,k*12);}
     return {vao,vbo,count:0,capacity:0};
   };
-  const staticBuffer=buffer(),dynamicBuffer=buffer(),portraitBuffer=buffer();
+  const staticBuffer=buffer(),dynamicBuffer=buffer();
   const world=new Float32Array(staticMesh.data);
   staticBuffer.count=world.length/9;
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);
   staticMesh.data.length=0;
-  const portraitMesh=new StoryMesh();storyStageFloor(portraitMesh,0,0,100,100,-.02,'#6a7a77');
-  portraitBuffer.count=portraitMesh.data.length/9;
-  gl.bindBuffer(gl.ARRAY_BUFFER,portraitBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(portraitMesh.data),gl.STATIC_DRAW);
   let lastVP=null,dynamicData=new Float32Array(65536),dynamicKey=null,dynamicTime=-1,dynamicCameraKey='';
   const stage={
     canvas,
@@ -943,18 +972,19 @@ function createStoryStage() {
       gl.clearColor(.58,.70,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22;
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(false);
-      gl.bindVertexArray(null);gl.useProgram(skyProgram);gl.uniform1f(warmLoc,warm);gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindVertexArray(null);gl.useProgram(skyProgram);gl.uniform1f(warmLoc,warm);
+      gl.uniform1i(portraitLoc,frame.portrait?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
       gl.useProgram(sceneProgram);
       const fov=Number.isFinite(frame.camera.fov)?Math.max(24,Math.min(78,frame.camera.fov)):46;
       // Portrait preserves the horizontal composition by increasing vertical FOV.
-      const safeFov=w/h<1?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
+      const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
       lastVP=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),storyStageLookAt(eye,target));
       gl.uniformMatrix4fv(vpLoc,false,lastVP);gl.uniform3fv(eyeLoc,eye);
       gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
       gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
-      const backdrop=frame.portrait?portraitBuffer:staticBuffer;
-      gl.bindVertexArray(backdrop.vao);gl.drawArrays(gl.TRIANGLES,0,backdrop.count);
+      gl.uniform3fv(sunLoc,frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
+      if(!frame.portrait){gl.bindVertexArray(staticBuffer.vao);gl.drawArrays(gl.TRIANGLES,0,staticBuffer.count);}
       // Reuse a frozen frame, but never quantise live action: seeking to an
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
@@ -966,20 +996,8 @@ function createStoryStage() {
         dynamicMesh.clear();
         if(!frame.portrait)drawStorySetMotion(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
-          const visible=[];
-          for(const actor of frame.actors||[]) {
-            if(actor.visible===false)continue;
-            const z=(actor.z||0)+1, p=lastVP;
-            const depth=p[3]*actor.x+p[7]*actor.y+p[11]*z+p[15];
-            if(depth<.12)continue;
-            const clipX=p[0]*actor.x+p[4]*actor.y+p[8]*z+p[12];
-            const clipY=p[1]*actor.x+p[5]*actor.y+p[9]*z+p[13];
-            const margin=4.5*Math.abs(p[5]);
-            if(Math.abs(clipX)>depth+margin||Math.abs(clipY)>depth+margin)continue;
-            const pixels=2.1*(actor.scale||1)*h/(2*Math.tan(safeFov*Math.PI/360)*depth);
-            visible.push(pixels<48?{...actor,detail:0}:actor);
-          }
-          drawStoryActors(dynamicMesh,visible,frame.time||0);
+          const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov);
+          drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
         }
         if(dynamicData.length<dynamicMesh.data.length)dynamicData=new Float32Array(Math.ceil(dynamicMesh.data.length/65536)*65536);
         dynamicData.set(dynamicMesh.data);dynamicBuffer.count=dynamicMesh.data.length/9;
@@ -993,7 +1011,7 @@ function createStoryStage() {
     },
     dispose(){
       lost=true;
-      for(const entry of [staticBuffer,dynamicBuffer,portraitBuffer]){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
+      for(const entry of [staticBuffer,dynamicBuffer]){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
       gl.deleteProgram(sceneProgram);gl.deleteProgram(skyProgram);
     }
   };
@@ -1031,23 +1049,21 @@ function drawStorySoftware(ctx,frame,width,height) {
   const scale=Math.min(1,960/Math.max(width,height)),w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
   if(cache.canvas.width!==w||cache.canvas.height!==h){cache.canvas.width=w;cache.canvas.height=h;}
   const g=cache.canvas.getContext('2d',{alpha:false});
-  const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#7faaa9');sky.addColorStop(1,'#d6d0b4');
+  const sky=g.createLinearGradient(0,0,frame.portrait?w*.4:0,h);
+  sky.addColorStop(0,frame.portrait?'#435c5e':'#7faaa9');sky.addColorStop(1,frame.portrait?'#14242f':'#d6d0b4');
   g.fillStyle=sky;g.fillRect(0,0,w,h);
   const fov=Math.max(24,Math.min(78,frame.camera.fov||46));
-  const safeFov=w/h<1?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
+  const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
   const view=storyStageLookAt(eye,target),halfH=Math.tan(safeFov*Math.PI/360),halfW=halfH*w/h;
   const dynamic=new StoryMesh();
-  if(frame.portrait)storyStageFloor(dynamic,0,0,100,100,-.02,'#6a7a77');
-  else drawStorySetMotion(dynamic,frame);
+  if(!frame.portrait)drawStorySetMotion(dynamic,frame);
   if(typeof drawStoryActors==='function') {
-    const actors=(frame.actors||[]).filter(a=>a.visible!==false).map(a=>{
-      const distance=Math.hypot(a.x-eye[0],a.y-eye[1],(a.z||0)-eye[2]);
-      return distance>16?{...a,detail:0}:a;
-    });
-    drawStoryActors(dynamic,actors,frame.time||0);
+    const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
+    const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov);
+    drawStoryActors(dynamic,visible,frame.time||0,cast);
   }
   const triangles=[];
-  const sun=storyStageUnit([-.55,-.38,.74]);
+  const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=warm?[.79,.78,.65]:[.69,.77,.71];
   const near=storyStageNear(frame.camera);
   const clipPlanes=[p=>p[2]-near,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,

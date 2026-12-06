@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+for(const file of ['story-gait','story-film','story-heads','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 vm.runInContext('globalThis.actorTest={storyActorPose,drawStoryActors};',context);
 const {storyActorPose,drawStoryActors}=context.actorTest;
 
@@ -18,6 +18,10 @@ function geometryRecorder(){
     },
     tri(a,b,c){this.triangles++;this.check([a,b,c]);},
     quad(a,b,c,d){this.triangles+=2;this.check([a,b,c,d]);},
+    surfaceQuad(points,normals){
+      this.triangles+=2;this.check(points);this.check(normals);
+      for(const n of normals)if(Math.abs(Math.hypot(...n)-1)>.00001)this.invalid.push(n);
+    },
     cylinder(a,b,radius,colour,segments=8,radiusEnd=radius){
       this.triangles+=segments*4;this.check([a,b]);
       if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(radiusEnd)||radiusEnd<0)this.invalid.push([radius,radiusEnd]);
@@ -251,6 +255,50 @@ test('the hospital cast rises smoothly before the escort starts',()=>{
     const at=time=>storyActorPose(film.sample(time).actors.find(a=>a.id===id),time).hip[2];
     assert.ok(Math.abs(at(237.001)-at(236.999))<.001,`${id} cannot jump from kneeling to standing`);
     assert.ok(at(237.5)>.90,`${id} stands before the walking cue`);
+  }
+});
+
+test('a speaking cue, its listener and an ellipsis have separate, seekable performances',()=>{
+  const film=new context.CinematicStory();
+  const poseAt=(id,t)=>{
+    const actor=film.seek(t).actors.find(a=>a.id===id);
+    return storyActorPose(actor,t);
+  };
+  for(const [id,time] of [['king',26],['child',14.5],['child',5]]){
+    assert.equal(poseAt(id,time).expression.jaw,0,'an authored talk gesture between lines keeps the mouth at rest');
+  }
+  const child=poseAt('child',10.2),mother=poseAt('mother',10.2);
+  assert.ok(child.headPitch<0&&mother.headPitch>0,'the child looks up while the adult looks down');
+  assert.ok(child.expression.innerBrow>0&&mother.expression.innerBrow>0);
+  assert.ok(child.expression.gesture>0&&mother.expression.gesture===0);
+  assert.equal(mother.expression.jaw,0);
+  const phrases=vm.runInContext('FILM_READINGS.get(FILM_DIALOGUE.find(line=>line[0]===231))',context);
+  const pauseStart=231+phrases[0].start+phrases[0].length,pauseEnd=231+phrases[1].start;
+  assert.ok(pauseEnd-pauseStart>.4);
+  for(let t=pauseStart+.01;t<pauseEnd;t+=.05)assert.equal(poseAt('woundedEnemy',t).expression.jaw,0);
+  for(const p of phrases){
+    const t=231+p.start+p.length*.5/p.beats;
+    assert.ok(poseAt('woundedEnemy',t).expression.jaw>.25);
+    assert.equal(poseAt('medic',t).expression.jaw,0);
+  }
+  assert.deepEqual(poseAt('child',10.2),child);
+  assert.ok(poseAt('commander',294).expression.smile>0,'the final reassurance reaches the face');
+});
+
+test('cropping an escort partner or switching detail preserves the shared hand mark',()=>{
+  const frame=new context.CinematicStory().sample(152.2);
+  const guide=frame.actors.find(a=>a.id==='scout'),child=frame.actors.find(a=>a.id==='child');
+  function draw(actor,cast){
+    const points=[],mesh=geometryRecorder();
+    mesh.cylinder=(a,b)=>points.push([...a],[...b]);
+    drawStoryActors(mesh,[actor],frame.time,cast);
+    return points;
+  }
+  for(const detail of [0,1]){
+    const actor={...guide,detail};
+    const withPartner=draw(actor,[actor,child]);
+    assert.notDeepEqual(withPartner,draw(actor,[actor]));
+    assert.deepEqual(withPartner,draw({...actor,handTarget:child},[actor]));
   }
 });
 

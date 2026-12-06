@@ -91,6 +91,7 @@ function storyDirectionFrame() {
     }
     actor.previousAction=actor.action;actor.previousActionTime=Math.max(0,actor.actionTime-(frame.time-cue.start));
     actor.action=cue.action;actor.actionTime=frame.time-cue.start;
+    if(cue.action==='talk'&&!actor.speaking)actor.performance=undefined;
   }
   if(storyPlayer.camera==='overview') {
     frame.camera={eye:[126,-146,124],target:[0,28,4],fov:49,label:'มุมกว้างเมืองและประตู'};
@@ -529,7 +530,7 @@ function setupStoryWorkspace() {
   storyActorsForDirection().forEach(actor=>{
     const option=new Option(actor.name,actor.id);$('storyActor').add(option);
     const card=storyElement('button','story-cast-card');card.type='button';card.dataset.actor=actor.id;
-    const avatar=storyElement('canvas','story-portrait');avatar.width=160;avatar.height=170;avatar.setAttribute('aria-hidden','true');
+    const avatar=storyElement('canvas','story-portrait');avatar.width=240;avatar.height=255;avatar.setAttribute('aria-hidden','true');
     const description=storyElement('span','cast-description');description.append(storyElement('strong',null,actor.name),storyElement('small',null,actor.description||actor.role));
     card.append(avatar,description,storyElement('span','cast-action',''));
     card.onclick=()=>{$('storyActor').value=storyPlayer.actor=actor.id;storyPlayer.forcePaint=true;setStoryTab(2);updateStoryControls();};$('storyCast').append(card);
@@ -608,14 +609,15 @@ function drawStoryPortraits() {
   const saved=storyPlayer.frame;
   for(const card of $('storyCast').children) {
     const portraitCanvas=card.querySelector('canvas');if(portraitCanvas.dataset.drawn)continue;
-    const cast=storyCast(card.dataset.actor);
-    const frame={...storyPlayer.film.sample(0),time:0,portrait:true,
-      actors:[{...cast,x:0,y:0,z:0,heading:-1.15,action:'idle',actionTime:0,scale:cast.role==='child'?.62:1}],
-      camera:{eye:[4.3,-6.5,3.5],target:[0,0,1.25],fov:33}};
-    if(storyPlayer.stage.render(frame,160,170,'high')) {
-      portraitCanvas.getContext('2d').drawImage(storyPlayer.stage.canvas,0,0,160,170);portraitCanvas.dataset.drawn='true';
+    const cast=storyCast(card.dataset.actor),scale=cast.role==='child'?.62:1;
+    const {width,height}=portraitCanvas;
+    const frame={time:0,portrait:true,
+      actors:[{...cast,x:0,y:0,z:0,heading:-.88,action:'idle',actionTime:0,scale}],
+      camera:{eye:[1.80*scale,-1.10*scale,1.86*scale],target:[0,0,1.71*scale],fov:34}};
+    if(storyPlayer.stage.render(frame,width,height,'high')) {
+      portraitCanvas.getContext('2d').drawImage(storyPlayer.stage.canvas,0,0,width,height);portraitCanvas.dataset.drawn='true';
     } else if(typeof drawStorySoftware==='function') {
-      drawStorySoftware(portraitCanvas.getContext('2d'),frame,160,170);portraitCanvas.dataset.drawn='true';
+      drawStorySoftware(portraitCanvas.getContext('2d'),frame,width,height);portraitCanvas.dataset.drawn='true';
     }
   }
   storyPlayer.frame=saved;storyPlayer.forcePaint=true;
