@@ -22,7 +22,7 @@ const STORY_VOICE_BEATS=Object.freeze({
   123:'urgent',131:'tender',160:'concern',168:'warm',181:'relief',
   188:'urgent',196:'urgent',213:'relief',224:'relief',231:'concern',
   247:'concern',272:'relief',281:'sorrow',290:'tender',301:'firm',
-  312:'tender',322:'wonder',327:'tender'
+  314.78:'tender',322:'wonder',327:'tender'
 });
 const STORY_VOICE_CAST=Object.freeze({
   'มะลิ':'leda','สาย':'achernar','เดช':'iapetus','อัคริน':'orus','มาลินี':'kore',

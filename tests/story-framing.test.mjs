@@ -154,3 +154,35 @@ test('shot eleven keeps the queen facing the water courier with her face visible
     }
   }
 });
+
+test('action inserts show the stuck axle, clearing timber and third bowl strike without changing shot numbers',()=>{
+  for(const t of [142.4,143.6,144.5,145.65]){
+    const frame=api.filmFrameAt(t);
+    assert.equal(frame.shot.number,19);
+    const axle=[frame.cart.x-1.40,frame.cart.y+1.15,frame.cart.z+.59-frame.cart.sink];
+    for(const aspect of [16/9,9/16]){
+      const p=project(axle,frame.camera,aspect);
+      assert.ok(p.depth>0&&p.x>.08&&p.x<.90&&p.y>.12&&p.y<.82,'axle stays above caption at '+t);
+    }
+  }
+  assert.ok(api.filmFrameAt(142.4).cart.sink>.45);
+  assert.ok(api.filmFrameAt(145.65).cart.sink<.001);
+  for(const t of [210.4,211.4,211.7]){
+    const frame=api.filmFrameAt(t);
+    assert.equal(frame.shot.number,24);
+    for(const aspect of [16/9,9/16]){
+      const p=project(frame.winch.timber.point,frame.camera,aspect);
+      assert.ok(p.depth>0&&p.x>.08&&p.x<.92&&p.y>.12&&p.y<.84,'timber stays in the insert at '+t);
+    }
+  }
+  for(const t of [313.95,314.1,314.2,314.5]){
+    const frame=api.filmFrameAt(t),bowl=frame.props.find(p=>p.id==='saved-bowl').point;
+    assert.equal(frame.shot.number,34);
+    for(const aspect of [16/9,9/16]){
+      const rim=[bowl[0],bowl[1],bowl[2]+.165];
+      const p=project(rim,frame.camera,aspect);
+      assert.ok(p.depth>0&&p.x>.20&&p.x<.80&&p.y>.25&&p.y<.78,
+        'rim stays clear of subtitles at '+t+' / '+aspect+' '+JSON.stringify(p));
+    }
+  }
+});

@@ -477,3 +477,16 @@ test('both porters move real reserve sacks to separate storage slots and retriev
     assert.equal(actor(film.sample(242),id).heldItem,'sack');
   }
 });
+
+test('bowl strikes and the distant answer have a gap in authored dialogue',()=>{
+  const film=new CinematicStory(),{bowl,answer}=vm.runInContext('({bowl:FILM_BOWL_KNOCKS,answer:FILM_ANSWER_KNOCKS})',context);
+  for(const at of [...bowl,...answer]){
+    assert.equal(film.sample(at+.05).subtitle.speaker,'เสียง');
+    assert.ok(filmInternals.dialogue.every(([start,end])=>end<=at||start>=at+.35));
+  }
+  const afterThird=film.sample(314.9);
+  assert.equal(afterThird.subtitle.speaker,'child');
+  assert.match(afterThird.subtitle.text,/ยังรออยู่/);
+  assert.equal(film.sample(322.05).subtitle.speaker,'child');
+  assert.equal(film.sample(336).finished,true);
+});
