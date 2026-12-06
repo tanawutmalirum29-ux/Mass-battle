@@ -339,6 +339,29 @@ test('actual Studio bridge switches between exact army placement and film contro
   await command('storyReference',false);
   await command('restart',null);
   assert.equal(await frame.evaluate(()=>storyPlayer.film.time),0);
+  if(version>=10){
+    await command('workspace','gate-of-dawn');
+    await command('resolution','1280x720');
+    await command('chapter',2);await command('shotVideoOnly',null);
+    await command('chapter',4);await command('shotVideoToggle',null);
+    await command('shotVideoMode',true);
+    assert.deepEqual(await frame.evaluate(()=>storyVideoIndices()),[1,3]);
+    await record('selected-shot-auto','restart',captureModule?480:0);
+    await page.waitForTimeout(400);
+    await frame.evaluate(()=>updateStoryLoop(performance.now(),.1,10000));
+    // Deliberately do not send Stop. The real SDK must finish the active encoder.
+    await waitState('selected-shot-auto','idle');
+    const result=await page.evaluate(()=>{
+      const messages=bridgeMessages.filter(m=>m.runId==='selected-shot-auto');
+      const clip=messages.find(m=>m.type==='clip');
+      const idle=messages.find(m=>m.type==='state'&&m.state==='idle');
+      return {bytes:clip?.blob?.size||0,mime:clip?.blob?.type||'',elapsed:idle?.elapsed};
+    });
+    assert.ok(result.bytes>1000);assert.match(result.mime,/^video\/(webm|mp4)/);
+    assert.ok(result.elapsed<4500,'SDK completion must stop before the five-second safety limit');
+    assert.deepEqual(await frame.evaluate(()=>({done:storyVideo.done,shot:storyPlayer.film.shotIndex,running,local:!!storyVideo.local})),{done:true,shot:3,running:false,local:false});
+    await command('shotVideoMode',false);
+  }
   assert.deepEqual(errors, []);
   t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, native restart/current-scene capture, and scaled portrait video where supported. Device speakers and exported-video listening were not certified.');
 });

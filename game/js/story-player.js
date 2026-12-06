@@ -45,6 +45,7 @@ function storyToast(message) {
   notify(message);
 }
 function resetStoryFilm() {
+  if(storyVideo.local)return;
   cancelArmyEdit();
   recordingPrepared=false;
   running=false;started=false;intro=null;acc=0;last=0;resultElapsed=0;
@@ -58,6 +59,7 @@ function resetStoryFilm() {
   updateStoryControls();renderStoryFilm();
 }
 function seekStoryFilm(value) {
+  if(storyVideo.local)return;
   if(!Number.isFinite(Number(value)))throw Error('เวลาไม่ถูกต้อง');
   const previousShot=storyPlayer.film.shotIndex;
   storyVideoResetProgress();
@@ -71,6 +73,7 @@ function seekStoryFilm(value) {
   if(storyPlayer.referenceMode && previousShot!==storyPlayer.film.shotIndex)refreshStudioControls();
 }
 function chooseStoryScene(index) {
+  if(storyVideo.local)return;
   const number=Number(index),shot=storyPlayer.film.shots[number];
   if(!Number.isInteger(number)||!shot)throw Error('ไม่มีฉากนี้');
   seekStoryFilm(shot.start);

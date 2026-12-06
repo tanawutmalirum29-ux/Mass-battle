@@ -21,6 +21,7 @@ function seekStoryTimeline(value) {
 }
 
 function setStoryReferenceMode(enabled) {
+  if(storyVideo.local)return;
   if(enabled&&storyVideo.enabled)storyVideoEnable(false);
   if (storyPlayer.referenceMode===enabled) return;
   if (enabled && running) setPaused(true);

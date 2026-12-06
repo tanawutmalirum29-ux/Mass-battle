@@ -178,7 +178,7 @@ function setupStoryVideoUI() {
     if(!storyVideo.selected.size)storyVideoToggleShot(storyPlayer.film.shotIndex,true);
     start.value=String(storyVideo.rangeStart=storyPlayer.film.shotIndex+1);
     end.value=String(storyVideo.rangeEnd=storyPlayer.film.shotIndex+1);
-    updateStoryVideoUI();dialog.showModal();
+    dialog.showModal();updateStoryVideoUI();
   };
   $('storyVideoClose').onclick=()=>dialog.close();
   $('storyVideoCurrent').onclick=()=>storyVideoChange([storyPlayer.film.shotIndex]);
@@ -204,11 +204,11 @@ function updateStoryVideoUI() {
   if($('storyVideoDialog').open){
     for(const input of $('storyVideoList').querySelectorAll('input'))input.checked=storyVideo.selected.has(Number(input.dataset.shot));
   }
-  for(const id of ['storyReference','storyShotPrevious','storyShotReplay','storyShotNext','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary']){
+  for(const id of ['storyReference','storyShotPrevious','storyShotReplay','storyShotNext','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary','storyResolution','storyCamera','storyQuality','storyActor','storyAddCue','storyClearCues','storyCaptions','storyMusic']){
     if(local&&$(id))$(id).disabled=true;
   }
   if(!local){
-    for(const id of ['storyReference','storyShotReplay','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary'])if($(id))$(id).disabled=false;
+    for(const id of ['storyReference','storyShotReplay','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary','storyResolution','storyCamera','storyQuality','storyActor','storyAddCue','storyClearCues','storyCaptions','storyMusic'])if($(id))$(id).disabled=false;
   }
 }
 function storyVideoStudioControls() {

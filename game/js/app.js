@@ -425,6 +425,7 @@ function canContinueBattle() {
 }
 function start() {
   if (filmMode) {
+    if(storyVideo.local)return;
     if (storyPlayer.film.finished && !storyPlayer.referenceMode) resetStoryFilm();
     setPaused(running);
     return;
