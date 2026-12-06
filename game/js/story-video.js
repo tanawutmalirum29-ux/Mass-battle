@@ -2,7 +2,7 @@
 
 // One authored camera cut = one shot. Selection is sorted in story order, not
 // click order. No extra render surface or recorder is created inside Studio.
-const storyVideo = { enabled:false, selected:new Set(), done:false, stop:null, message:'', heldAt:null, lastStopAttempt:-Infinity, local:null };
+const storyVideo = { enabled:false, active:false, selected:new Set(), done:false, stop:null, message:'', heldAt:null, lastStopAttempt:-Infinity, local:null };
 
 function storyVideoIndices() {
   return [...storyVideo.selected].filter(i=>Number.isInteger(i)&&i>=0&&i<storyPlayer.film.shots.length).sort((a,b)=>a-b);
@@ -23,16 +23,12 @@ function storyVideoChange(indices) {
   if(storyVideo.local)return;
   if(running)setPaused(true);
   storyVideo.selected=new Set(indices.filter(i=>Number.isInteger(i)&&i>=0&&i<storyPlayer.film.shots.length));
-  const wasEnabled=storyVideo.enabled,wasReference=storyPlayer.referenceMode;
-  storyVideoResetProgress();
+  storyVideoEndTake();
   storyVideo.enabled=storyVideo.selected.size>0;
-  if(storyVideo.enabled)storyPlayer.referenceMode=false;
   storyVideo.message='';
-  // Selecting a shot never moves the playhead. Restarting the take starts at
-  // the first selected cut, but the creator can continue browsing other cuts.
-  if(wasEnabled!==storyVideo.enabled||wasReference!==storyPlayer.referenceMode)storyPlayer.forcePaint=true;
+  // The selection describes the next take, never the ordinary preview.
+  // Browsing a different camera cut leaves this selection unchanged.
   updateStoryControls();
-  if(wasReference!==storyPlayer.referenceMode)refreshStudioControls();
 }
 function storyVideoToggleShot(index,checked) {
   const next=new Set(storyVideo.selected);
@@ -67,23 +63,20 @@ function parseStoryVideoSelection(value,count) {
 function storyVideoSetSelection(value) {
   storyVideoChange(parseStoryVideoSelection(value,storyPlayer.film.shots.length));
 }
-function storyVideoEnable(enabled) {
-  if(storyVideo.local)return;
-  if(running)setPaused(true);
-  if(enabled&&!storyVideo.selected.size)storyVideo.selected.add(storyPlayer.film.shotIndex);
-  storyVideo.enabled=enabled===true;
-  if(!enabled)storyVideo.selected.clear();
+function storyVideoEndTake() {
+  if(storyVideo.active)storyPlayer.forcePaint=true;
+  storyVideo.active=false;
   storyVideoResetProgress();
-  if(storyVideo.enabled){
-    storyPlayer.referenceMode=false;
-    seekStoryFilm(storyVideoFirstTime());
-  }
-  storyPlayer.forcePaint=true;renderStoryFilm();updateStoryControls();refreshStudioControls();
+}
+function storyVideoBeginTake() {
+  storyVideoEndTake();
+  storyVideo.active=storyVideo.enabled&&storyVideo.selected.size>0;
+  if(storyVideo.active){storyPlayer.referenceMode=false;storyPlayer.forcePaint=true;}
 }
 function storyVideoEnsurePosition() {
-  if(!storyVideo.enabled)return;
+  if(!storyVideo.active)return;
   const film=storyPlayer.film;
-  if(storyVideo.done||film.finished||!storyVideo.selected.has(film.shotIndex))seekStoryFilm(storyVideoFirstTime());
+  if(storyVideo.done||film.finished||!storyVideo.selected.has(film.shotIndex))seekStoryFilm(storyVideoFirstTime(),true);
 }
 function storyVideoAdvance(advance) {
   const film=storyPlayer.film,shots=film.shots,indices=storyVideoIndices();
@@ -112,11 +105,15 @@ function storyVideoAdvance(advance) {
 }
 function storyVideoCaptureStart({requestStop}={}) {
   if(filmMode&&storyVideo.enabled&&!storyVideo.local&&typeof requestStop==='function'){
+    if(!storyVideo.active||storyVideo.done){
+      // Also handle a v10 capture started without the optional resume callback.
+      const clean=captureClean;storyVideoBeginTake();resetStoryFilm();setCaptureClean(clean);setPaused(false);
+    }
     storyVideo.stop=requestStop;storyVideo.heldAt=null;storyVideo.lastStopAttempt=-Infinity;
   }
 }
 function storyVideoAfterPaint(now) {
-  if(!storyVideo.enabled||!storyVideo.done)return;
+  if(!storyVideo.active||!storyVideo.done)return;
   if(storyVideo.heldAt===null)storyVideo.heldAt=now;
   // Hold the final painted frame briefly before normal encoder finalization.
   if(now-storyVideo.heldAt<180||now-storyVideo.lastStopAttempt<250)return;
@@ -149,6 +146,7 @@ function startStoryLocalVideo() {
   }
   const temporary=!storyVideo.enabled||!storyVideo.selected.size;
   if(temporary)storyVideoChange([storyPlayer.film.shotIndex]);
+  storyVideoBeginTake();
   storyVideo.message='';
   // Preparation paints the first selected frame before constructing the encoder.
   const clean=captureClean;resetStoryFilm();setCaptureClean(clean);
@@ -168,7 +166,8 @@ function startStoryLocalVideo() {
       stream.getTracks().forEach(track=>track.stop());
       if(storyVideo.local!==state)return;
       storyVideo.local=null;
-      if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;storyVideoResetProgress();storyPlayer.forcePaint=true;}
+      storyVideoEndTake();
+      if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;}
       const type=recorder.mimeType||chunks[0]?.type||'video/webm';
       if(!state.failed&&chunks.length){
         storyVideoDownload(new Blob(chunks,{type}),name+(type.includes('mp4')?'.mp4':'.webm'));
@@ -182,43 +181,65 @@ function startStoryLocalVideo() {
     updateStoryControls();
   }catch(error){
     stream?.getTracks().forEach(track=>track.stop());storyVideo.local=null;
-    if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;storyVideoResetProgress();storyPlayer.forcePaint=true;}
+    storyVideoEndTake();
+    if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;}
     storyVideo.message='เริ่มบันทึกไม่ได้ · '+String(error.message||error);storyToast(storyVideo.message);updateStoryControls();
   }
 }
 function storyVideoLeave() {
   stopStoryLocalVideo();
   storyVideo.enabled=false;storyVideo.selected.clear();
-  storyVideo.message='';storyVideoResetProgress();
+  storyVideo.message='';storyVideoEndTake();
 }
 function setupStoryVideoUI() {
   const shots=storyPlayer.film.shots,dialog=$('storyVideoDialog'),list=$('storyVideoList');
   shots.forEach((shot,index)=>{
     const label=storyElement('label','story-video-item');
     const input=document.createElement('input');input.type='checkbox';input.dataset.shot=String(index);
-    input.onchange=()=>storyVideoToggleShot(index,input.checked);
+    input.onchange=()=>{clearStoryVideoFieldErrors();storyVideoToggleShot(index,input.checked);};
     label.append(input,storyElement('span',null,(index+1)+' · '+shot.label+' ('+storyTimeLabel(shot.start)+'–'+storyTimeLabel(shot.end)+')'));
-    list.append(label);
+    const row=storyElement('div','story-video-row'),view=storyElement('button','story-video-view','ดู');
+    view.type='button';view.setAttribute('aria-label','ดูฉาก '+(index+1));view.onclick=()=>{chooseStoryScene(index);dialog.close();};
+    row.append(label,view);list.append(row);
   });
   $('storyVideoOpen').onclick=()=>storyVideo.local?stopStoryLocalVideo():startStoryLocalVideo();
   $('storyVideoSelect').onclick=()=>{
     if(storyVideo.local)return;
-    dialog.showModal();updateStoryVideoUI();
+    clearStoryVideoFieldErrors();dialog.showModal();updateStoryVideoUI();
     list.querySelector('[data-shot="'+storyPlayer.film.shotIndex+'"]')?.closest('label')?.scrollIntoView({block:'nearest'});
   };
   $('storyVideoClose').onclick=()=>dialog.close();
-  $('storyVideoClear').onclick=()=>storyVideoChange([]);
+  dialog.onclose=()=>{clearStoryVideoFieldErrors();updateStoryVideoUI();};
+  $('storyVideoClear').onclick=()=>{clearStoryVideoFieldErrors();storyVideoChange([]);};
   $('storyVideoRecord').onclick=startStoryLocalVideo;
-  const field=$('storyVideoRange');
-  const applyRange=()=>{try{
-    storyVideoSetSelection(field.value);
-    field.setCustomValidity('');
-  }catch(error){
-    field.setCustomValidity(error.message);field.reportValidity();
-  }};
-  field.onchange=applyRange;
-  field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();field.blur();}};
-  field.oninput=()=>field.setCustomValidity('');
+  for(const id of ['storyVideoRange','storyVideoInline']){
+    const field=$(id);
+    field.oninput=()=>{
+      try{
+        const selected=parseStoryVideoSelection(field.value,shots.length);
+        clearStoryVideoFieldErrors();
+        storyVideoChange(selected);
+      }catch(error){
+        field.setCustomValidity(error.message);
+        field.setAttribute('aria-invalid','true');
+        updateStoryVideoUI();
+      }
+    };
+    field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();field.blur();}};
+    field.onblur=()=>updateStoryVideoUI();
+  }
+  const jump=$('storyShotNumber');
+  jump.onchange=()=>{
+    const value=Number(jump.value.trim().replace(/[๐-๙]/g,digit=>String(digit.charCodeAt(0)-0x0e50)));
+    if(Number.isInteger(value)&&value>=1&&value<=shots.length)chooseStoryScene(value-1);
+    else {jump.value=String(storyPlayer.film.shotIndex+1);storyToast('เลือกเลขฉาก 1–'+shots.length);}
+  };
+  jump.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();jump.blur();}};
+}
+function clearStoryVideoFieldErrors() {
+  for(const id of ['storyVideoRange','storyVideoInline']){
+    const field=$(id);if(field){field.setCustomValidity('');field.removeAttribute('aria-invalid');}
+  }
 }
 function updateStoryVideoUI() {
   if(!$('storyVideoOpen'))return;
@@ -227,11 +248,20 @@ function updateStoryVideoUI() {
   $('storyVideoOpen').textContent=label;
   $('storyVideoOpen').setAttribute('aria-pressed',String(local));
   $('storyVideoSelect').disabled=local;
-  $('storyVideoSelect').textContent=count?'เลือกฉาก ('+count+')':'เลือกหลายฉาก';
+  $('storyVideoSelect').textContent=count?'รายการ ('+count+')':'รายการฉาก';
   $('storyVideoSummary').textContent=count?storyVideoSummary():'ยังไม่เลือก · อัดฉากปัจจุบันได้เลย';
-  $('storyVideoStatus').textContent=local?'กำลังอัด · '+storyVideoSummary():storyVideo.message||(count?storyVideoSummary():'');
+  const inline=$('storyVideoInline'),range=$('storyVideoRange'),dialog=$('storyVideoDialog'),jump=$('storyShotNumber');
+  const invalid=inline.validity.customError?inline:dialog.open&&range.validity.customError?range:null;
+  $('storyVideoStatus').textContent=invalid?invalid.validationMessage:local?'กำลังอัด · '+storyVideoSummary():storyVideo.message||(count?storyVideoSummary():'');
+  $('storyVideoOpen').disabled=!local&&!!invalid;
+  $('storyVideoRecord').disabled=!!invalid;
   $('storyVideoRecord').textContent=label;
-  $('storyVideoClear').disabled=!count;
+  $('storyVideoClear').disabled=!count&&!invalid;
+  inline.disabled=jump.disabled=local;
+  for(const field of [inline,range]){
+    if(document.activeElement!==field&&!field.validity.customError)field.value=count?storyVideoSelectionText():'';
+  }
+  if(document.activeElement!==jump)jump.value=String(storyPlayer.film.shotIndex+1);
   if($('storyVideoDialog').open){
     for(const input of $('storyVideoList').querySelectorAll('input')){
       const index=Number(input.dataset.shot);
@@ -239,8 +269,7 @@ function updateStoryVideoUI() {
       input.closest('label').classList.toggle('selected',input.checked);
       input.closest('label').classList.toggle('current',index===storyPlayer.film.shotIndex);
     }
-    const field=$('storyVideoRange');
-    if(document.activeElement!==field&&!field.validity.customError)field.value=count?storyVideoSelectionText():'';
+
   }
   for(const id of ['storyReference','storyShotPrevious','storyShotReplay','storyShotNext','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary','storyResolution','storyCamera','storyQuality','storyActor','storyAddCue','storyClearCues','storyCaptions','storyMusic']){
     if(local&&$(id))$(id).disabled=true;
@@ -250,14 +279,14 @@ function updateStoryVideoUI() {
   }
 }
 function storyVideoStudioControls() {
-  const group='01a · อัดวิดีโอ',modern=Number(window.SimVerse?.version)>=10;
+  const group='01 · ฉากในกล้อง',modern=Number(window.SimVerse?.version)>=10;
   const action=(id,label,apply)=>({id,group,label,kind:'action',apply,lockDuringRecording:true});
   return [
     action('shotVideoOnly','เลือกอัดเฉพาะฉากนี้',()=>storyVideoChange([storyPlayer.film.shotIndex])),
     {id:'shotVideoToggle',group,label:'รวมฉากนี้ในคลิป',kind:'boolean',
       read:()=>storyVideo.selected.has(storyPlayer.film.shotIndex),
       apply:value=>storyVideoToggleShot(storyPlayer.film.shotIndex,value===true),lockDuringRecording:true},
-    ...(modern?[{id:'shotVideoSelection',group,label:'ฉากที่อัด (เช่น 1,3-5 หรือ ทั้งตอน)',kind:'text',maxLength:80,
+    ...(modern?[{id:'shotVideoSelection',group,label:'เลขฉากที่อัด (เช่น 1,3-5)',kind:'text',maxLength:80,
       read:()=>storyVideoSelectionText(),apply:storyVideoSetSelection,lockDuringRecording:true}]:
       [{id:'shotVideoSummary',group,label:'ฉากที่อัด',kind:'status',read:()=>storyVideoSelectionText()+' · '+storyVideoSummary()}]),
     action('shotVideoClear','ล้างชุดฉาก / เล่นทั้งตอน',()=>storyVideoChange([]))

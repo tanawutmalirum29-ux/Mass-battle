@@ -554,6 +554,9 @@ test('selected shot video plays only chosen cuts and requests scoped Studio stop
   assert.deepEqual(await page.evaluate(()=>({selected:storyVideoIndices(),enabled:storyVideo.enabled,time:storyPlayer.film.time})),{selected:[1,3],enabled:true,time:0});
   await page.locator('#storyVideoClose').click();
   assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัด 2 ฉาก');
+  // Browsing/ordinary playback never consumes the next recording selection.
+  await page.evaluate(()=>{chooseStoryScene(4);start();updateStoryLoop(500,.1,.1);setPaused(true);});
+  assert.deepEqual(await page.evaluate(()=>({selected:storyVideoIndices(),shot:storyPlayer.film.shotIndex,active:storyVideo.active})),{selected:[1,3],shot:4,active:false});
   const result=await page.evaluate(()=>{
     const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
     const registration=filmRegistration.recording,shots=storyPlayer.film.shots;
@@ -637,4 +640,27 @@ test('shot selection accepts a compact range, updates instantly, and clearing re
   assert.deepEqual(await page.evaluate(()=>({enabled:storyVideo.enabled,selected:storyVideoIndices()})),{enabled:false,selected:[]});
   const controls=await page.evaluate(()=>{window.SimVerse.version=10;refreshStudioControls();const controls=filmRegistration.scene.controls.filter(c=>c.id.startsWith('shotVideo'));const input=controls.find(c=>c.id==='shotVideoSelection');input.apply('2,4-6');return {ids:controls.map(c=>c.id),value:input.read(),selected:storyVideoIndices(),enabled:storyVideo.enabled};});
   assert.deepEqual(controls,{ids:['shotVideoOnly','shotVideoToggle','shotVideoSelection','shotVideoClear'],value:'2,4-6',selected:[1,3,4,5],enabled:true});
+});
+
+
+test('direct shot number and next-take range stay independent without opening any dialog', {timeout:30000},async t=>{
+  const page=await open(t,{viewport:{width:844,height:390},sdk:true});
+  const jump=page.locator('#storyShotNumber'),selection=page.locator('#storyVideoInline');
+  await jump.fill('12');await jump.press('Enter');
+  assert.equal(await page.evaluate(()=>storyPlayer.film.shotIndex),11);
+  await selection.fill('2,5-8,12');
+  assert.deepEqual(await page.evaluate(()=>({shot:storyPlayer.film.shotIndex,selected:storyVideoIndices(),active:storyVideo.active})),{shot:11,selected:[1,4,5,6,7,11],active:false});
+  assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัด 6 ฉาก');
+  await selection.fill('2,999');
+  assert.equal(await page.locator('#storyVideoOpen').isDisabled(),true);
+  await selection.fill('2,5-8,12');await jump.fill('36');await jump.press('Enter');
+  assert.equal(await page.evaluate(()=>storyPlayer.film.shotIndex),35);
+  assert.equal(await page.locator('#storyVideoDialog').isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[1,4,5,6,7,11]);
+  await page.locator('#storyVideoSelect').click();
+  await page.getByRole('button',{name:'ดูฉาก 7',exact:true}).click();
+  assert.equal(await page.evaluate(()=>storyPlayer.film.shotIndex),6);
+  assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[1,4,5,6,7,11]);
+  await page.evaluate(()=>{filmRegistration.recording.prepareRestart();});
+  assert.deepEqual(await page.evaluate(()=>({shot:storyPlayer.film.shotIndex,active:storyVideo.active})),{shot:1,active:true});
 });
