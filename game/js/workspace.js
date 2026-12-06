@@ -1,6 +1,11 @@
 'use strict';
 
-const filmLibrary = [{ story: STORY_FILM, shots: FILM_SHOTS, create: () => new CinematicStory() }];
+const filmLibrary = [
+  {story:STORY_FILM,shots:FILM_SHOTS,create:()=>new CinematicStory()},
+  ...PLANNED_EPISODES.map(story=>({story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)}))
+];
+const filmBookmarks=new Map();
+const episodeLabel=story=>'ตอนที่ '+story.episode+' · '+story.title;
 let battlePlayback;
 let filmResolution = '1920x1080';
 let filmSpeed = 1;
@@ -13,8 +18,9 @@ function setupLauncher() {
     const card = storyElement('button');
     card.type = 'button';
     card.dataset.film = story.id;
-    card.append(storyElement('strong', null, story.title),
-      storyElement('span', null, `${storyTimeLabel(story.duration)} นาที · ${shots.length} ฉากตามมุมกล้อง`));
+    card.append(storyElement('strong',null,episodeLabel(story)),
+      storyElement('span',null,storyTimeLabel(story.duration)+' นาที · '+
+        (story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก'));
     card.onclick = () => selectWorkspace(story.id);
     $('filmChoices').append(card);
   }
@@ -33,7 +39,8 @@ function restoreCanvasSize(value) {
 }
 
 function showModeMenu(library) {
-  $('menuTitle').textContent = library ? 'เลือกภาพยนตร์' : 'Mass Battle';
+  $('menuTitle').textContent = library ? STORY_FILM.series : 'Mass Battle';
+  $('launcher').classList.toggle('episode-library',library);
   $('modeChoices').hidden = library;
   $('libraryBack').hidden = !library;
   $('filmChoices').hidden = !library;
@@ -50,11 +57,16 @@ function openFilm(entry) {
   intro = null;
   panMode = true;
   if (!$('storyUI') || storyPlayer.story.id !== entry.story.id) {
+    if($('storyUI'))filmBookmarks.set(storyPlayer.story.id,storyPlayer.film.time);
     $('storyUI')?.remove();
     $('storyRestore')?.remove();
     storyPlayer.story = entry.story;
     storyPlayer.film = entry.create();
-    storyPlayer.actor = entry.story.defaultActor || entry.story.cast[0].id;
+    storyPlayer.film.seek(filmBookmarks.get(entry.story.id)||0);
+    storyPlayer.actor = entry.story.defaultActor || '';
+    storyPlayer.camera = 'scripted';
+    storyPlayer.forcePaint = true;
+    storyPlayer.frozenReady = false;
     storyPlayer.cues = [];
     storyPlayer.frame = null;
     storyPlayer.panelOpen = false;
@@ -67,8 +79,8 @@ function openFilm(entry) {
   started = storyPlayer.film.time > 0;
   storyPlayer.lastAudioTime = storyPlayer.film.time;
   storyPlayer.scoreBeat = -1;
-  $('game').setAttribute('aria-label', 'ภาพยนตร์ ' + entry.story.title);
-  document.title = entry.story.title + ' · Mass Battle';
+  $('game').setAttribute('aria-label', entry.story.series+' '+episodeLabel(entry.story));
+  document.title = episodeLabel(entry.story) + ' · Mass Battle';
   renderStoryFilm();
   updateStoryControls();
   $('storyPlay').focus();

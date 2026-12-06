@@ -18,7 +18,7 @@ api.buildStorySet({
 });
 const walls=api.STORY_ROOM_LAYOUTS.flatMap(room=>room.walls.flatMap(wall=>
   api.storyStageWallParts(wall).map(part=>({...part,rotation:0,room:room.id}))));
-const frames=Array.from({length:1501},(_,i)=>api.filmFrameAt(i/5));
+const frames=Array.from({length:context.STORY_FILM.duration*5+1},(_,i)=>api.filmFrameAt(i/5));
 function actorHits(actor,solid,clearance){
   const bottom=actor.z||0,top=bottom+2.05*(actor.scale||1);
   if(top<=solid.z||bottom>=solid.z+solid.height)return false;

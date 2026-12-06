@@ -72,8 +72,8 @@ test('the palace audience hall and patient ward have enclosing walls and roofs w
 
 test('room dialogue and the patient exit remain visible through physical architecture',()=>{
   const cases=[
-    {start:19,end:24,ids:['scout']},
-    {start:24,end:46,ids:['king','queen','commander','scout']},
+    {start:35,end:40,ids:['scout']},
+    {start:40,end:46,ids:['king','queen','commander','scout']},
     {start:58,end:65,ids:['medic']},
     {start:65,end:70,ids:['queen']},
     {start:228,end:243,ids:['woundedEnemy','medic','queen']}

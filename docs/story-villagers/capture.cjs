@@ -7,11 +7,11 @@ const { writeFileSync } = require('node:fs');
     page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
     await page.goto('http://127.0.0.1:3000/');
     await page.locator('#openLibrary').click();
-    await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
+    await page.locator('[data-film="gate-of-dawn"]').click();
     await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
     const images=await page.evaluate(()=>{
       const shots=[];
-      for(const t of [5.15,7.1,10.3,16.2,51,176]){
+      for(const t of [6.1,16.2,52,93,275,309]){
         seekStoryFilm(t);
         const out=document.createElement('canvas');out.width=512;out.height=288;
         out.getContext('2d').drawImage(canvas,0,0,out.width,out.height);shots.push(out);

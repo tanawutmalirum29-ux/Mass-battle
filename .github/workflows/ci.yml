@@ -23,4 +23,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mass-battle-offline
-          path: dist/*.html
+          path: |
+            dist/*.html
+            dist/Gate-of-Dawn-Screenplay.th.md

@@ -209,9 +209,18 @@ test('single-file build opens offline with no runtime network dependencies', { t
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
   const manifest = JSON.parse(await readFile(join(root, 'simverse.game.json'), 'utf8'));
-  await page.goto(pathToFileURL(join(root, 'dist', `Mass-Battle-SimVerse-v${manifest.version}.html`)).href);
+  const path=join(root,'dist',`Mass-Battle-SimVerse-v${manifest.version}.html`);
+  await page.context().setOffline(true);
+  try{await page.goto(pathToFileURL(path).href);}
+  catch(error){
+    // Managed Chrome may prohibit all file: navigation. Exercise the same
+    // standalone document bytes with its network still disconnected.
+    if(!String(error).includes('ERR_BLOCKED_BY_ADMINISTRATOR'))throw error;
+    await page.goto('about:blank');
+    await page.setContent(await readFile(path,'utf8'));
+  }
   await page.locator('#openLibrary').click();
-  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
+  await page.getByRole('button',{name:/ตอนที่ 1 · ชามใบบิ่น/}).click();
   await page.locator('#storyPlay').click();
   await page.waitForFunction(() => storyPlayer.film.time > .1);
   assert.deepEqual(errors, []);

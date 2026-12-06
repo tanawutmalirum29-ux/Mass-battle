@@ -247,7 +247,7 @@ function buildBattleSceneControls() {
 function buildSceneControls() {
   const workspace = { id:'workspace', group:'00 · Mass Battle', label:'เลือกโหมดหรือภาพยนตร์', kind:'select',
     options:[{value:'home',label:'หน้าแรก'},{value:'battle',label:'จัดทัพและสู้รบ'},
-      {value:'films',label:'เลือกภาพยนตร์'}, ...filmLibrary.map(({story})=>({value:story.id,label:story.title}))],
+      {value:'films',label:'เลือกภาพยนตร์'}, ...filmLibrary.map(({story})=>({value:story.id,label:episodeLabel(story)}))],
     read:()=>menuPage || (filmMode ? storyPlayer.story.id : 'battle'), apply:selectWorkspace, lockDuringRecording:true };
   const controls=menuPage ? [] : filmMode ? buildStorySceneControls() : buildBattleSceneControls();
   if (controls.length >= 96) throw Error('Scene controls exceed the SimVerse SDK limit');

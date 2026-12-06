@@ -227,7 +227,7 @@ function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
   }
 }
 const STORY_NEAR_TREES=[[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[27,-3,4.4],[-29,-22,4.2]];
-const STORY_MARKET_STALLS=[[-25,-3,'#ad6753'],[-25,4,'#d6b775'],[-13.5,3.3,'#5c8580'],[-13.8,-6.6,'#8b7393']];
+const STORY_MARKET_STALLS=[[-25,-3,'#ad6753','pottery'],[-25,4,'#d6b775','cloth'],[-13.5,3.3,'#5c8580','produce'],[-13.8,-6.6,'#8b7393','bread']];
 
 // The ridge and both sides remain tied to their poles. Only the centre of
 // the canvas and its hanging valance can billow, so nothing floats off a stall.
@@ -249,6 +249,59 @@ function drawStoryAwning(mesh,x,y,colour,time) {
     const hem=t=>[x-2.1+4.2*t,y-1.2-.055*Math.sin(time*2.5-t*5.8+x*.17)*Math.sin(Math.PI*t),
       2.12+.025*Math.sin(time*2.5-t*5.8+x*.17)*Math.sin(Math.PI*t)];
     mesh.quad(storyStageAwningPoint(x,y,time,u,0),storyStageAwningPoint(x,y,time,v,0),hem(v),hem(u),tint);
+  }
+}
+// A hollow glazed bowl with a missing piece on the lip, seen from the aisle.
+function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false) {
+  const count=16;
+  const ring=(i,r,h)=>[x+r*radius*Math.cos(i*2*Math.PI/count),y+r*radius*Math.sin(i*2*Math.PI/count),z+h*height];
+  const lip=i=>chipped&&i%count===14?.64:1;
+  for(let i=0;i<count;i++) {
+    const j=i+1,a=lip(i),b=lip(j);
+    mesh.quad(ring(i,.45,0),ring(j,.45,0),ring(j,1,b),ring(i,1,a),glaze);
+    mesh.quad(ring(i,1,a),ring(j,1,b),ring(j,.91,b),ring(i,.91,a),a<1||b<1?'#d99c72':'#e1cf9f');
+    const inside=chipped?'#72a9a3':'#ca926c';
+    mesh.quad(ring(i,.91,a),ring(j,.91,b),ring(j,.32,.19),ring(i,.32,.19),inside);
+    mesh.tri(ring(i,.32,.19),ring(j,.32,.19),[x,y,z+height*.19],inside);
+  }
+}
+
+function storyStageMarketGoods(mesh,x,y,trade) {
+  if(trade==='pottery') {
+    for(const dx of [-1.1,-.52,.06,.68,1.26])
+      storyStageBowl(mesh,x+dx,y-.32,.9,.23,.17,'#b36f50');
+    for(const dx of [-.95,.12,1.13]){
+      mesh.cylinder([x+dx,y+.26,.9],[x+dx,y+.26,1.29],.18,'#b36e4b',8,.28);
+      mesh.cylinder([x+dx,y+.26,1.29],[x+dx,y+.26,1.48],.28,'#c5865e',8,.13);
+    }
+    // A low end shelf places the saved bowl within a child's reach.
+    mesh.box(-23.47,-4.46,.69,1.46,.68,.08,'#815735');
+    for(const xx of [-24.07,-22.88])for(const yy of [-4.70,-4.22])mesh.box(xx,yy,0,.09,.09,.69,'#79573c');
+    const bowl=FILM_MARKET_BOWL;
+    storyStageBowl(mesh,bowl.x,bowl.y,bowl.base,bowl.radius,bowl.height,'#377c81',true);
+  } else if(trade==='cloth') {
+    for(const [i,col] of ['#518b8d','#af6556','#d5ad72','#616f8c'].entries()){
+      const xx=x-1.25+i*.78;
+      mesh.cylinder([xx,y+.43,1.08],[xx,y-.28,1.08],.19,col,8);
+      mesh.box(xx,y-.66,.91,.41,.4,.04,col);
+      mesh.box(xx,y-.85,.48,.41,.04,.47,col);
+      mesh.box(xx,y-.875,.55,.41,.012,.035,'#e5d3a3');
+    }
+  } else if(trade==='bread') {
+    for(const row of [-.44,.35]) {
+      mesh.box(x,y+row,.9,3.18,.65,.07,'#67503b');
+      for(let i=0;i<5;i++){
+        const xx=x-1.2+i*.60;
+        mesh.ellipsoid(xx,y+row,1.08,.246,.163,.125,'#cc9453',7);
+        mesh.box(xx,y+row,1.192,.105,.027,.012,'#efc78e',-.35);
+      }
+    }
+  } else {
+    for(const [i,col] of ['#8eaa5d','#cca556','#b4634c'].entries()){
+      const xx=x-1.14+i*1.14;
+      mesh.box(xx,y,.9,.98,1.1,.14,'#9d704a');
+      for(let k=0;k<6;k++)mesh.ellipsoid(xx-.25+k%3*.25,y-.23+Math.floor(k/3)*.40,1.16,.142,.155,.13,col,6);
+    }
   }
 }
 function storyStageBarrel(mesh, x, y, z=0, scale=1) {
@@ -539,6 +592,13 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   for(const x of [-52,52])storyStageFloor(mesh,x,36,44,4.8,.028,'#aaa48b');
   storyStageFloor(mesh,0,89,140,4.5,.028,'#a9a58c');
   storyStageFloor(mesh,-19,0,16,17,.03,'#b3ad92');
+  // The cross-aisle runs between the stalls, leaving the route from the
+  // fountain to the pottery shelf clear for the returning family.
+  for(let i=0;i<4;i++){
+    storyStageFloor(mesh,-24.85+i*3.28,-.92,3.23,.54,.037,i%3?'#c0b294':'#b8a88c');
+    storyStageFloor(mesh,-24.44+i*3.28,-1.50,3.23,.54,.037,i%3?'#bbae93':'#c6b89c');
+  }
+  for(const [x,y] of STORY_MARKET_STALLS)storyStageFloor(mesh,x,y,4.2,2.45,.038,'#9a8161');
   storyStageFloor(mesh,20,8,11,9,.03,'#c0b79c');
   for(let row=0;row<39;row++)for(let col=0;col<6;col++) {
     const y=-30+row*1.55,x=-4.8+col*1.85+(row%2)*.22;
@@ -601,12 +661,12 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   storyStageHospital(mesh);
   storyStageOuterDistricts(mesh);
   // Market stalls, food, a fountain and a cartwright's workbench.
-  for(const [x,y] of STORY_MARKET_STALLS) {
+  for(const [x,y,,trade] of STORY_MARKET_STALLS) {
     mesh.box(x,y,0,3.7,1.7,.9,'#986b42');
     for(const xx of [-1.9,1.9])for(const yy of [-.9,.9])mesh.cylinder([x+xx,y+yy,0],[x+xx,y+yy,2.85],.08,'#75553a',5);
     for(const yy of [-1.2,.7])mesh.cylinder([x-2.1,y+yy,yy<0?2.35:2.95],
       [x+2.1,y+yy,yy<0?2.35:2.95],.035,'#75553a',4);
-    for(let k=0;k<12;k++)mesh.ellipsoid(x-1.3+(k%6)*.5,y-.4+Math.floor(k/6)*.6,1.1,.19,.18,.18,k%3?'#b58d46':'#ba6048',6);
+    storyStageMarketGoods(mesh,x,y,trade);
   }
   mesh.cylinder([-19,-8,.02],[-19,-8,.32],1.4,'#b4b39b',12);
   mesh.cylinder([-19,-8,.3],[-19,-8,.6],1.15,'#d0c6a6',12);
@@ -1026,14 +1086,15 @@ function createStoryStage() {
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
-  if(!storySoftwareCache) {
+  if(!storySoftwareCache)storySoftwareCache={world:null,canvas:document.createElement('canvas'),key:null};
+  if(!frame.portrait&&!storySoftwareCache.world) {
     // Canvas paints floors in elevation order, without a competing depth
     // buffer. Keep its broad source polygons, cutting only equal-height road
     // intersections so their paint order cannot change the visible material.
     // Splitting the grass around every raised surface would expose per-face
     // fog/antialias seams in this flat-shaded fallback.
     const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
-    storySoftwareCache={world:world.data,canvas:document.createElement('canvas'),key:null};
+    storySoftwareCache.world=world.data;
   }
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;

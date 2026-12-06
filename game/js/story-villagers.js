@@ -2,6 +2,10 @@
 
 // All marks are relative to the existing rig. The screenplay owns carried
 // cargo and paired hands. These gestures only use hands free for a local errand.
+function storyVillageHandsFree(actor) {
+  return !actor.heldItem&&!actor.handWith&&!actor.handTarget&&!actor.handhold&&
+    !['carry','pickup','setdown','pull','tap'].includes(actor.action);
+}
 function storyVillageHands(resident,action,age,hip,lean,hands,moving){
   const [x,y,z]=hip;
   const hand=(forward,side,height)=>[x+lean+forward,y+side,z+height];
@@ -106,7 +110,7 @@ function drawStoryVillageClothes(actor,pose,simple,{face,loft,tube,oval,box,ches
       tube([.121,side,base+.163],[.215,side,base+.163],.016,'#9f553c',.016,4);
       tube([.215,side,base+.163],[.16,side,base+.075],.016,'#9f553c',.016,4);
     }
-  }else if(trade==='baker'&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
+  }else if(trade==='baker'&&storyVillageHandsFree(actor)){
     const h=pose.hands[1],loaf=[h[0]+.035,h[1]-.048,h[2]+.076];
     oval(loaf,[.124,.175,.082],'#cb904e',n);
     if(!simple)for(const offset of [-.069,.028]){

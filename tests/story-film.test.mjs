@@ -9,10 +9,10 @@ vm.runInContext('globalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHO
 const {STORY_FILM,CinematicStory,filmInternals,filmShotIndex}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
-const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect']);
+const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect','tap']);
 
-test('the complete five-minute film has twelve adjacent scenes and a distinct named cast',()=>{
-  assert.equal(STORY_FILM.duration,300);
+test('the opening episode has twelve adjacent scenes and a distinct named cast',()=>{
+  assert.ok(STORY_FILM.duration>=300);
   assert.equal(STORY_FILM.scenes.length,12);
   assert.equal(STORY_FILM.scenes[0].start,0);
   assert.equal(STORY_FILM.scenes.at(-1).end,STORY_FILM.duration);
@@ -78,7 +78,7 @@ test('camera shots cover the timeline without gaps and subtitles identify exactl
   for(const [start,end,speaker,text] of filmInternals.dialogue){
     assert.ok(start>=lastLineEnd,'dialogue must not overlap');
     assert.ok(end-start>=4,'a line needs a readable on-screen duration');
-    assert.ok(text.length>0&&STORY_FILM.cast.some(c=>c.id===speaker));
+    assert.ok(text.length>0&&[...STORY_FILM.cast,...STORY_FILM.supportingCast].some(c=>c.id===speaker));
     const frame=film.sample((start+end)/2);
     assert.equal(frame.subtitle.speaker,speaker);
     assert.equal(frame.subtitle.text,text);
@@ -90,7 +90,7 @@ test('camera shots cover the timeline without gaps and subtitles identify exactl
 
 test('editing scenes are camera cuts with fresh seek-safe timing metadata',()=>{
   const film=new CinematicStory(),shots=filmInternals.shots;
-  assert.equal(shots.length,31);
+  assert.equal(shots.length,36);
   for(const [index,shot] of shots.entries()){
     for(const time of [shot.start,shot.start+(shot.end-shot.start)/2,shot.end-.00001]){
       const frame=film.sample(time);
@@ -105,7 +105,7 @@ test('editing scenes are camera cuts with fresh seek-safe timing metadata',()=>{
   }
   assert.equal(filmShotIndex(-1),0);
   assert.equal(filmShotIndex(NaN),0);
-  for(const time of [300,999]){
+  for(const time of [STORY_FILM.duration,999]){
     const frame=film.sample(time);
     assert.equal(filmShotIndex(time),shots.length-1);
     assert.equal(frame.shotIndex,shots.length-1);
@@ -161,7 +161,7 @@ test('road life is already in motion before the opening and the mother-child cam
 
 test('actors never teleport between scenes or waypoints, and remain on the authored streets',()=>{
   const film=new CinematicStory(),cuts=new Set(STORY_FILM.scenes.slice(1).map(s=>s.start));
-  for(const def of filmInternals.actors)for(const point of def.path)if(point[0]>0&&point[0]<300)cuts.add(point[0]);
+  for(const def of filmInternals.actors)for(const point of def.path)if(point[0]>0&&point[0]<STORY_FILM.duration)cuts.add(point[0]);
   for(const time of cuts){
     const before=film.sample(time-.00001),after=film.sample(time+.00001);
     for(let i=0;i<before.actors.length;i++){
@@ -169,7 +169,7 @@ test('actors never teleport between scenes or waypoints, and remain on the autho
       assert.ok(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.001,`${a.id} jumps at ${time}`);
     }
   }
-  for(let time=0;time<=300;time+=.25){
+  for(let time=0;time<=STORY_FILM.duration;time+=.25){
     const frame=film.sample(time);
     for(const a of [...frame.actors,frame.cart,frame.supplyCart]){
       if(Math.abs(a.y+28)<.8)assert.ok(Math.abs(a.x)<4.9,`wall crossed by ${a.id||'cart'} at ${time}`);
@@ -186,7 +186,7 @@ test('actors never teleport between scenes or waypoints, and remain on the autho
   }
 });
 
-test('rescue, gate repair, treatment and peace happen in visible causal order',()=>{
+test('rescue, treatment and the unanswered ferry signal leave the larger conflict open',()=>{
   const film=new CinematicStory();
   assert.equal(film.sample(145).cart.broken,true);
   assert.equal(film.sample(147).cart.broken,false);
@@ -203,12 +203,14 @@ test('rescue, gate repair, treatment and peace happen in visible causal order',(
     actor(film.sample(235),'medic').y-actor(film.sample(235),'woundedEnemy').y)>=1,
     'treatment leaves room between two kneeling faces before the healer closes in to support walking');
   assert.equal(actor(film.sample(242),'woundedEnemy').bandaged,true);
-  assert.equal(actor(film.sample(260),'scout').heldItem,'flag');
-  assert.equal(film.sample(277).goalState.truce,false);
-  assert.equal(film.sample(278).goalState.truce,true);
-  assert.equal(film.sample(294).goalState.suppliesDelivered,true);
-  assert.equal(film.sample(300).gateOpen,1);
-  assert.ok(Object.values(film.sample(300).goalState).every(Boolean));
+  const before=film.sample(319),after=film.sample(322),last=film.sample(film.duration);
+  assert.equal(actor(film.sample(309),'child').action,'tap');
+  assert.equal(before.goalState.signalHeard,false);assert.equal(after.goalState.signalHeard,true);
+  assert.equal(last.gateOpen,0);assert.equal(last.goalState.complete,true);
+  for(const frame of [before,after,last]){
+    assert.equal(frame.goalState.truce,false);assert.equal(frame.goalState.suppliesDelivered,false);
+    assert.ok(frame.supplyCart.y>-28,'supplies remain inside the unnegotiated gate');
+  }
 });
 
 test('pose transitions can blend deterministically and playback ends safely',()=>{
@@ -217,20 +219,20 @@ test('pose transitions can blend deterministically and playback ends safely',()=
   assert.equal(transition.action,'pull');
   assert.ok(transition.previousAction);
   assert.ok(transition.actionTime<.28);
-  film.seek(299.75);film.step(1);
-  assert.equal(film.time,300);assert.equal(film.finished,true);
+  film.seek(film.duration-.25);film.step(1);
+  assert.equal(film.time,film.duration);assert.equal(film.finished,true);
   assert.equal(film.sceneIndex,11);assert.equal(film.sample().finished,true);
-  film.step(-20);assert.equal(film.time,300);
-  film.step(NaN);assert.equal(film.time,300);
+  film.step(-20);assert.equal(film.time,film.duration);
+  film.step(NaN);assert.equal(film.time,film.duration);
   film.seek(-200);assert.equal(film.time,0);
   film.seek(NaN);assert.equal(film.time,0);
-  film.seek(900);assert.equal(film.time,300);
+  film.seek(900);assert.equal(film.time,film.duration);
 });
 
 test('authored blocking keeps bodies and wagons separated throughout the film',()=>{
   const film=new CinematicStory();
   assert.equal(film.sample(0).actors.length,63);
-  for(let tick=0;tick<=3000;tick++){
+  for(let tick=0;tick<=STORY_FILM.duration*10;tick++){
     const time=tick/10,frame=film.sample(time);
     for(let i=0;i<frame.actors.length;i++){
       const a=frame.actors[i];
@@ -262,8 +264,8 @@ test('authored blocking keeps bodies and wagons separated throughout the film',(
 
 test('palace card, ration work and camp gestures follow the same clock after a seek',()=>{
   const film=new CinematicStory();
-  assert.equal(film.sample(20).locationCard.text,'พระราชวัง');
-  assert.equal(film.sample(22).locationCard,null);
+  assert.equal(film.sample(36).locationCard.text,'พระราชวัง');
+  assert.equal(film.sample(38).locationCard,null);
   const guard=t=>actor(film.sample(t),'store-guard');
   assert.ok(guard(46).moving && guard(46).gear.shield===1);
   assert.ok(guard(48.5).gear.sword<1 && guard(48.5).gear.sword>0);
@@ -368,7 +370,7 @@ test('outer districts have residents on walkable lanes and uniformed neighbours 
   const film=new CinematicStory();
   const residents=filmInternals.actors.filter(a=>a.id.startsWith('district-')||a.id.startsWith('promenade-'));
   assert.equal(residents.length,16);
-  for(let time=0;time<=300;time+=.5){
+  for(let time=0;time<=STORY_FILM.duration;time+=.5){
     for(const a of film.sample(time).actors.filter(a=>a.id.startsWith('district-'))){
       assert.ok(Math.abs(Math.abs(a.x)-43)<1.1&&a.y>14&&a.y<84,`${a.id} must stay in a neighbourhood street`);
       assert.equal(a.formation,false,'ordinary neighbourhood activity is not a military formation');
@@ -381,7 +383,7 @@ test('outer districts have residents on walkable lanes and uniformed neighbours 
 
 test('hospital arrivals and the supported exit use real doorways at a patient walking pace',()=>{
   const film=new CinematicStory(),wardCast=new Set(['queen','medic','woundedEnemy']);
-  for(let time=0;time<=300;time+=.05){
+  for(let time=0;time<=STORY_FILM.duration;time+=.05){
     for(const a of film.sample(time).actors.filter(a=>wardCast.has(a.id))){
       if(a.x>14.3&&a.x<29.8&&(Math.abs(a.y-3)<.23||Math.abs(a.y-10.4)<.23))
         assert.ok(a.x>15.9&&a.x<22.2,`${a.id} must pass through an ambulance doorway at ${time}`);

@@ -330,6 +330,16 @@ function storyActorPose(actor,time) {
     hands[1]=storyActorMix(hands[1],[cargo[0],.24,cargo[2]+.02],contact);
   }
   if(action==='inspect'){hands[0]=[.48,-.12,.64];hands[1]=[.43,.18,.68];headPitch=.32;}
+  if(action==='tap') {
+    // Work in world space so the knuckle meets the glazed rim at each sound.
+    const bowl=FILM_MARKET_BOWL,dx=actor.x-bowl.x,dy=actor.y-bowl.y,length=Math.hypot(dx,dy);
+    const x=bowl.x+dx/length*bowl.radius-actor.x,y=bowl.y+dy/length*bowl.radius-actor.y;
+    const c=Math.cos(actor.heading),s=Math.sin(actor.heading);
+    const contact=Math.max(...FILM_BOWL_KNOCKS.map(at=>storyActorEase(1-Math.abs(time-at)/.21)));
+    const reach=storyActorEase(age/.8);
+    hands[0]=storyActorMix(hands[0],[(x*c+y*s)/bodyScale,(y*c-x*s)/bodyScale,
+      (bowl.base+bowl.height+.018+.105*(1-contact))/bodyScale],reach);
+  }
   if(action==='pull'){
     const force=Math.sin(age*3)*.04;
     hands[0]=[.64+force,-.16,hipHeight+.27];hands[1]=[.64+force,.16,hipHeight+.27];
@@ -350,7 +360,7 @@ function storyActorPose(actor,time) {
     hands[1]=[lean+.36,.36,hipHeight+.28];
     headPitch=-.04;if(!movement){feet[0][0]=-.20;feet[1][0]=.23;}
   }
-  if(resident&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
+  if(resident&&storyVillageHandsFree(actor)){
     storyVillageHands(resident,action,age,hip,lean,hands,movement);
   }
   for(let side=0;side<2;side++)hands[side]=storyActorReach(shoulders[side],hands[side]);
@@ -417,7 +427,7 @@ function drawStoryActor(mesh,actor,time) {
   const female=role==='queen'||role==='mother'||role==='healer';
   const resident=actor.villager,build=resident?.build??1;
   const skirted=female||resident?.garment==='wrap'||resident?.garment==='shawl';
-  const featured=actor.featured!==false&&(royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
+  const featured=actor.featured!==false&&(actor.featured===true||royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
   const detail=actor.detail!==0&&featured&&(actor.screenHeight??Infinity)>=110;
   const sides=detail?8:6;
   const palette={...(resident?.palette||STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};

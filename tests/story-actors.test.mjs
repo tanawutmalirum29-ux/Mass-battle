@@ -267,7 +267,7 @@ test('a speaking cue, its listener and an ellipsis have separate, seekable perfo
   for(const [id,time] of [['king',26],['child',14.5],['child',5]]){
     assert.equal(poseAt(id,time).expression.jaw,0,'an authored talk gesture between lines keeps the mouth at rest');
   }
-  const child=poseAt('child',10.2),mother=poseAt('mother',10.2);
+  const child=poseAt('child',25.2),mother=poseAt('mother',25.2);
   assert.ok(child.headPitch<0&&mother.headPitch>0,'the child looks up while the adult looks down');
   assert.ok(child.expression.innerBrow>0&&mother.expression.innerBrow>0);
   assert.ok(child.expression.gesture>0&&mother.expression.gesture===0);
@@ -281,8 +281,8 @@ test('a speaking cue, its listener and an ellipsis have separate, seekable perfo
     assert.ok(poseAt('woundedEnemy',t).expression.jaw>.25);
     assert.equal(poseAt('medic',t).expression.jaw,0);
   }
-  assert.deepEqual(poseAt('child',10.2),child);
-  assert.ok(poseAt('commander',294).expression.smile>0,'the final reassurance reaches the face');
+  assert.deepEqual(poseAt('child',25.2),child);
+  assert.ok(poseAt('mother',329).expression.smile>0,'the final reassurance reaches the face');
 });
 
 test('cropping an escort partner or switching detail preserves the shared hand mark',()=>{
@@ -316,5 +316,66 @@ test('the lifting hands meet the bag and kit moves continuously between its atta
   for(let i=1;i<=20;i++)for(const key of ['center','handle']){
     const a=kit((i-1)/20)[key],b=kit(i/20)[key];
     assert.ok(Math.hypot(...a.map((x,j)=>x-b[j]))<.23,'no teleport during the transfer');
+  }
+});
+
+test('villagers retain identity when seeking, with recognisable workwear at both detail levels',()=>{
+  const film=new context.CinematicStory();
+  const residents=film.sample(6).actors.filter(actor=>actor.villager);
+  assert.equal(residents.length,34);
+  assert.equal(new Set(residents.map(a=>a.villager.trade)).size,8);
+  assert.equal(new Set(residents.map(a=>a.villager.age)).size,3);
+  film.seek(310);film.seek(5);
+  const again=film.sample(6).actors;
+  for(const a of residents){
+    const b=again.find(actor=>actor.id===a.id);
+    assert.deepEqual([a.scale,a.color,a.villager,a.footwork],[b.scale,b.color,b.villager,b.footwork]);
+  }
+  const actor=residents.find(a=>a.villager.trade==='potter'),meshes=[];
+  for(const detail of [0,1]){
+    const mesh=geometryRecorder(),colours=new Set();
+    for(const [method,index] of [['tri',3],['quad',4],['cylinder',3]]){
+      const original=mesh[method];
+      mesh[method]=function(...args){colours.add(args[index]);original.apply(this,args);};
+    }
+    drawStoryActors(mesh,[{...actor,detail}],6);
+    assert.deepEqual(mesh.invalid,[]);assert.ok(colours.has('#925a41'),'potter apron');
+    assert.ok(colours.has('#b96948'),'clay pot');
+    meshes.push(mesh.triangles);
+  }
+  assert.ok(meshes[1]>meshes[0]);
+});
+
+test('occupational gestures release both hands for authored props and handholds',()=>{
+  const film=new context.CinematicStory(),jobs=new Map();
+  for(const a of film.sample(7).actors)if(a.villager)jobs.set(a.villager.trade,a);
+  for(const resident of jobs.values()){
+    for(const cargo of ['box','sack'])for(const action of ['pickup','carry','setdown']){
+      const pose=storyActorPose({...resident,action,actionTime:action==='setdown'?.45:1.5,moving:false,heldItem:cargo,previousAction:null},100);
+      for(const [side,hand] of pose.hands.entries()){
+        // The arm solver may shorten a reach by a few millimetres.
+        assert.ok(Math.hypot(hand[0]-pose.cargo[0],hand[1]-(side?.24:-.24),hand[2]-pose.cargo[2]-.02)<.005);
+      }
+    }
+    const base={...resident,action:'walk',moving:true,handWith:'child',handSide:1,previousAction:null,heldItem:null};
+    assert.equal(context.storyVillageHandsFree(base),false);
+    // An off-camera partner still reserves the hand and the baker's bread.
+    assert.equal(context.storyVillageHandsFree({...base,handWith:null,handhold:'child'}),false);
+    const held=storyActorPose(base,7),other={...base,villager:{...base.villager,trade:'porter'}};
+    assert.deepEqual(held.hands,storyActorPose(other,7).hands);
+  }
+});
+
+test('each of Mali’s three taps reaches the saved bowl rim and lifts between sounds',()=>{
+  const film=new context.CinematicStory(),{bowl,taps}=vm.runInContext('({bowl:FILM_MARKET_BOWL,taps:FILM_BOWL_KNOCKS})',context);
+  function hand(time){
+    const a=film.sample(time).actors.find(a=>a.id==='child');
+    return worldPoint(a,storyActorPose(a,time).hands[0]);
+  }
+  for(const at of taps){
+    const [x,y,z]=hand(at);
+    assert.ok(Math.abs(Math.hypot(x-bowl.x,y-bowl.y)-bowl.radius)<.005);
+    assert.ok(Math.abs(z-bowl.base-bowl.height)<.022);
+    assert.ok(hand(at-.22)[2]-z>.09);
   }
 });

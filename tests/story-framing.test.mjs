@@ -47,8 +47,8 @@ function rayHitsCrown(eye,target,crown) {
 }
 
 test('the family two-shot holds both faces, gestures and feet above the captions',()=>{
-  for(let tick=0;tick<110;tick++){
-    const frame=api.filmFrameAt(8+tick/10);
+  for(let tick=0;tick<120;tick++){
+    const frame=api.filmFrameAt(23+tick/10);
     for(const actor of frame.actors.filter(a=>a.id==='mother'||a.id==='child')){
       for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
         const p=project(mark.p,frame.camera,aspect);

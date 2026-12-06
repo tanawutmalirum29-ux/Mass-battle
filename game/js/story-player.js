@@ -3,7 +3,7 @@
 // Playback, presentation and Studio controls for the authored film. All story
 // positions come from CinematicStory.sample(); rendering never advances time.
 const STORY_ACTION_LABELS = Object.freeze({
-  idle:'ยืนฟัง', talk:'พูดพร้อมท่ามือ', point:'ชี้ / ออกคำสั่ง', kneel:'คุกเข่าดูแล',
+  tap:'เคาะปากชาม', idle:'ยืนฟัง', talk:'พูดพร้อมท่ามือ', point:'ชี้ / ออกคำสั่ง', kneel:'คุกเข่าดูแล',
   work:'ลงมือทำงาน', shield:'ยกโล่ป้องกัน', bow:'คำนับ', wave:'โบกมือ',
   pickup:'ก้มยกถุงเสบียง', setdown:'วางถุงเสบียง', inspect:'ตรวจถังเสบียง', stow:'เก็บดาบและสะพายโล่', ready:'ถือดาบและโล่',
   walk:'เดิน', run:'วิ่ง', carry:'ประคอง / ถือของ', attack:'ปะทะ', pull:'ออกแรงดึง'
@@ -26,7 +26,7 @@ const storyCast = id => storyPlayer.story.cast.find(actor=>actor.id===id) || sto
 const isGearCue = action => action==='stow' || action==='ready';
 function storyActionIsProtected(actor) {
   return !!actor && (actor.moving || Math.abs(Number(actor.speed)||0)>.03 ||
-    ['walk','run','carry','pull','attack','pickup','setdown'].includes(actor.action));
+    actor.heldItem || actor.handWith || ['walk','run','carry','pull','attack','pickup','setdown','tap'].includes(actor.action));
 }
 function storyCueAllowed(actor,action) {
   if(!actor)return false;
@@ -34,9 +34,9 @@ function storyCueAllowed(actor,action) {
   return !storyActionIsProtected(actor);
 }
 function storyFilmStatus() {
-  const film=storyPlayer.film, shot=FILM_SHOTS[filmShotIndex(film.time)];
-  return (film.finished?'จบเรื่อง':recordingPrepared?'เตรียมเรื่องแล้ว · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
-    ' · ฉาก '+(filmShotIndex(film.time)+1)+' / '+FILM_SHOTS.length+' · '+shot.label;
+  const film=storyPlayer.film, shot=film.shots[film.shotIndex];
+  return (film.finished?'จบตอน':recordingPrepared?'เตรียมเรื่องแล้ว · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
+    ' · ฉาก '+(film.shotIndex+1)+' / '+storyPlayer.film.shots.length+' · '+shot.label;
 }
 function storyToast(message) {
   const output=$('storyNotice');
@@ -66,16 +66,17 @@ function seekStoryFilm(value) {
   updateStoryControls();renderStoryFilm();
 }
 function chooseStoryScene(index) {
-  const number=Number(index),shot=FILM_SHOTS[number];
+  const number=Number(index),shot=storyPlayer.film.shots[number];
   if(!Number.isInteger(number)||!shot)throw Error('ไม่มีฉากนี้');
   seekStoryFilm(shot.start);
   storyToast('เลือกฉาก '+(number+1)+' · '+shot.label);
 }
 function moveStoryShot(offset) {
-  chooseStoryScene(Math.max(0,Math.min(FILM_SHOTS.length-1,filmShotIndex(storyPlayer.film.time)+offset)));
+  chooseStoryScene(Math.max(0,Math.min(storyPlayer.film.shots.length-1,storyPlayer.film.shotIndex+offset)));
 }
 function storyDirectionFrame() {
   const base=storyPlayer.film.sample();
+  if(base.board)return base;
   const frame={...base,camera:{...base.camera,eye:[...base.camera.eye],target:[...base.camera.target]},
     actors:base.actors.map(actor=>({...actor}))};
   for(const cue of storyPlayer.cues){
@@ -210,9 +211,18 @@ function storyCompactList(parts,limit=235) {
 }
 function storyShotInspector() {
   const cueKey=storyPlayer.cues.map(cue=>[cue.actor,cue.action,cue.start,cue.duration].join(':')).join('|');
-  const key=[storyPlayer.film.time,storyPlayer.camera,storyPlayer.actor,canvas.width,canvas.height,cueKey].join('|');
+  const key=[storyPlayer.story.id,storyPlayer.film.time,storyPlayer.camera,storyPlayer.actor,canvas.width,canvas.height,cueKey].join('|');
   if(storyInspectorCache?.key===key)return storyInspectorCache;
-  const frame=storyDirectionFrame(),shot=frame.shot,seen=storyCameraVisibility(frame,canvas.width,canvas.height);
+  const frame=storyDirectionFrame(),shot=frame.shot;
+  const timing='ผ่าน '+shot.elapsed.toFixed(1)+' / '+shot.duration.toFixed(1)+' วิ · เหลือ '+shot.remaining.toFixed(1)+' วิ · '+storyTimeLabel(shot.start)+'–'+storyTimeLabel(shot.end);
+  const position='ฉาก '+shot.number+' / '+shot.total;
+  if(frame.board){
+    const {location,description}=frame.board;
+    storyInspectorCache={key,shot,position,timing,label:shot.label,cast:'ฉากดำ',activity:description,context:location,
+      castDetail:description,performers:'',background:'',props:location,visibleIds:[]};
+    return storyInspectorCache;
+  }
+  const seen=storyCameraVisibility(frame,canvas.width,canvas.height);
   const visible=frame.actors.filter(actor=>actor.visible!==false&&[1.15,1.8].some(height=>
     seen([actor.x,actor.y,(actor.z||0)+height*(actor.scale||1)],actor.scale||1)));
   const focalDistance=Math.hypot(...frame.camera.eye.map((v,i)=>v-frame.camera.target[i]));
@@ -235,7 +245,8 @@ function storyShotInspector() {
   const add=(name,point)=>{if(seen(point,2))props.push(name);};
   if(frame.cart?.visible)add(frame.cart.broken?'เกวียนครอบครัวติดร่อง':'เกวียนครอบครัว',[frame.cart.x,frame.cart.y,(frame.cart.z||0)+1.2]);
   if(frame.supplyCart?.visible)add('เกวียนเสบียง',[frame.supplyCart.x,frame.supplyCart.y,(frame.supplyCart.z||0)+1.2]);
-  add(frame.gateOpen===0?'ประตูปิด':frame.gateOpen===1?'ประตูเปิด':frame.time>=252&&frame.time<278?'ประตูเปิดบางส่วน':'ประตูกำลังขยับ',[0,-28,4]);
+  add(frame.gateOpen===0?'ประตูปิด':frame.gateOpen===1?'ประตูเปิด':'ประตูกำลังขยับ',[0,-28,4]);
+  add('ชามใบบิ่นบนชั้นเตี้ย',[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,.94]);
   add('สะพานข้ามคูเมือง',[0,-38,.6]);
   add('ท้องพระโรง',[0,29,3]);
   add('เตียงในหอผู้ป่วย',[24.1,7.3,1.1]);
@@ -249,9 +260,8 @@ function storyShotInspector() {
   const activity=storyCompactList(activityParts)||'ภาพสถานที่';
   const context=storyCompactList(contextParts)||'ดูองค์ประกอบตามมุมกล้องปัจจุบัน';
   storyInspectorCache={key,shot,visibleIds:visible.map(actor=>actor.id),
-    position:'ฉาก '+shot.number+' / '+shot.total,
+    position,timing,
     label:storyPlayer.camera==='scripted'?shot.label:frame.camera.label+' · ฉากตามบท: '+shot.label,
-    timing:'ผ่าน '+shot.elapsed.toFixed(1)+' / '+shot.duration.toFixed(1)+' วิ · เหลือ '+shot.remaining.toFixed(1)+' วิ · '+storyTimeLabel(shot.start)+'–'+storyTimeLabel(shot.end),
     cast,activity,context,castDetail:castParts.join(' · ')||cast,performers:mainActions.join(' · '),
     background:extrasActions.join(' · '),props:props.join(' · ')};
   return storyInspectorCache;
@@ -273,15 +283,32 @@ function storyWrapText(context,text,maxWidth) {
   // truncate a sentence in a recorded frame.
   return lines;
 }
+function drawStoryboardCard(g,frame,w,h) {
+  g.save();g.setTransform(1,0,0,1,0,0);
+  g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,w,h);
+  const font=Math.min(w*.049,h*.047),maxWidth=w*.80,lineH=font*1.66;
+  const face='px "Story Thai", system-ui, sans-serif';
+  g.textAlign='center';g.textBaseline='middle';
+  g.font='500 '+font+face;
+  const lines=storyWrapText(g,frame.board.description,maxWidth);
+  const top=h*.43-(lines.length-1)*lineH/2;
+  g.font='500 '+font*.72+face;g.fillStyle='#dfc394';
+  g.fillText(frame.board.location,w/2,top-lineH*1.3,maxWidth);
+  g.font='500 '+font+face;g.fillStyle='#f2eee6';
+  lines.forEach((line,i)=>g.fillText(line,w/2,top+i*lineH,maxWidth));
+  g.restore();
+}
 function drawStoryCaptions(frame,w,h) {
   const g=ctx, tall=h>w;
   const safe=Math.max(22,w*.05),scale=Math.min(w/1280,h/720);
   g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.direction='ltr';
   // Cinematic safe areas stay on the capture canvas, so Studio records them.
   const topBar=tall?h*.035:h*.052, bottomBar=tall?h*.035:h*.052;
-  g.fillStyle='#070d11';g.fillRect(0,0,w,topBar);g.fillRect(0,h-bottomBar,w,bottomBar);
-  if(frame.time<5 || storyPlayer.film.finished) {
-    const ending=storyPlayer.film.finished;
+  if(!frame.board){
+    g.fillStyle='#070d11';g.fillRect(0,0,w,topBar);g.fillRect(0,h-bottomBar,w,bottomBar);
+  }
+  const ending=frame.time>=storyPlayer.story.duration-4;
+  if(!frame.board&&(frame.time<5||ending)) {
     const opacity=ending?1:Math.min(1,(5-frame.time)/1.2);
     g.globalAlpha=opacity;
     const gradient=g.createLinearGradient(0,0,0,h);
@@ -295,16 +322,22 @@ function drawStoryCaptions(frame,w,h) {
       g.fillText(line,(w-width)/2,y,max);
     };
     g.fillStyle='#f0cf8c';g.font='500 '+Math.max(14,17*titleScale)+'px "Story Thai", system-ui, sans-serif';
-    centerLine(ending?storyPlayer.story.titleCard.ending:storyPlayer.story.titleCard.byline,h*.62-titleFont*.96,w*.86);
+    centerLine(ending?'จบตอนที่ '+storyPlayer.story.episode:storyPlayer.story.titleCard.byline,h*.62-titleFont*.96,w*.86);
     g.fillStyle='#fff0d2';g.shadowColor='#07121c';g.shadowBlur=18*scale;
     g.font='700 '+titleFont+'px "Story Thai", system-ui, sans-serif';
     centerLine(storyPlayer.story.title,h*.62,w*.88);
     g.shadowBlur=0;g.font='400 '+Math.max(15,20*titleScale)+'px "Story Thai", system-ui, sans-serif';
     g.fillStyle='#ece4d3';
-    centerLine(ending?'จบเรื่อง':storyPlayer.story.titleCard.objectives,h*.62+titleFont*.96,w*.85);
+    centerLine(ending?storyPlayer.story.titleCard.ending:storyPlayer.story.titleCard.objectives,h*.62+titleFont*.96,w*.85);
     g.globalAlpha=1;
   }
-  if(storyPlayer.captions && frame.subtitle && !storyPlayer.film.finished) {
+  if(frame.board&&ending){
+    const next=filmLibrary[storyPlayer.story.episode]?.story;
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#dfc394';
+    g.font='500 '+Math.min(w*.044,h*.038)+'px "Story Thai", system-ui, sans-serif';
+    g.fillText(next?'ตอนต่อไป · '+next.title:'จบเรื่อง · '+storyPlayer.story.series,w/2,h*.78,w*.84);
+  }
+  if(storyPlayer.captions && frame.subtitle && !frame.finished) {
     const text=frame.subtitle.text;
     let font=tall?w*.044:Math.max(21,Math.min(w*.032,h*.043));
     const boxWidth=Math.min(w-safe*2,tall?w:w*.76);
@@ -358,6 +391,7 @@ function drawStoryFallback(g,frame,w,h) {
   g.restore();
 }
 function drawFilmPicture(frame,target,w,h) {
+  if(frame.board){drawStoryboardCard(target,frame,w,h);return;}
   if(!storyPlayer.stage) {
     try { storyPlayer.stage=createStoryStage(); }
     catch(error){storyPlayer.fallback=true;storyPlayer.stage={ready:false,render:()=>false};storyToast('แสดงภาพสำรอง · อุปกรณ์นี้เปิดกราฟิกสามมิติไม่ได้');}
@@ -399,6 +433,10 @@ function storyTone(frequency,seconds,level,delay=0,wave='sine') {
   osc.onended=()=>{storyPlayer.scoreNodes.delete(osc);osc.disconnect();gain.disconnect();};
   osc.start(at);osc.stop(at+seconds+.02);
 }
+const STORY_SOUND_CUES=[
+  {at:36,type:'bell'},{at:174,type:'clash'},{at:181,type:'clash'},{at:202,type:'clash'},{at:225,type:'gate'},
+  ...FILM_BOWL_KNOCKS.map(at=>({at,type:'bowl'})),...FILM_ANSWER_KNOCKS.map(at=>({at,type:'answer'}))
+];
 function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
@@ -407,16 +445,21 @@ function updateStoryAudio() {
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
   const t=storyPlayer.film.time,beat=Math.floor(t/2.4);
-  if(storyPlayer.score&&beat!==storyPlayer.scoreBeat) {
+  if(storyPlayer.score&&beat!==storyPlayer.scoreBeat&&(frame.board||frame.time<307||frame.time>323)) {
     storyPlayer.scoreBeat=beat;
-    const tense=frame.sceneIndex>=4&&frame.sceneIndex<=8;
+    const tense=!frame.board&&frame.sceneIndex>=4&&frame.sceneIndex<=8;
     const notes=tense?[146.83,155.56,146.83,130.81]:[196,246.94,293.66,220,261.63,246.94];
     const n=notes[beat%notes.length];storyTone(n,2.25,.012);storyTone(n*1.5,2.1,.006,.12);
   }
   const before=storyPlayer.lastAudioTime;
-  for(const cue of [{at:20,type:'bell'},{at:174,type:'clash'},{at:181,type:'clash'},{at:202,type:'clash'},{at:225,type:'gate'},{at:278,type:'bell'}]) {
+  for(const cue of (frame.board?[]:STORY_SOUND_CUES)) {
     if(before<cue.at&&t>=cue.at){
       if(cue.type==='bell'){storyTone(523.25,2,.04);storyTone(783.99,1.9,.016);}
+      else if(cue.type==='bowl'||cue.type==='answer'){
+        const near=cue.type==='bowl';
+        storyTone(near?876:296,.22,near?.075:.043,0,'triangle');
+        storyTone(near?1416:424,.32,near?.022:.012,.012);
+      }
       else {storyTone(cue.type==='gate'?55:155,.5,.06,0,'triangle');storyTone(370,.22,.025);}
     }
   }
@@ -430,7 +473,7 @@ function updateStoryLoop(now,dt,raw) {
   }
   if(running&&!document.hidden){
     // Unlike combat this timeline can sample any timestamp directly. Using
-    // wall time keeps a five-minute film five minutes on slower renderers.
+    // wall time preserves the authored running time on slower renderers.
     storyPlayer.film.step(Math.max(0,Number.isFinite(raw)?raw:dt)*speed);
     if(storyPlayer.film.finished){running=false;recordingPrepared=false;stopStoryScore();}
   }
@@ -465,7 +508,7 @@ function setupStoryWorkspace() {
       </div>
       <div class="story-page" id="storyPage0" role="tabpanel" aria-labelledby="storyTab0">
         <div class="story-synopsis"><span id="filmLength" class="story-eyebrow"></span><h2 id="synopsisTitle"></h2>
-        <p id="filmSynopsis"></p>
+        <p id="filmSynopsis"></p><button type="button" id="storyLibrary">เลือกตอนอื่น</button>
         <p id="storyObjective" class="story-objective"></p></div><div id="storyChapters" class="story-chapters"></div>
       </div>
       <div class="story-page" id="storyPage1" role="tabpanel" aria-labelledby="storyTab1" hidden><p class="story-help">ทุกคนมีหน้าที่และเส้นทางของตัวเอง · เลือกดูการกระทำในฉากปัจจุบัน</p><div id="storyCast" class="story-cast"></div></div>
@@ -502,14 +545,20 @@ function setupStoryWorkspace() {
       <div class="story-playback">
       <div class="story-transport"><button type="button" class="primary" id="storyPlay">เริ่มเรื่อง</button><button type="button" id="storyRestart">เริ่มใหม่</button><button type="button" id="storyPanelToggle" aria-expanded="false" aria-controls="storyPanel">เลือกฉาก</button>
         <label class="story-speed"><span class="sr-only">ความเร็วภาพยนตร์</span><select id="storySpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label></div>
-      <label class="story-timeline"><span id="storyTime">0:00</span><span class="sr-only">เลื่อนไปยังเวลาในเรื่อง</span><input id="storySeek" type="range" min="0" max="300" step="0.1" value="0"><span id="filmEnd"></span></label>
+      <label class="story-timeline"><span id="storyTime">0:00</span><span class="sr-only">เลื่อนไปยังเวลาในเรื่อง</span><input id="storySeek" type="range" min="0" step="0.1" value="0"><span id="filmEnd"></span></label>
       </div>
     </nav>`;
   document.body.append(ui);
   const film=storyPlayer.story;
   $('storyHome').onclick=()=>selectWorkspace('home');
-  $('playingTitle').textContent=$('synopsisTitle').textContent=film.title;
-  $('filmLength').textContent=`ภาพยนตร์สั้น · ${FILM_SHOTS.length} ฉากตามมุมกล้อง · ${storyTimeLabel(film.duration)} นาที`;
+  $('playingTitle').textContent=$('synopsisTitle').textContent=episodeLabel(film);
+  $('storyLibrary').onclick=()=>selectWorkspace('films');
+  if(film.storyboard){
+    $('storyTab1').hidden=$('storyTab2').hidden=true;
+    $('storyCamera').parentElement.hidden=true;
+    $('storyShotMonitor').querySelector('.story-shot-note').textContent='บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
+  }
+  $('filmLength').textContent=`${film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
   $('filmEnd').textContent=storyTimeLabel(film.duration);
   $('filmSynopsis').textContent=film.synopsis || film.subtitle;
   const restore=storyElement('button',null,'แสดงเมนู');restore.id='storyRestore';restore.type='button';restore.onclick=()=>hideUI(false);document.body.append(restore);
@@ -517,11 +566,13 @@ function setupStoryWorkspace() {
     $('storyTab'+i).onclick=()=>setStoryTab(i);
     $('storyTab'+i).onkeydown=event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-      event.preventDefault();const index=event.key==='Home'?0:event.key==='End'?3:(i+(event.key==='ArrowRight'?1:3))%4;
+      event.preventDefault();
+      const tabs=film.storyboard?[0,3]:[0,1,2,3],step=event.key==='ArrowRight'?1:-1;
+      const index=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(i)+step+tabs.length)%tabs.length];
       setStoryTab(index);$('storyTab'+index).focus();
     };
   }
-  FILM_SHOTS.forEach((shot,index)=>{
+  storyPlayer.film.shots.forEach((shot,index)=>{
     const button=storyElement('button','story-chapter');button.type='button';button.dataset.scene=String(index);
     const number=storyElement('span','chapter-number',String(index+1));
     const copy=storyElement('span','chapter-copy');copy.append(storyElement('strong',null,shot.label),storyElement('small',null,storyTimeLabel(shot.start)+'–'+storyTimeLabel(shot.end)+' · '+(shot.end-shot.start)+' วิ'));
@@ -605,14 +656,14 @@ function setStoryTab(index) {
   if(index===1)drawStoryPortraits();
 }
 function drawStoryPortraits() {
-  if(!storyPlayer.stage)return;
+  if(storyPlayer.story.storyboard||!storyPlayer.stage)return;
   const saved=storyPlayer.frame;
   for(const card of $('storyCast').children) {
     const portraitCanvas=card.querySelector('canvas');if(portraitCanvas.dataset.drawn)continue;
-    const cast=storyCast(card.dataset.actor),scale=cast.role==='child'?.62:1;
+    const cast=storyCast(card.dataset.actor),model=FILM_CAST_BY_ID.get(cast.id),scale=model.scale;
     const {width,height}=portraitCanvas;
     const frame={time:0,portrait:true,
-      actors:[{...cast,x:0,y:0,z:0,heading:-.88,action:'idle',actionTime:0,scale}],
+      actors:[{...cast,villager:model.villager,featured:model.featured,x:0,y:0,z:0,heading:-.88,action:'idle',actionTime:0,scale}],
       camera:{eye:[1.80*scale,-1.10*scale,1.86*scale],target:[0,0,1.71*scale],fov:34}};
     if(storyPlayer.stage.render(frame,width,height,'high')) {
       portraitCanvas.getContext('2d').drawImage(storyPlayer.stage.canvas,0,0,width,height);portraitCanvas.dataset.drawn='true';
@@ -636,20 +687,20 @@ function updateStoryControls() {
   $('storyShotPosition').textContent=monitor.position;
   $('storyShotLabel').textContent=monitor.label;
   $('storyShotTiming').textContent=monitor.timing;
-  $('storyShotCast').textContent='ในกล้อง · '+(monitor.performers||monitor.castDetail);
+  $('storyShotCast').textContent=(frame.board?'คำบรรยาย · ':'ในกล้อง · ')+(monitor.performers||monitor.castDetail);
   $('storyShotActivity').textContent=monitor.background?'คนรอบฉาก · '+monitor.background:'';
   $('storyShotActivity').hidden=!monitor.background;
   $('storyShotContext').textContent=monitor.props?'สิ่งที่เห็น · '+monitor.props:'';
   $('storyShotContext').hidden=!monitor.props;
   $('storyShotPrevious').disabled=monitor.shot.index===0;
-  $('storyShotNext').disabled=monitor.shot.index===FILM_SHOTS.length-1;
+  $('storyShotNext').disabled=monitor.shot.index===storyPlayer.film.shots.length-1;
   $('storyQuality').value=quality;
   $('storySpeed').value=String(speed);$('storyResolution').value=$('resolution').value;
   $('storyCaptions').textContent='บทสนทนา: '+(storyPlayer.captions?'เปิด':'ปิด');$('storyCaptions').setAttribute('aria-pressed',String(storyPlayer.captions));
   $('storyMusic').textContent='ดนตรี: '+(storyPlayer.score?'เปิด':'ปิด');$('storyMusic').setAttribute('aria-pressed',String(storyPlayer.score));
   $('storyObjective').textContent='เป้าหมายฉากนี้ · '+(scene.objective||frame.objective||'');
   $('storyAudioState').textContent=battleAudio.status();
-  $('storyRenderState').textContent=(storyPlayer.fallback?'ภาพสำรอง':'ภาพสามมิติ')+' · '+Math.round(storyPlayer.fps)+' FPS · '+(frame.camera.label||'กล้องตามบท');
+  $('storyRenderState').textContent=frame.board?'ฉากดำพร้อมคำบรรยาย':(storyPlayer.fallback?'ภาพสำรอง':'ภาพสามมิติ')+' · '+Math.round(storyPlayer.fps)+' FPS · '+frame.camera.label;
   for(const button of $('storyChapters').children){const active=Number(button.dataset.scene)===monitor.shot.index;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'step':'false');}
   if(storyPlayer.panelOpen){
     for(const card of $('storyCast').children){const actor=frame.actors.find(item=>item.id===card.dataset.actor);card.querySelector('.cast-action').textContent=actor?(STORY_ACTION_LABELS[actor.action]||actor.action):'อยู่นอกฉาก';}
@@ -672,10 +723,10 @@ function buildStorySceneControls() {
     status('shotActivity','กำลังทำอะไร',()=>storyShotInspector().activity,monitor),
     status('shotContext','ผู้คนและสิ่งของรอบฉาก',()=>storyShotInspector().context,monitor),
     // The host exposes at most 20 options per select. A numeric scene picker
-    // keeps every camera cut reachable, including shots 21 through 31.
-    {id:'chapter',group:monitor,label:'ไปฉากที่ (1–'+FILM_SHOTS.length+')',kind:'number',input:'keypad',min:1,max:FILM_SHOTS.length,step:1,
-      read:()=>filmShotIndex(storyPlayer.film.time)+1,apply:value=>{
-        if(!Number.isInteger(Number(value))||Number(value)<1||Number(value)>FILM_SHOTS.length)throw Error('เลือกหมายเลขฉาก 1–'+FILM_SHOTS.length);
+    // keeps every camera cut reachable, including shots past the host option limit.
+    {id:'chapter',group:monitor,label:'ไปฉากที่ (1–'+storyPlayer.film.shots.length+')',kind:'number',input:'keypad',min:1,max:storyPlayer.film.shots.length,step:1,
+      read:()=>storyPlayer.film.shotIndex+1,apply:value=>{
+        if(!Number.isInteger(Number(value))||Number(value)<1||Number(value)>storyPlayer.film.shots.length)throw Error('เลือกหมายเลขฉาก 1–'+storyPlayer.film.shots.length);
         chooseStoryScene(Number(value)-1);
       }},
     action('shotPrevious','ฉากก่อนหน้า',()=>moveStoryShot(-1),monitor),
@@ -686,7 +737,7 @@ function buildStorySceneControls() {
     action('restart','เริ่มเรื่องใหม่',resetStoryFilm),
     {id:'storyTime',group,label:'เวลาในเรื่อง (วินาที)',kind:'number',min:0,max:storyPlayer.story.duration,step:.5,read:()=>storyPlayer.film.time,apply:seekStoryFilm},
     select('speed','ความเร็ว',[{value:'0.5',label:'0.5×'},{value:'1',label:'1×'},{value:'2',label:'2×'}],()=>String(speed),v=>{speed=Number(v);},group),
-    status('storyGoal','เป้าหมายฉาก',()=>storyPlayer.story.scenes[storyPlayer.film.sceneIndex].objective),
+    status('storyGoal','เป้าหมายฉาก',()=>storyPlayer.film.sample().objective),
     select('storyCamera','กล้อง',[{value:'scripted',label:'ตามบทภาพยนตร์'},{value:'overview',label:'มุมกว้างของเมือง'},{value:'follow',label:'ติดตามตัวละคร'}],()=>storyPlayer.camera,v=>{storyPlayer.camera=v;$('storyCamera').value=v;}),
     select('storyActor','ตัวละคร',storyActorsForDirection().map(actor=>({value:actor.id,label:actor.name})),()=>storyPlayer.actor,v=>{storyPlayer.actor=v;$('storyActor').value=v;}),
     status('storyShot','มุมกล้องปัจจุบัน',()=>storyShotInspector().label,direction),
@@ -701,7 +752,7 @@ function buildStorySceneControls() {
     toggle('cleanView','ซ่อนเมนู',()=>captureClean,setCaptureClean),
     status('audioStatus','สถานะเสียง',audioStatus,visuals),
     status('storyNotice','ข้อความ',()=>$('storyNotice').textContent||'พร้อม',visuals)
-  ];
+  ].filter(item=>!storyPlayer.story.storyboard||item.group!==direction);
 }
 
 document.addEventListener('visibilitychange',()=>{
