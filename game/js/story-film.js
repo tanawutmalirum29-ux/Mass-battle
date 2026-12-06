@@ -333,7 +333,7 @@ function filmActorDefinitions() {
         path:[[0,-15,FILM_KITCHEN.guardY],[43,-15,FILM_KITCHEN.guardY],[48,-15,16.8,0,'stop'],[54,-15,16.8],[59,-15,FILM_KITCHEN.guardY,0,'stop'],[240,-15,FILM_KITCHEN.guardY],...approach,...convoy],
         gear:[[0,1],[48.45,0]],actions:[{start:43,end:48,action:'shield'},{start:48,end:49.14,action:'inspect',lookAt:'queen'},{start:49.14,end:50,action:'inspect',lookAt:[-15,17.24,.55]},
           {start:50,end:52,action:'pickup',heldItem:'sack'},{start:52,end:59,action:'carry',heldItem:'sack',lookAt:[-15,12.96,.85],turn:1.25},
-          {start:59,end:61,action:'setdown',heldItem:'sack',lookAt:[-15,12.96,.85]},{start:238,end:240,action:'pickup',heldItem:'sack',lookAt:[-15,12.96,.85]},
+          {start:59,end:61,action:'setdown',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},{start:238,end:240,action:'pickup',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},
           {start:240,end:300,action:'carry',heldItem:'sack'}]});
       continue;
     }
@@ -350,9 +350,9 @@ function filmActorDefinitions() {
         [240,slot,stationY],...approach,...convoy],
       actions:[{start:pickup,end:carry,action:'pickup',heldItem:'sack'},
         {start:carry,end:unload,action:'carry',heldItem:'sack'},
-        {start:unload,end:unload+2,action:'setdown',heldItem:'sack',lookAt:rest,restPoint:rest},
+        {start:unload,end:unload+2,action:'setdown',heldItem:'sack',lookAt:rest,restPoint:rest,cargoRestHeight:rest[2]},
         {start:unload+2,end:unload+5,action:'inspect',lookAt:rest},
-        {start:238,end:240,action:'pickup',heldItem:'sack',lookAt:rest},
+        {start:238,end:240,action:'pickup',heldItem:'sack',lookAt:rest,cargoRestHeight:rest[2]},
         {start:240,end:300,action:'carry',heldItem:'sack'}],heading:Math.PI/2});
   }
   // The shop routines predate the establishing shot. Some neighbours are in
@@ -677,7 +677,7 @@ function filmFrameAt(value) {
       previousMoving:filmPathSample(def.path,Math.max(0,pose.start-.001),def.heading).moving,
       previousHandWith:previous.clip?.handWith,previousHeldItem:previous.clip?.heldItem}:{};
     const handholdWeight=clip?.handWith?filmEase(filmClamp(Math.min((time-(clip.gripStart??clip.start))/.45,((clip.gripEnd??clip.end)-time)/.35),0,1)):undefined;
-    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,villager:def.villager,featured:def.featured,visible:true,speaking,performance,lookAt,gazeTarget,gazeWeight,formation:filmFormationAt(def,time),heldItem:clip?.heldItem,injured:def.id==='woundedEnemy'&&time>=184,bandaged:def.id==='woundedEnemy'&&time>=FILM_WRAP_START,wrap:def.id==='woundedEnemy'?filmPhase(time,FILM_WRAP_START,FILM_WRAP_END):0,...blend};
+    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,villager:def.villager,featured:def.featured,visible:true,speaking,performance,lookAt,gazeTarget,gazeWeight,formation:filmFormationAt(def,time),heldItem:clip?.heldItem,cargoRestHeight:clip?.cargoRestHeight,injured:def.id==='woundedEnemy'&&time>=184,bandaged:def.id==='woundedEnemy'&&time>=FILM_WRAP_START,wrap:def.id==='woundedEnemy'?filmPhase(time,FILM_WRAP_START,FILM_WRAP_END):0,...blend};
   });
   const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));
   let eye,target;
