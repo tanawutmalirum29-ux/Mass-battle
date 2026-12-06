@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-stage'])
+for(const file of ['story-gait','story-props','story-film','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const api=vm.runInContext('({StoryMesh,buildStorySet,storyStageFloorPieces,filmFrameAt,storyStageNear,storyStagePerspective,storyStageLookAt,storyStageMultiply})',context);
 const mesh=new api.StoryMesh(),floors=api.buildStorySet(mesh);

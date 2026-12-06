@@ -217,9 +217,9 @@ test('shot notes follow the visible cast, camera and current gestures without li
   const page=await open(t,{sdk:true});
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
-    const mother=at(26),palace=at(37),ward=at(61),scout=at(114.5),treatment=at(232),escort=at(240);
+    const mother=at(26),palace=at(37),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
     seekStoryFilm(37);
-    storyPlayer.cues=[{actor:'queen',action:'wave',start:36,duration:3}];
+    storyPlayer.cues=[{actor:'king',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
     storyPlayer.camera='follow';storyPlayer.actor='medic';
     const follow=storyShotInspector();
@@ -233,13 +233,13 @@ test('shot notes follow the visible cast, camera and current gestures without li
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
   assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
-  assert.match(report.palace.cast,/ราชาอัคริน.*ราชินีมาลินี.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
-  assert.deepEqual(report.palace.visibleIds,['king','queen','commander','scout']);
+  assert.match(report.palace.cast,/ราชาอัคริน.*ศรัณย์.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
+  assert.deepEqual(report.palace.visibleIds,['king','commander','scout']);
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
   assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
   assert.match(report.treatment.activity,/คุกเข่ารักษาคนเจ็บ/);
-  assert.match(report.escort.cast,/ราชินีมาลินี.*พิม.*ทหารเหนือ/);assert.match(report.escort.activity,/เดินจับมือ/);
-  assert.match(report.cue,/ราชินี: โบกมือ/);assert.match(report.follow,/ติดตาม พิม/);
+  assert.match(report.escort.cast,/ราชินีมาลินี.*พิม.*ทหารเหนือ/);assert.match(report.escort.activity,/พยุงคนเจ็บ/);
+  assert.match(report.cue,/ราชา: โบกมือ/);assert.match(report.follow,/ติดตาม พิม/);
   assert.ok(report.sizes.every(length=>length<=235),'Host summaries fit without slicing a Thai word or an item');
 });
 test('shot diagnostics and numbered chapter or location cards never enter landscape or portrait recordings',{timeout:25000},async t=>{
@@ -314,15 +314,33 @@ test('dialogue is drawn on the capture canvas, wraps in all export ratios and en
 test('authored performance cues persist across restart and reload without changing blocking',{timeout:30000},async t=>{
   const page=await open(t);
   const result=await page.evaluate(()=>{
-    seekStoryFilm(32);const position=storyPlayer.film.sample().actors.find(a=>a.id==='queen');
-    $('storyActor').value='queen';$('storyAction').value='wave';$('storyActionDuration').value='3';addStoryCue();
-    seekStoryFilm(33);const changed=storyDirectionFrame().actors.find(a=>a.id==='queen');
-    resetStoryFilm();seekStoryFilm(33);const repeated=storyDirectionFrame().actors.find(a=>a.id==='queen');
-    return {action:changed.action,repeat:repeated.action,samePosition:changed.x===position.x&&changed.y===position.y,cues:storyPlayer.cues.length};
+    const queen=frame=>frame.actors.find(a=>a.id==='queen');
+    $('storyActor').value='queen';$('storyAction').value='wave';$('storyActionDuration').value='3';
+    // The revised route has the queen walking at 32s and opening the hatch
+    // at 46.5s. Neither a new nor an old cue may break these authored actions.
+    seekStoryFilm(32);const moving=queen(storyPlayer.film.sample());addStoryCue();
+    const walkingRejected=storyPlayer.cues.length===0;
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:32,duration:3}];
+    seekStoryFilm(33);const walking=queen(storyDirectionFrame()),route=queen(storyPlayer.film.sample());
+    storyPlayer.cues=[];
+    seekStoryFilm(46.5);const opening=queen(storyPlayer.film.sample());addStoryCue();
+    const contactRejected=storyPlayer.cues.length===0;
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:46,duration:3}];
+    const protectedOpening=queen(storyDirectionFrame());
+    storyPlayer.cues=[];
+    // At 80s she is stationary in the ward, clear of scripted hand contacts.
+    seekStoryFilm(80);const position=queen(storyPlayer.film.sample());addStoryCue();
+    seekStoryFilm(81);const changed=queen(storyDirectionFrame());
+    resetStoryFilm();seekStoryFilm(81);const repeated=queen(storyDirectionFrame());
+    return {walkingRejected,walking:moving.moving&&walking.action==='walk',routeUnchanged:walking.x===route.x&&walking.y===route.y,
+      contactRejected,contactPreserved:!!opening.contacts?.[0]&&protectedOpening.action===opening.action&&!!protectedOpening.contacts?.[0],
+      beforeAction:position.action,action:changed.action,repeat:repeated.action,samePosition:changed.x===position.x&&changed.y===position.y,cues:storyPlayer.cues.length};
   });
+  assert.equal(result.walkingRejected,true);assert.equal(result.walking,true);assert.equal(result.routeUnchanged,true);
+  assert.equal(result.contactRejected,true);assert.equal(result.contactPreserved,true);assert.equal(result.beforeAction,'idle');
   assert.equal(result.action,'wave');assert.equal(result.repeat,'wave');assert.equal(result.samePosition,true);assert.equal(result.cues,1);
   await page.reload();await chooseFilm(page);
-  assert.equal(await page.evaluate(()=>{seekStoryFilm(33);return storyDirectionFrame().actors.find(a=>a.id==='queen').action;}),'wave');
+  assert.equal(await page.evaluate(()=>{seekStoryFilm(81);return storyDirectionFrame().actors.find(a=>a.id==='queen').action;}),'wave');
   await page.evaluate(()=>$('storyClearCues').click());
   assert.equal(await page.evaluate(()=>storyPlayer.cues.length),0);
 });

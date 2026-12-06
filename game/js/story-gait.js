@@ -14,7 +14,7 @@ const STORY_GAITS = {
 };
 
 function storyGaitStyle(actor) {
-  if(actor.bandaged)return 'limp';
+  if(actor.injured||actor.bandaged)return 'limp';
   if(actor.heldItem==='sack'||actor.heldItem==='box'||actor.action==='carry')return 'carry';
   if(actor.backpedal||actor.backward)return 'retreat';
   if(actor.role==='child')return 'child';

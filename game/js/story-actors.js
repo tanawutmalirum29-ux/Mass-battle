@@ -141,14 +141,33 @@ function storyActorHoldHands(actor,pose,time) {
   let handZ=Math.max(Number(actor.z)||0,Number(partner.z)||0)+1.45*Math.min(ownScale,otherScale);
   // A small shared lift during a turn lets the adult reach without stretching
   // and keeps the child's hand inside its own arm span. Both solve one point.
+  if(actor.support)handZ+=.095*actor.support.weight;
+  handZ+=.027*(actor.gripPressure||0);
   if(lower<=upper)handZ=storyActorClamp(handZ,lower,upper);
   const target=[(c*(midX-actor.x)+s*(midY-actor.y))/ownScale,handY,(handZ-(Number(actor.z)||0))/ownScale];
   pose.hands[side]=storyActorMix(pose.hands[side],target,weight);
+  if(actor.support&&!actor.support.patient){
+    // Slide the free palm under the patient's posed forearm. Start near
+    // the elbow and work towards the wrist until the second grip can reach.
+    const otherPalm=storyActorMix(otherPose.hands[otherSide],storyLocalMark(partner,[midX,midY,handZ]),weight);
+    const elbow=storyActorArm(otherPose.shoulders[otherSide],otherPalm,otherSide).elbow;
+    const free=1-side;
+    for(const fraction of [.34,.50,.68,.82,1]){
+      const under=filmActorMark(partner,...storyActorMix(elbow,otherPalm,fraction));
+      under[2]-=.048;
+      const local=storyLocalMark(actor,under);
+      if(fraction<1&&Math.hypot(...local.map((v,i)=>v-pose.shoulders[free][i]))>.675)continue;
+      storyActorContact(actor,pose,free,{point:under,weight:actor.support.weight});
+      break;
+    }
+  }
 }
 
 // Distances are in head-local metres. Inner and outer brow controls can move
 // independently, so concern, resolve and relief also read in a silent shot.
 const STORY_EXPRESSIONS = {
+  startled: {inner:.035,outer:.022,smile:-.016,lid:.38,tilt:-.08},
+  hope:     {inner:.019,outer:.007,smile:.012,lid:.10,tilt:.04},
   question: {inner:.022,outer:.009,smile:.001,lid:.13,tilt:.095},
   concern:  {inner:.025,outer:-.009,smile:-.013,lid:.06,tilt:.055},
   urgent:   {inner:-.009,outer:.012,smile:-.008,lid:.18,tilt:-.035},
@@ -166,11 +185,13 @@ function storyActorExpression(actor,time,personality) {
   const ambient=actor.performance===undefined&&(actor.speaking||actor.action==='talk');
   const beat=(Number(actor.actionTime)||0)*(2.5+.6*personality)+personality;
   const jaw=cue?.mouth??(ambient?Math.sin(Math.PI*beat)**2*(.42+.24*Math.sin(beat*1.7)):0);
+  const silent=STORY_EXPRESSIONS[actor.reaction?.tone],reaction=(actor.reaction?.weight||0)*(1-weight);
+  const feature=key=>(tone?.[key]||0)*weight+(silent?.[key]||0)*reaction;
   return {
-    jaw,round:cue?.round??jaw*.4,smile:(tone?.smile||0)*weight,
-    innerBrow:(tone?.inner||0)*weight,outerBrow:(tone?.outer||0)*weight,
-    eyeOpen:(1-blink)*(1+(tone?.lid||0)*weight),
-    roll:(tone?.tilt||0)*weight*(.7+.3*accent),
+    jaw,round:cue?.round??jaw*.4,smile:feature('smile'),
+    innerBrow:feature('inner'),outerBrow:feature('outer'),
+    eyeOpen:(1-blink)*(1+feature('lid')),
+    roll:feature('tilt')*(.7+.3*accent),
     nod:accent*(cue?.listening?.065:cue?.tone==='question'?-.055:.035),
     gesture:cue&&!cue.listening?accent:0
   };
@@ -193,7 +214,8 @@ function storyActorPose(actor,time) {
   const phase=track?.phase??cycle*Math.PI*2;
   const relaxed=style==='walk'||style==='child'||style==='escort';
   const rest=(1-weight)*(['idle','walk','talk','wave'].includes(action)&&relaxed?1:0);
-  const breath=Math.sin(time*(1.30+personality*.37)+offset)*.006;
+  const winded=actor.id==='scout'?filmContactWeight(time,34.8,40.6,.7):0;
+  const breath=Math.sin(time*(1.30+personality*.37)+offset)*.006+Math.sin(time*5.8)*.033*winded;
   const settling=storyMotionDrift(identity,time,4.4+personality*2.4,'weight')*.026*rest;
   const transfer=Math.sin(phase)*weight;
   // A little lag in the free arms keeps the torso from moving like a single
@@ -220,7 +242,11 @@ function storyActorPose(actor,time) {
     }
     feet.push([backward?-x:x,(side?1:-1)*(movement?gait.width:storyRestWidth(actor.role)),z]);
   }
-  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0)+settling;
+  const brace=actor.support?.weight||0;
+  const supportSide=actor.handSide===0?-1:1;
+  // The patient shifts towards the helper. The helper sinks into the load.
+  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0)+settling+brace*supportSide*(actor.support?.patient?.077:.035);
+  hipHeight-=brace*(actor.support?.patient?.052:.037);
   if(movement){
     // Let the hips settle into a long contact instead of stretching the shin.
     for(let side=0;side<2;side++){
@@ -246,6 +272,13 @@ function storyActorPose(actor,time) {
     hipHeight-=crouch*.52;lean+=crouch*.26;dip+=crouch*.08;
   }
   if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
+  if(actor.effort){
+    hipHeight=Math.min(hipHeight,.96-actor.effort.crouch);
+    lean+=actor.effort.lean;
+    if(!movement){feet[0][0]-=.09;feet[1][0]+=.11;}
+  }
+  lean+=winded*.14;
+  dip+=winded*.048;
   const atEase=!movement&&['idle','talk','point'].includes(action);
   if(atEase)lean+=expression.gesture*(actor.performance?.tone==='question'?.052:.034);
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
@@ -306,6 +339,10 @@ function storyActorPose(actor,time) {
   }
   // The injured arm remains protected when a limp comes to rest; otherwise
   // ending the walking cue would make it drop abruptly before the next pose.
+  if(winded){
+    hands[0]=storyActorMix(hands[0],[lean+.24,-.19,hipHeight-.02],winded);
+    hands[1]=storyActorMix(hands[1],[lean+.12,.11,shoulderZ-.17],winded);
+  }
   if(style==='limp')hands[0]=[lean+.15,-.17,hipHeight+.31];
   const gesture=Math.sin(age*(1.8+personality*.4)+offset);
   if(action==='talk'||actor.speaking){
@@ -321,6 +358,11 @@ function storyActorPose(actor,time) {
   if(action==='point'){
     const extend=storyActorEase((age-.10)/.38),settle=storyActorEase((age-.54)/.32);
     hands[0]=storyActorMix([lean+.15,-.30,hipHeight+.31],[lean+.65,-.29,shoulderZ+.07-settle*.06],extend);
+    if(Array.isArray(actor.lookAt)){
+      const toward=storyLocalMark(actor,actor.lookAt).map((v,i)=>v-shoulders[0][i]);
+      const aim=storyActorAdd(shoulders[0],storyActorScale(storyActorUnit(toward),.62));
+      hands[0]=storyActorMix(hands[0],aim,extend);
+    }
     hands[1]=[lean+.08,.32,hipHeight+.17];
   }
   if(action==='wave'){
@@ -381,24 +423,81 @@ function storyActorPose(actor,time) {
   const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,headYaw,eyeAim,expression,workLift,movement,running,phase,weight,action,age,offset};
   if(actor.previousAction&&actor.previousAction!==action&&age<.28){
     const previous=storyActorPose({...actor,action:actor.previousAction,
-      actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null,handTarget:null},time);
+      actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null,handTarget:null,contacts:null,
+      moving:actor.previousMoving??movement,handWith:actor.previousHandWith,heldItem:actor.previousHeldItem},time);
     const blend=storyActorEase(age/.28);
     result.hip=storyActorMix(previous.hip,result.hip,blend);
     for(const key of ['feet','shoulders','hands'])result[key]=result[key].map((p,i)=>storyActorMix(previous[key][i],p,blend));
     for(const key of ['lean','shoulderZ','headPitch','headYaw'])result[key]=previous[key]+(result[key]-previous[key])*blend;
   }
+  if(actor.contacts)storyReachPosture(actor,result);
   storyActorHoldHands(actor,result,time);
+  for(const [side,contact] of (actor.contacts||[]).entries()){
+    if(contact)storyActorContact(actor,result,side,contact);
+  }
   return result;
 }
 
+// The high detail thumb uses this same tip in sculptHand. Solve back from
+// the chipped rim to the palm, then limit the reach to the two arm bones.
+function storyContactFinger(arm,shape,size=1){
+  const [along,across,depth]=shape==='thumb'?[.038,.042,.035]:[0,0,0];
+  return arm.forward.map((v,i)=>size*(v*along+arm.thumb[i]*across+arm.palm[i]*depth));
+}
+function storyLocalMark(actor,point){
+  const scale=actor.scale||1,c=Math.cos(actor.heading),s=Math.sin(actor.heading);
+  const dx=point[0]-actor.x,dy=point[1]-actor.y;
+  return [(dx*c+dy*s)/scale,(-dx*s+dy*c)/scale,(point[2]-(actor.z||0))/scale];
+}
+// Bend at the knees and lean from the waist before extending an arm. The
+// largest reach dictates a shared torso shift, leaving both soles planted.
+function storyReachPosture(actor,pose){
+  const targets=actor.contacts.map(contact=>contact&&storyLocalMark(actor,contact.point));
+  let shift=[0,0,0];
+  for(let pass=0;pass<3;pass++){
+    let largest=0,adjust=null;
+    for(let side=0;side<2;side++){
+      if(!targets[side])continue;
+      const delta=targets[side].map((v,i)=>v-pose.shoulders[side][i]-shift[i]);
+      const length=Math.hypot(...delta),excess=(length-.653)*actor.contacts[side].weight;
+      if(excess<=largest)continue;
+      largest=excess;adjust=storyActorScale(delta,excess/length);
+    }
+    if(!adjust)break;
+    shift=storyActorAdd(shift,adjust);
+    shift[0]=storyActorClamp(shift[0],-.14,.31);
+    shift[1]=storyActorClamp(shift[1],-.23,.23);
+    shift[2]=storyActorClamp(shift[2],-.32,.08);
+  }
+  pose.lean+=shift[0];pose.hip[1]+=shift[1];pose.hip[2]+=shift[2];pose.shoulderZ+=shift[2];
+  for(let side=0;side<2;side++){
+    pose.shoulders[side]=storyActorAdd(pose.shoulders[side],shift);
+    pose.hands[side]=storyActorAdd(pose.hands[side],shift);
+  }
+}
+function storyActorContact(actor,pose,side,{point,weight,shape}){
+  const mark=storyLocalMark(actor,point);
+  let palm=mark;
+  if(shape==='thumb'){
+    for(let pass=0;pass<3;pass++){
+      const arm=storyActorArm(pose.shoulders[side],palm,side);
+      const tip=storyContactFinger(arm,shape,actor.role==='child'?.86:1);
+      palm=mark.map((v,i)=>v-tip[i]);
+    }
+  }
+  const contact=storyActorReach(pose.shoulders[side],palm);
+  pose.hands[side]=storyActorMix(pose.hands[side],contact,weight);
+}
+
 // The same bag sits on the ground and in the actor's hands across each handoff.
-function drawStorySupplyBag(mesh,center,scale=1) {
+function drawStorySupplyBag(mesh,center,scale=1,open=0) {
   const [x,y,z]=center,at=h=>[x,y,z+h*scale];
-  const sections=[[-.30,.13],[-.22,.25],[.01,.29],[.22,.21],[.27,.075],[.34,.10]];
+  const sections=[[-.30,.13],[-.22,.25],[.01,.29],[.22,.21],[.27,.075+.082*open],[.34,.10+.084*open]];
   for(let i=1;i<sections.length;i++){
     const [a,r]=sections[i-1],[b,s]=sections[i];
     mesh.cylinder(at(a),at(b),r*scale,i===4?'#94704c':'#cdb183',7,s*scale);
   }
+  if(open>.02)mesh.cylinder(at(.342),at(.347),.159*open*scale,'#dfc38a',7);
 }
 
 function storyGearPose(actor,pose) {
@@ -421,6 +520,29 @@ function storyGearPose(actor,pose) {
     center:storyActorAdd(grip,storyActorScale(normal,.065+.055*shield)),normal};
 }
 
+// Bind the roll to the actual posed forearm once, before camera culling.
+function storyTreatmentFrame(frame){
+  if(!frame.props||frame.time<227.6||frame.time>=237.4)return frame;
+  const patient=frame.actors.find(a=>a.id==='woundedEnemy');
+  const original=frame.actors.find(a=>a.treating);
+  if(!patient||!original)return frame;
+  const medic={...original,contacts:[null,null]},time=frame.time;
+  const pose=storyActorPose(patient,time),arm=storyActorArm(pose.shoulders[0],pose.hands[0],0);
+  const progress=patient.wrap,angle=progress*Math.PI*5;
+  const onArm=(along,radius,turn)=>{
+    const axis=storyActorMix(arm.elbow,arm.wrist,along);
+    const local=axis.map((v,i)=>v+radius*(arm.palm[i]*Math.cos(turn)+arm.thumb[i]*Math.sin(turn)));
+    return filmActorMark(patient,...local);
+  };
+  const roll={...frame.props.find(p=>p.id==='bandage-roll')};
+  const wound=onArm(.27+.52*progress,.083+.088*roll.remaining,angle);
+  const lift=filmPhase(time,230.95,FILM_WRAP_START)*(1-filmPhase(time,236.45,237.16));
+  roll.point=filmVector(roll.point,wound,lift);
+  filmHand(medic,1,onArm(.83,.071,Math.PI),filmContactWeight(time,227.8,237.1));
+  filmHand(medic,0,onArm(.47,.08,0),filmContactWeight(time,228.1,230.5),'touch');
+  filmHand(medic,0,filmOffset(roll.point,[0,-.052,.019]),filmContactWeight(time,230.35,237.29));
+  return {...frame,actors:frame.actors.map(a=>a===original?medic:a),props:frame.props.map(p=>p.id===roll.id?roll:p)};
+}
 function drawStoryActors(mesh,actors,time=0,cast=actors) {
   if(!mesh||!Array.isArray(actors))return;
   const partners=new Map(cast.map(actor=>[actor.id,actor]));
@@ -580,9 +702,11 @@ function drawStoryActor(mesh,actor,time) {
     }
     face(previous,skin);
     const pointing=pose.action==='point'&&side===0;
-    const gripping=actor.heldItem||actor.handTarget||['pull','carry','work','attack','shield'].includes(pose.action)||
+    const touch=actor.contacts?.[side],tapping=pose.action==='tap'&&side===0;
+    const gripping=touch||actor.heldItem||actor.handTarget||['pull','carry','work','attack','shield'].includes(pose.action)||
       (side===1&&role==='king')||(side===1&&role==='archer');
-    const curl=gripping?.90:.34;
+    const tapWeight=tapping?Math.max(...FILM_BOWL_KNOCKS.map(at=>storyActorEase(1-Math.abs(time-at)/.24))):0;
+    const curl=tapping?.88+.48*tapWeight:gripping?.90+.34*(actor.gripPressure||0):.34;
     for(let finger=0;finger<(detail?4:3);finger++){
       const across=detail?-.028+finger*.018:-.026+finger*.026;
       const index=finger===(detail?3:2),extended=pointing&&index;
@@ -597,7 +721,8 @@ function drawStoryActor(mesh,actor,time) {
     }
     // The thumb starts on the side of the palm and folds towards the fingers.
     // Its joints never turn back through the wrist or point out of the hand.
-    const base=at(-.018,.031,.002),knuckle=at(.006,.058,.009),tip=at(gripping?.038:.032,gripping?.042:.061,gripping?.035:.022);
+    const base=at(-.018,.031,.002),knuckle=at(.006,.058,.009);
+    const tip=gripping?storyActorAdd(hand,storyContactFinger(arm,'thumb',size)):at(.032,.061,.022);
     tube(base,knuckle,.016*size,skin,.014*size,4);
     tube(knuckle,tip,.014*size,skin,.010*size,4);
   }
@@ -876,15 +1001,20 @@ function drawStoryActor(mesh,actor,time) {
     }
   }
   function drawCargo(){
+    if(actor.cargoProp)return;
     if(actor.heldItem==='sack')drawStorySupplyBag(mesh,point(pose.cargo),scale);
     if(actor.heldItem==='box')box(pose.cargo,[.44,.53,.44],'#ab8559');
   }
   function drawBandage(simple){
     const {elbow,wrist,thumb,palm}=storyActorArm(shoulders[0],hands[0],0,pose.running);
     const wrap=t=>storyActorMix(elbow,wrist,t);
-    tube(wrap(.27),wrap(.79),.085,'#f4e5c8',.074,simple?4:8);
+    const progress=actor.wrap??1;
+    if(progress<=0)return;
+    const edge=.27+.52*progress;
+    tube(wrap(.27),wrap(edge),.085,'#f4e5c8',.085-.011*progress,simple?4:8);
     if(simple)return;
-    for(const t of [.35,.51,.67])tube(wrap(t),wrap(t+.053),.088-t*.013,'#cbbba1',.087-t*.013,8);
+    for(const t of [.35,.51,.67])if(t<edge)tube(wrap(t),wrap(Math.min(t+.053,edge)),.088-t*.013,'#cbbba1',.087-t*.013,8);
+    if(progress<.985)return;
     const knot=storyActorAdd(wrap(.53),storyActorScale(thumb,.078));
     const end=storyActorAdd(knot,storyActorScale(palm,.055));end[2]-=.065;
     panel([knot,storyActorAdd(knot,storyActorScale(palm,.032)),end],'#e8d8b9');

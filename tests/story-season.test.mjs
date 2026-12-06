@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-season'])
+for(const file of ['story-gait','story-props','story-film','story-season'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const {STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS}=
   vm.runInContext('({STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS})',context);

@@ -8,7 +8,7 @@ const clock=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).p
 // as the offline movie, so a revision never leaves an older script in the build.
 export async function exportScreenplay(gameRoot,outputDirectory){
   const context=vm.createContext({});
-  for(const name of ['story-gait','story-film','story-season']){
+  for(const name of ['story-gait','story-props','story-film','story-season']){
     const path=join(gameRoot,'js',name+'.js');
     vm.runInContext(await readFile(path,'utf8'),context,{filename:path});
   }

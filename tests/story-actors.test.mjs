@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-heads','story-villagers','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+for(const file of ['story-gait','story-props','story-film','story-heads','story-villagers','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 vm.runInContext('globalThis.actorTest={storyActorPose,drawStoryActors};',context);
 const {storyActorPose,drawStoryActors}=context.actorTest;
 
@@ -345,7 +345,7 @@ test('the lifting hands meet the bag and kit moves continuously between its atta
 test('villagers retain identity when seeking, with recognisable workwear at both detail levels',()=>{
   const film=new context.CinematicStory();
   const residents=film.sample(6).actors.filter(actor=>actor.villager);
-  assert.equal(residents.length,34);
+  assert.equal(residents.length,38);
   assert.equal(new Set(residents.map(a=>a.villager.trade)).size,8);
   assert.equal(new Set(residents.map(a=>a.villager.age)).size,3);
   film.seek(310);film.seek(5);
@@ -400,5 +400,25 @@ test('each of Mali’s three taps reaches the saved bowl rim and lifts between s
     assert.ok(Math.abs(Math.hypot(x-bowl.x,y-bowl.y)-bowl.radius)<.005);
     assert.ok(Math.abs(z-bowl.base-bowl.height)<.022);
     assert.ok(hand(at-.22)[2]-z>.09);
+  }
+});
+
+test('the visible palms, thumb and dressing reach their authored contact points',()=>{
+  const film=new context.CinematicStory();
+  for(const [time,id,side] of [[50.92,'store-guard',1],[60.6,'market-cook',0],[143.9,'commander',1],
+    [217.22,'engineer',0],[217.22,'scout',0],[234.8,'medic',0],[285,'child',0]]){
+    const frame=context.storyTreatmentFrame(film.sample(time));
+    const person=frame.actors.find(a=>a.id===id),contact=person.contacts[side];
+    assert.equal(contact.weight,1);
+    const pose=storyActorPose(person,time);
+    if(person.gear)context.storyGearPose(person,pose);
+    let point=pose.hands[side];
+    if(contact.shape==='thumb'){
+      const arm=context.storyActorArm(pose.shoulders[side],point,side);
+      const tip=context.storyContactFinger(arm,'thumb',.86);
+      point=point.map((v,i)=>v+tip[i]);
+    }
+    const world=worldPoint(person,point);
+    assert.ok(Math.hypot(...world.map((v,i)=>v-contact.point[i]))<.006,`${id} misses the contact at ${time}`);
   }
 });
