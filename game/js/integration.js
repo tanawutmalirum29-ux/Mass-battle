@@ -280,6 +280,7 @@ function register() {
   if (!legacyStudio) {
     sdk.register({
       canvas, ...audioRegistration(),
+      voice:{read:storyVoiceStudioRead,apply:storyVoiceStudioApply},
       recording: { prepareRestart: recordingPrepare, launch: recordingLaunch, onCaptureStart(ctx) { if(typeof storyVideoCaptureStart==='function')storyVideoCaptureStart(ctx); } },
       scene: {
         setHostedUI(enabled) {

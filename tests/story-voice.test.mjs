@@ -27,3 +27,16 @@ test('audio is routed into capture mix and stopped on pause or seek',()=>{
   track.tick(story,lines[0].start,true,1,ctx,mix);assert.equal(starts,1);
   track.tick(story,lines[0].start,false,1,ctx,mix);assert.equal(stops,1);
 });
+
+test('director script covers every real line and all twelve episodes; stable cast and explicit emotional beats',()=>{
+  const result=vm.runInContext('[STORY_FILM,...PLANNED_EPISODES].map(s=>({script:storyVoiceScript(s),count:storyVoiceLines(s).length}))',context);
+  assert.equal(result.length,12);
+  for(const {script,count} of result){
+    assert.equal(script.lines.length,count);
+    assert.ok(script.lines.every(l=>l.actor&&l.delivery&&l.direction&&l.text&&l.end>l.start));
+  }
+  const lines=result[0].script.lines;
+  assert.equal(lines.find(l=>l.start===23).delivery,'concern');
+  assert.equal(lines.find(l=>l.start===322).delivery,'wonder');
+  assert.ok(lines.filter(l=>l.actor==='มะลิ').every(l=>l.voice==='leda'));
+});
