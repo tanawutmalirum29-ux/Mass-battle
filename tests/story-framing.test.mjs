@@ -104,6 +104,21 @@ test('the queen clears the line of sight to the cook and the sack throughout del
   }
 });
 
+test('the kitchen arrival and rice pour have room in landscape and portrait',()=>{
+  for(const t of [54.05,54.5,55,56,57,58,59.4,60.43]){
+    const frame=api.filmFrameAt(t),props=frame.props;
+    const marks=frame.actors.filter(a=>['market-cook','store-guard'].includes(a.id))
+      .map(a=>[a.id,[a.x,a.y,a.z+1.65*(a.scale||1)]]);
+    marks.push(['sack',props.find(p=>p.id==='store-guard-cargo').point]);
+    if(t===60.43)marks.push(['rice',props.find(p=>p.id==='kitchen-grain').point]);
+    for(const aspect of [16/9,9/16])for(const [name,point] of marks) {
+      const p=project(point,frame.camera,aspect);
+      assert.ok(p.depth>.12&&p.x>.12&&p.x<.86&&p.y>.12&&p.y<.78,
+        `${name} at ${t} must clear the picture edge in ${aspect}: ${p.x}, ${p.y}`);
+    }
+  }
+});
+
 test('the escorted patient, joined hands and soles stay above subtitles in both export orientations',()=>{
   for(const time of times) {
     const frame=api.filmFrameAt(time);
