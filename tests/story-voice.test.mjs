@@ -40,3 +40,17 @@ test('director script covers every real line and all twelve episodes; stable cas
   assert.equal(lines.find(l=>l.start===322).delivery,'wonder');
   assert.ok(lines.filter(l=>l.actor==='มะลิ').every(l=>l.voice==='leda'));
 });
+
+test('speech spelling is separate from authored Thai subtitles and exact cue keys',()=>{
+  const cues=vm.runInContext('storyVoiceScript(STORY_FILM).lines',context);
+  const axle=cues.find(l=>l.start===36),name=cues.find(l=>l.start===40);
+  assert.equal(axle.text,'ล้อจมถึงเพลา ข้าเห็นเด็กอยู่บนเกวียน');
+  assert.equal(axle.speechText,'ล้อจมถึงแกนล้อ ข้าเห็นเด็กอยู่บนเกวียน');
+  assert.equal(name.text,'เปิดไว้ ศรัณย์ ไปรับสองคนนั้นมา');
+  assert.equal(name.speechText,'เปิดไว้ สะรัน ไปรับสองคนนั้นมา');
+  assert.equal(vm.runInContext("storySpeechText('ถึงเพลาแล้ว')",context),'ถึงเพลาแล้ว');
+  const p=pack();p.lines=[{start:axle.start,end:axle.end,speaker:axle.speaker,text:axle.text,sampleRate:24000,pcm:'AAAAAA=='}];
+  assert.equal(parse(p,story).clips[0].text,axle.text);
+  p.lines[0].text=axle.speechText;assert.throws(()=>parse(p,story));
+  assert.ok(vm.runInContext('[STORY_FILM,...PLANNED_EPISODES].every(s=>storyVoiceLines(s).every(l=>typeof l.speechText==="string"&&l.speechText.length>0))',context));
+});

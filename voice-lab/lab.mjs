@@ -115,7 +115,7 @@ async function makePack(episode,onProgress=()=>{}){
   const lines=[];let bytes=0;
   for(const cue of episode.lines){
     if(cancel)break;
-    const speaker=casting(cue.name),audio=await synthesize(cue.text,speaker);
+    const speaker=casting(cue.name),audio=await synthesize(cue.speechText??cue.text,speaker);
     const pcm=base64(pcm16(audio.samples));bytes+=pcm.length;if(bytes>32*1024*1024)throw Error('ชุดเสียงใหญ่เกินขีดจำกัด');
     lines.push({start:cue.start,end:cue.end,speaker:cue.speaker,text:cue.text,voice:speaker,sampleRate:24000,pcm});
     onProgress(lines.length,episode.lines.length,audio.seconds>cue.end-cue.start);
