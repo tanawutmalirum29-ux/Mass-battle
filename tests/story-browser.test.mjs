@@ -619,17 +619,49 @@ test('recording shots 1–10 holds Pim and the bed when the last tick crosses 1:
   assert.deepEqual(result,[61,10,'medic',10,'medic',65.999,true,false]);
 });
 
+test('a fresh capture of shots 1–10 restarts at zero even after an earlier take advanced 11 seconds, and estimates wall time', {timeout:35000},async t=>{
+  const page=await open(t,{sdk:true});
+  const result=await page.evaluate(()=>{
+    const recording=filmRegistration.recording;
+    storyVideoSetSelection('1-10');
+    const estimates=[.5,1,2].map(rate=>{speed=rate;return [storyVideoEstimatedSeconds(),storyVideoSummary()];});
+    speed=1;
+    recording.prepareRestart();recording.launch();
+    recording.onCaptureStart({requestStop:()=>true});
+    updateStoryLoop(1000,.1,11);
+    const stale=storyPlayer.film.time;
+    // The preceding Studio take was manually stopped, with no game callback.
+    // Current-scene mode can start the next encoder without launch().
+    let stops=0;
+    recording.onCaptureStart({requestStop:()=>{stops++;return true;}});
+    const fresh=storyPlayer.film.time;
+    updateStoryLoop(2000,.1,55);
+    const at55={time:storyPlayer.film.time,done:storyVideo.done,running};
+    updateStoryLoop(3000,.1,11.1);
+    updateStoryLoop(3300,.1,.1);
+    return {estimates,stale,fresh,at55,done:storyVideo.done,stops,last:storyPlayer.film.time};
+  });
+  assert.deepEqual(result.estimates.map(x=>x[0]),[132,66,33]);
+  assert.match(result.estimates[0][1],/2:12/);
+  assert.match(result.estimates[1][1],/1:06/);
+  assert.match(result.estimates[2][1],/0:33/);
+  assert.equal(result.stale,11);
+  assert.equal(result.fresh,0);
+  assert.deepEqual(result.at55,{time:55,done:false,running:true});
+  assert.equal(result.done,true);assert.equal(result.stops,1);assert.equal(result.last,65.999);
+});
+
 test('standalone shot-video button downloads a decodable clip and preserves shared audio and canvas', {timeout:35000}, async t=>{
   const page=await open(t,{noGL:true});
   if(!await page.evaluate(()=>typeof MediaRecorder!=='undefined'&&typeof canvas.captureStream==='function'))return t.skip('MediaRecorder unavailable');
-  await page.evaluate(()=>{setResolution('1280x720');chooseStoryScene(1);window.videoCanvas=canvas;window.videoAudio=battleAudio.capture?.stream;});
+  await page.evaluate(()=>{setResolution('1280x720');chooseStoryScene(1);speed=2;updateStoryControls();window.videoCanvas=canvas;window.videoAudio=battleAudio.capture?.stream;});
   const download=page.waitForEvent('download',{timeout:20000});
   assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัดฉากนี้');
   await page.locator('#storyVideoOpen').click();
   assert.equal(await page.locator('#storyVideoDialog').isVisible(),false,'One tap starts recording without a dialog');
   await page.waitForFunction(()=>storyVideo.local?.recorder.state==='recording'&&running);
-  await page.waitForTimeout(600);
-  await page.evaluate(()=>updateStoryLoop(performance.now(),.1,10000));
+  // Let the encoder run for the real 8 story seconds / 2x = 4 seconds.
+  // Do not fake completion by jumping the movie clock ahead.
   const clip=await download;
   assert.match(clip.suggestedFilename(),/^gate-of-dawn-ep1-shots-2\.(mp4|webm)$/);
   const bytes=await readFile(await clip.path());assert.ok(bytes.length>1000);
@@ -645,11 +677,20 @@ test('standalone shot-video button downloads a decodable clip and preserves shar
         video.requestVideoFrameCallback(()=>{clearTimeout(timer);resolve();});
         video.src=url;video.play().catch(error=>{clearTimeout(timer);reject(error);});
       });
-      video.pause();
-      return {width:video.videoWidth,height:video.videoHeight,canvas:window.videoCanvas===canvas,audio:window.videoAudio===battleAudio.capture?.stream,live:window.videoAudio?.getAudioTracks().every(track=>track.readyState==='live')??true,stopped:!running&&!storyVideo.local};
+      // MediaRecorder WebM can initially report an infinite duration.
+      // Play to the end so this also checks the actual exported media clock.
+      video.playbackRate=4;
+      if(!video.ended)await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Selected video did not reach its end')),10000);
+        video.onended=()=>{clearTimeout(timer);resolve();};
+        video.onerror=()=>{clearTimeout(timer);reject(Error('Selected video playback failed'));};
+      });
+      return {width:video.videoWidth,height:video.videoHeight,canvas:window.videoCanvas===canvas,audio:window.videoAudio===battleAudio.capture?.stream,live:window.videoAudio?.getAudioTracks().every(track=>track.readyState==='live')??true,stopped:!running&&!storyVideo.local,seconds:video.currentTime};
     }finally{video.pause();video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url);}
   },{encoded:bytes.toString('base64'),mime});
-  assert.deepEqual(result,{width:1280,height:720,canvas:true,audio:true,live:true,stopped:true});
+  const {seconds,...capture}=result;
+  assert.deepEqual(capture,{width:1280,height:720,canvas:true,audio:true,live:true,stopped:true});
+  assert.ok(seconds>=3.5&&seconds<=6,`Expected a roughly four-second video, got ${seconds}s`);
   assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัดฉากนี้','One-shot take must not leave a stale selection');
   assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[]);
 });
@@ -671,7 +712,7 @@ test('shot selection accepts a compact range, updates instantly, and clearing re
   await page.locator('#storyVideoClose').click();
   assert.deepEqual(await page.evaluate(()=>({enabled:storyVideo.enabled,selected:storyVideoIndices()})),{enabled:false,selected:[]});
   const controls=await page.evaluate(()=>{window.SimVerse.version=10;refreshStudioControls();const controls=filmRegistration.scene.controls.filter(c=>c.id.startsWith('shotVideo'));const input=controls.find(c=>c.id==='shotVideoSelection');input.apply('2,4-6');return {ids:controls.map(c=>c.id),value:input.read(),selected:storyVideoIndices(),enabled:storyVideo.enabled};});
-  assert.deepEqual(controls,{ids:['shotVideoOnly','shotVideoToggle','shotVideoSelection','shotVideoClear'],value:'2,4-6',selected:[1,3,4,5],enabled:true});
+  assert.deepEqual(controls,{ids:['shotVideoOnly','shotVideoToggle','shotVideoSelection','shotVideoSummary','shotVideoClear'],value:'2,4-6',selected:[1,3,4,5],enabled:true});
 });
 
 
