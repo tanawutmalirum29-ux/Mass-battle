@@ -75,8 +75,8 @@ test('room dialogue and the patient exit remain visible through physical archite
     {start:35,end:40,ids:['scout']},
     {start:40,end:46,ids:['king','commander','scout']},
     {start:46,end:49.25,ids:['queen','granary-keeper']},
-    {start:62,end:66.5,ids:['medic','ward-orderly']},
-    {start:66.5,end:70,ids:['queen']},
+    {start:61,end:66,ids:['medic','ward-orderly']},
+    {start:66,end:70,ids:['queen']},
     {start:109,end:120,ids:['scout']},
     {start:228,end:243,ids:['woundedEnemy','medic','queen']}
   ];

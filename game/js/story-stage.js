@@ -104,7 +104,7 @@ function storyStageFloorPieces(layers,{coplanarOnly=false}={}) {
   for(const layer of ordered) {
     let pieces=[layer];
     for(const cover of above) {
-      if(coplanarOnly&&cover.z!==layer.z)continue;
+      if(coplanarOnly&&!cover.opening&&cover.z!==layer.z)continue;
       if(cover.x1<=layer.x0||cover.x0>=layer.x1||cover.y1<=layer.y0||cover.y0>=layer.y1)continue;
       const next=[];
       for(const piece of pieces) {
@@ -121,7 +121,8 @@ function storyStageFloorPieces(layers,{coplanarOnly=false}={}) {
       pieces=next;
       if(!pieces.length)break;
     }
-    above.push(layer);exposed.push(...pieces);
+    above.push(layer);
+    if(!layer.opening)exposed.push(...pieces);
   }
   return exposed;
 }
@@ -258,7 +259,7 @@ function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false,tilt=0) {
     const a=i*2*Math.PI/count,dx=r*radius*Math.cos(a),dz=h*height;
     return [x+dx*Math.cos(tilt)+dz*Math.sin(tilt),y+r*radius*Math.sin(a),z+dz*Math.cos(tilt)-dx*Math.sin(tilt)];
   };
-  const lip=i=>chipped&&Math.cos(i*2*Math.PI/count-FILM_CHIP_ANGLE)>.999?.64:1;
+  const lip=i=>chipped&&Math.cos(i*2*Math.PI/count-FILM_CHIP_ANGLE)>.999?FILM_CHIP_LIP:1;
   for(let i=0;i<count;i++) {
     const j=i+1,a=lip(i),b=lip(j);
     mesh.quad(ring(i,.45,0),ring(j,.45,0),ring(j,1,b),ring(i,1,a),glaze);
@@ -566,6 +567,31 @@ function storyStageOuterDistricts(mesh) {
   storyStageRoof(mesh,68,43,15.7,6,6,3,'#607c73','#4c6b65');
 }
 
+// Cut through both the road and its underlying grass. The rut stays on the
+// road after the wheel rolls out, including on a direct seek to the rescue.
+function drawStoryWheelRut(mesh,floors) {
+  const x=FILM_CART_STOP[0]-1.20,y=FILM_CART_STOP[1]+1.15;
+  const road=.025,halfWidth=.78;
+  floors.push({x0:x-halfWidth,x1:x+halfWidth,y0:y-1.68,y1:y+2.0,z:road,opening:true});
+  const rows=[[-1.68,0,0],[-1.29,.36,.08],[-.62,.50,.14],[.10,.54,.13],
+    [.88,.47,.10],[1.56,.27,.06],[2.0,0,0]];
+  let previous;
+  for(const [along,width,bank] of rows){
+    const point=(side,height)=>[x+side,y+along,height],bend=.055*Math.sin(along*3)*width;
+    const water=bank?-.095:road;
+    const row=[point(-halfWidth,road),point(bend-width*1.23,road),point(bend-width,road+bank),
+      point(bend-width*.54,water),point(bend+width*.49,water),point(bend+width*.92,road+bank*.73),
+      point(bend+width*1.21,road),point(halfWidth,road)];
+    if(previous){
+      const colours=['#b6a88b','#a28b69','#785f45','#605f52','#80694c','#a88d69','#b6a88b'];
+      for(let i=0;i<colours.length;i++)mesh.quad(previous[i],previous[i+1],row[i+1],row[i],colours[i]);
+    }
+    previous=row;
+  }
+  for(const [dx,dy,r] of [[-.57,-.58,.12],[.49,-.29,.09],[-.61,.26,.085],[.53,.80,.11],[-.44,1.22,.07]]){
+    mesh.ellipsoid(x+dx,y+dy,.06,r,r*1.45,r*.62,'#917855',7);
+  }
+}
 function buildStorySet(mesh,{partitionFloors=true}={}) {
   const grass='#738360',stone='#b9b49c';
   // The river bed stays below the entire landscape. All walkable surfaces are
@@ -706,11 +732,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   mesh.box(.02,-83.48,.03,1.02,.62,.86,'#826342');
   mesh.cylinder([.46,-83.39,.04],[.46,-83.39,.56],.29,'#795f47',8);
   storyStageBowl(mesh,.46,-83.39,.55,.32,.37,'#4c5754');
-  // Raised banks and a dark wet channel surround the trapped near wheel.
-  for(const side of [-1,1]){
-    mesh.ellipsoid(-1.2+side*.26,-61.85,.09,.12,.94,.13,'#896e50',8);
-  }
-  mesh.ellipsoid(-1.20,-61.85,.044,.23,.96,.028,'#695a43',9);
+  drawStoryWheelRut(mesh,floorLayers);
   mesh.ellipsoid(2.22,-45.65,.045,.26,.38,.16,'#958878',7);
   for(let k=0;k<9;k++) {
     const a=k*Math.PI*2/9;
@@ -817,8 +839,10 @@ function drawStoryCart(mesh,cart,time) {
   box(0,0,.64,3.2,1.8,.23,'#926c45');
   for(let n=-2;n<=2;n++)box(n*.59,0,.89,.06,1.76,.035,'#614d36');
   for(const side of [-1,1]) {
-    for(let h=1;h<1.65;h+=.22)box(0,side*.93,h,3.45,.09,.15,'#b08a54');
-    for(const a of [-1.56,1.56])box(a,side*.93,.7,.14,.14,1,'#785637');
+    // Leave the boarding steps open beside the family cart's front seat.
+    const front=side<0&&cart.sink!==undefined?.85:1.725;
+    for(let h=1;h<1.65;h+=.22)box((front-1.725)/2,side*.93,h,front+1.725,.09,.15,'#b08a54');
+    for(const a of [-1.56,front-.165])box(a,side*.93,.7,.14,.14,1,'#785637');
     mesh.cylinder(p(-1.15,side*1.07,.58),p(1.1,side*1.07,.58),.055,'#715238',5);
   }
   for(const a of [-1.15,1.15]) {
@@ -826,7 +850,7 @@ function drawStoryCart(mesh,cart,time) {
     for(const side of [-1,1]) {
       const depression=a>0&&side>0?sink:0;
       const wheelH=.59-depression,q=p(a,side*1.2,wheelH);
-      const axis=[-s*.15,c*.15,-depression*.21];
+      const axis=[-s*.15,c*.15,-depression*.15/2.4];
       mesh.cylinder(q.map((v,i)=>v-axis[i]),q.map((v,i)=>v+axis[i]),.59,'#625c4c',12);
       mesh.cylinder(q.map((v,i)=>v-axis[i]*1.08),q.map((v,i)=>v+axis[i]*1.08),.47,'#aa8553',12);
       const spin=Number.isFinite(cart.travel)?cart.travel/.59:((cart.y+63)/.59);
@@ -839,6 +863,10 @@ function drawStoryCart(mesh,cart,time) {
   }
   for(const side of [-1,1])mesh.cylinder(p(1.4,side*.58,.85),p(3.2,side*.58,.65),.075,'#8c6a44',6);
   if(cart.sink!==undefined){
+    const seat=FILM_CART_SEAT;
+    for(const side of [-.24,.24])box(seat.forward,seat.side+side,seat.deck,.25,.08,seat.top-seat.deck,'#775335');
+    box(seat.forward,seat.side,seat.top-.08,.45,.74,.08,'#bc965f');
+    box(1.39,-1.08,.58,.62,.36,.06,'#a3835a');
     box(1.30,-1.48,.36,.72,.43,.06,'#9c7b52');
     box(1.45,-1.63,.17,.60,.35,.06,'#896943');
     box(-1.63,0,.87, .13,1.78,.10,'#9d794b');

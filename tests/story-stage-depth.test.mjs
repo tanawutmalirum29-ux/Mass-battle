@@ -52,8 +52,12 @@ test('floor partitioning conserves coverage, removes buried layers and resolves 
 
 test('the software painter retains the same exposed materials without fragmented flat-fog seams',()=>{
   const sourceFloors=api.buildStorySet({quad(){},tri(){},box(){},cylinder(){},ellipsoid(){}},{partitionFloors:false});
-  assert.ok(sourceFloors.length<600,'the painter uses the original broad polygons, not thousands of fog strips');
-  assert.equal(sourceFloors.filter(f=>f.z===0).length,2,'both broad grass planes remain continuous');
+  assert.ok(sourceFloors.length<610,'the painter uses the original broad polygons, not thousands of fog strips');
+  assert.equal(sourceFloors.filter(f=>f.z===0).length,5,'the southern grass needs only four strips around the rut');
+  for(const surfaces of [floors,sourceFloors]){
+    assert.ok(!surfaces.some(r=>r.x0 < -1.2 && r.x1 > -1.2 && r.y0 < -61.85 && r.y1 > -61.85),
+      'neither the road nor the underlying grass may fill the wheel rut');
+  }
   for(let i=0;i<sourceFloors.length;i++)for(let j=i+1;j<sourceFloors.length;j++) {
     const a=sourceFloors[i],b=sourceFloors[j];
     if(a.z!==b.z)continue;

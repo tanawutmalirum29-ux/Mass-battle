@@ -405,7 +405,7 @@ test('each of Mali’s three taps reaches the saved bowl rim and lifts between s
 
 test('the visible palms, thumb and dressing reach their authored contact points',()=>{
   const film=new context.CinematicStory();
-  for(const [time,id,side] of [[50.92,'store-guard',1],[60.6,'market-cook',0],[143.9,'commander',1],
+  for(const [time,id,side] of [[18.2,'town-0',1],[19.4,'town-0',1],[50.92,'store-guard',1],[60.6,'market-cook',0],[143.9,'commander',1],
     [217.22,'engineer',0],[217.22,'scout',0],[234.8,'medic',0],[285,'child',0]]){
     const frame=context.storyTreatmentFrame(film.sample(time));
     const person=frame.actors.find(a=>a.id===id),contact=person.contacts[side];
@@ -415,7 +415,7 @@ test('the visible palms, thumb and dressing reach their authored contact points'
     let point=pose.hands[side];
     if(contact.shape==='thumb'){
       const arm=context.storyActorArm(pose.shoulders[side],point,side);
-      const tip=context.storyContactFinger(arm,'thumb',.86);
+      const tip=context.storyContactFinger(arm,'thumb',person.role==='child'?.86:1);
       point=point.map((v,i)=>v+tip[i]);
     }
     const world=worldPoint(person,point);

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
-const api=vm.runInContext('({filmFrameAt,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
+const api=vm.runInContext('({filmFrameAt,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
 const cast=['woundedEnemy','medic','queen'];
 
@@ -29,12 +29,12 @@ function project(point,camera,aspect) {
   const [x,y,z]=point,w=p[3]*x+p[7]*y+p[11]*z+p[15];
   return {x:.5+.5*(p[0]*x+p[4]*y+p[8]*z+p[12])/w,y:.5-.5*(p[1]*x+p[5]*y+p[9]*z+p[13])/w,depth:w};
 }
-function rayHitsGuard(eye,target,guard) {
+function rayHitsActor(eye,target,actor) {
   const dx=target[0]-eye[0],dy=target[1]-eye[1],length2=dx*dx+dy*dy;
-  const u=((guard.x-eye[0])*dx+(guard.y-eye[1])*dy)/length2;
+  const u=((actor.x-eye[0])*dx+(actor.y-eye[1])*dy)/length2;
   if(u<=0||u>=1)return false;
   const z=eye[2]+(target[2]-eye[2])*u;
-  return z>=guard.z&&z<guard.z+2.15&&Math.hypot(eye[0]+dx*u-guard.x,eye[1]+dy*u-guard.y)<.55;
+  return z>=actor.z&&z<actor.z+2.15&&Math.hypot(eye[0]+dx*u-actor.x,eye[1]+dy*u-actor.y)<.55;
 }
 function rayHitsCrown(eye,target,crown) {
   const [x,y,z,rx,ry,rz]=crown,center=[x,y,z],radius=[rx+.05,ry+.05,rz+.05];
@@ -49,12 +49,57 @@ function rayHitsCrown(eye,target,crown) {
 test('the family two-shot holds both faces, gestures and feet above the captions',()=>{
   for(let tick=0;tick<120;tick++){
     const frame=api.filmFrameAt(23+tick/10);
+    const child=frame.actors.find(a=>a.id==='child'),mother=frame.actors.find(a=>a.id==='mother');
+    assert.equal(child.action,'sit');
+    const towards=Math.atan2(mother.y-child.y,mother.x-child.x);
+    assert.ok(Math.cos(child.heading-towards)>.98,'Mali faces her mother from the cart');
+    const hubZ=frame.cart.z+.59-frame.cart.sink;
+    assert.ok(hubZ<.1,'the stuck hub is down at road level');
+    const hub=project([frame.cart.x-1.40,frame.cart.y+1.15,hubZ],frame.camera,16/9);
+    assert.ok(hub.x>.1&&hub.x<.9&&hub.y>.15&&hub.y<.79,'the axle clears the caption');
     for(const actor of frame.actors.filter(a=>a.id==='mother'||a.id==='child')){
       for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
         const p=project(mark.p,frame.camera,aspect);
         assert.ok(p.depth>.12&&p.x>.08&&p.x<.92&&p.y>.10&&p.y<.80,
           `${actor.id} ${mark.name} at ${frame.time} must stay visible at ${aspect}`);
       }
+    }
+  }
+});
+
+test('the opening cameras show the speaker, the chipped lip and the receiving guard on cue',()=>{
+  const prop=(frame,id)=>frame.props.find(item=>item.id===id).point;
+  for(const [t,id] of [[7.5,'town-1'],[10.8,'town-1'],[36.25,'scout'],[38.5,'scout']]){
+    const frame=api.filmFrameAt(t),actor=frame.actors.find(a=>a.id===id),pose=api.storyActorPose(actor,t);
+    const [dx,dy]=[frame.camera.eye[0]-actor.x,frame.camera.eye[1]-actor.y],facing=actor.heading+pose.headYaw;
+    assert.ok((dx*Math.cos(facing)+dy*Math.sin(facing))/Math.hypot(dx,dy)>.50,'the speaking face is turned towards camera');
+    if(id==='town-1'){
+      const bowl=project(prop(frame,'saved-bowl'),frame.camera,16/9);
+      assert.ok(bowl.x>.12 && bowl.x<.88 && bowl.y>.2 && bowl.y<.75,'the bowl stays in the conversation frame');
+    }
+  }
+  const show=api.filmFrameAt(18.2);
+  for(const t of [18.2,18.7,19.35]){
+    const frame=api.filmFrameAt(t),hand=frame.actors.find(a=>a.id==='town-0').contacts[1];
+    const lip=project(hand.point,frame.camera,16/9);
+    const notch=prop(frame,'saved-bowl').map((v,i)=>v+api.FILM_BOWL_CHIP[i]-api.FILM_BOWL_HOME[i]);
+    assert.ok(Math.hypot(...notch.map((v,i)=>v-hand.point[i]))<.001,'the thumb meets the missing piece in the raised rim');
+    assert.equal(hand.shape,'thumb');assert.deepEqual(frame.camera,show.camera);
+    assert.deepEqual(prop(frame,'saved-bowl'),prop(show,'saved-bowl'));
+    assert.ok(lip.x>.30&&lip.x<.70&&lip.y>.25&&lip.y<.73,'hold the thumb and notch above the subtitle');
+  }
+  const granary=api.filmFrameAt(48.95),guard=granary.actors.find(a=>a.id==='store-guard');
+  const helmet=project([guard.x,guard.y,guard.z+1.75],granary.camera,16/9);
+  assert.equal(granary.actors.find(a=>a.id==='queen').action,'point');
+  assert.ok(helmet.x>.76 && helmet.x<.98 && helmet.y>.15 && helmet.y<.72);
+});
+
+test('the queen clears the line of sight to the cook and the sack throughout delivery',()=>{
+  for(let i=0;i<70;i++){
+    const frame=api.filmFrameAt(54+i/10),queen=frame.actors.find(a=>a.id==='queen');
+    const cook=frame.actors.find(a=>a.id==='market-cook'),sack=frame.props.find(p=>p.id==='store-guard-cargo');
+    for(const point of [[cook.x,cook.y,cook.z+1.7],sack.point]){
+      assert.equal(rayHitsActor(frame.camera.eye,point,queen),false,'handoff blocked at '+frame.time);
     }
   }
 });
@@ -79,7 +124,7 @@ test('the escort tracking shot clears guard bodies and the hospital tree through
     const guards=frame.actors.filter(a=>a.id.startsWith('guard-'));
     for(const actor of frame.actors.filter(a=>cast.includes(a.id)))for(const mark of landmarks(frame,actor)) {
       const label=`${actor.id} ${mark.name} at ${time.toFixed(2)}`;
-      for(const guard of guards)assert.equal(rayHitsGuard(frame.camera.eye,mark.p,guard),false,`${guard.id} must not hide ${label}`);
+      for(const guard of guards)assert.equal(rayHitsActor(frame.camera.eye,mark.p,guard),false,`${guard.id} must not hide ${label}`);
       for(const crown of crowns)assert.equal(rayHitsCrown(frame.camera.eye,mark.p,crown),false,`tree canopy must not hide ${label}`);
     }
   }
