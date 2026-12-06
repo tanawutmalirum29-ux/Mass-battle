@@ -1,6 +1,6 @@
 # Mass Battle · SimVerse Edition
 
-**เวอร์ชัน 3.9.2** เปิด `game/index.html` หรือเลือก **Mass Battle** ใน SimVerse Studio แล้วเลือกโหมดจากหน้าแรก
+**เวอร์ชัน 3.9.3** เปิด `game/index.html` หรือเลือก **Mass Battle** ใน SimVerse Studio แล้วเลือกโหมดจากหน้าแรก
 
 - **จัดทัพและสู้รบ** เปิดแผง **จัดทัพ → วางทัพเอง** เลือกทีม ชนิดทหาร และจำนวน แล้วแตะสนามเพื่อวาง ย้อนการวางได้ก่อนเริ่มรบ หรือเลือกจัดทัพอัตโนมัติและฉากสำเร็จรูป
 - **เลือกภาพยนตร์ → เลือกเรื่อง → เลือกตอน** เมื่อเลือก **ประตูแห่งรุ่งอรุณ** จะเห็นทั้ง 12 ตอน ตอนแรก **ชามใบบิ่น** เป็นภาพยนตร์ 5:36 นาที อีก 11 ตอนเป็นบทฉากดำพร้อมคำอธิบายและบทพูด ทุกตอนยาวอย่างน้อย 5 นาที
@@ -89,7 +89,7 @@
 
 ## SimVerse Studio
 
-Manifest ระบุชื่อ **Mass Battle** เวอร์ชัน `3.9.2` โดยโหลด `game/index.html` ผ่าน source แบบ directory โดยตรง
+Manifest ระบุชื่อ **Mass Battle** เวอร์ชัน `3.9.3` โดยโหลด `game/index.html` ผ่าน source แบบ directory โดยตรง
 
 หลังรีเฟรช GitHub Game Library เลือก **Mass Battle** แล้วใช้ **เลือกโหมดหรือภาพยนตร์** ในแผง Scene แผงจะเปลี่ยนเป็นเครื่องมือวางทหารหรือเครื่องมือกำกับหนังตามโหมดที่เลือก
 
@@ -113,7 +113,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-ไฟล์เดียวแบบออฟไลน์อยู่ที่ `dist/Mass-Battle-SimVerse-v3.9.2.html` และบทอ่านครบ 12 ตอนอยู่ที่ `dist/Gate-of-Dawn-Screenplay.th.md` หลัง build ไฟล์เกมรวมสคริปต์ CSS ฟอนต์ และงานภาพไว้ครบ ไม่ต้องดาวน์โหลดข้อมูลขณะเปิด
+ไฟล์เดียวแบบออฟไลน์อยู่ที่ `dist/Mass-Battle-SimVerse-v3.9.3.html` และบทอ่านครบ 12 ตอนอยู่ที่ `dist/Gate-of-Dawn-Screenplay.th.md` หลัง build ไฟล์เกมรวมสคริปต์ CSS ฟอนต์ และงานภาพไว้ครบ ไม่ต้องดาวน์โหลดข้อมูลขณะเปิด
 
 หากมีซอร์สของ SimVerse Studio สามารถตรวจการสลับโหมดและบันทึกผ่าน bridge จริงได้ด้วย `SIMVERSE_BRIDGE_FILE=/path/to/SimVerse/src/runtime/frame-bridge.js npm run test:host` ทดสอบใน iframe ที่มีข้อจำกัดเหมือนโฮสต์ โดยไม่คัดลอกซอร์ส Studio เข้าเกม
 
