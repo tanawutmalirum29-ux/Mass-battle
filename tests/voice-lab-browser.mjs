@@ -3,6 +3,7 @@ import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 const root=resolve(import.meta.dirname,'../voice-lab'),out=resolve(import.meta.dirname,'../dist/voice-samples');
 await mkdir(out,{recursive:true});
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.json':'application/json'};
@@ -28,12 +29,37 @@ try{
           const cue=cues[i],speaker=load.speakers[i%load.speakers.length],audio=await lab.synthesize(cue.text,speaker);
           output.push({speaker,text:cue.text,seconds:audio.seconds,ms:audio.ms,rms:audio.rms,peak:audio.peak,wav:Array.from(lab.wav(audio))});
         }
-        await lab.releaseEngine();return {load,output};
+        // Generate an actual whole-premiere pack with the model that has
+        // multiple speakers. Also compare all its voices on the same words.
+        const audition=[];
+        if(engine==='pizza'){
+          for(const speaker of load.speakers){
+            const audio=await lab.synthesize(cues[2].text,speaker);
+            audition.push({speaker,seconds:audio.seconds,ms:audio.ms,wav:Array.from(lab.wav(audio))});
+          }
+        }
+        const pack=engine==='pizza'?await lab.makePack(lab.episodes[0]):null;
+        await lab.releaseEngine();return {load,output,audition,pack};
       },engine);
       assert.ok(result.load.speakers.length>=1);if(engine==='makham')assert.equal(result.load.speakers.length,1);
       for(const [i,sample] of result.output.entries()){
         assert.ok(sample.seconds>0&&sample.rms>0&&Number.isFinite(sample.ms));
         await writeFile(resolve(out,engine+'-'+(i+1)+'.wav'),Buffer.from(sample.wav));delete sample.wav;
+      }
+      if(result.pack){
+        const context=vm.createContext({atob});
+        for(const name of ['story-gait','story-props','story-film','story-season','story-voice'])
+          vm.runInContext(await readFile(resolve(root,'../game/js/'+name+'.js'),'utf8'),context);
+        context.pack=result.pack;
+        const verified=vm.runInContext('({count:parseStoryVoicePack(pack,STORY_FILM).clips.length,total:storyVoiceLines(STORY_FILM).length})',context);
+        assert.equal(verified.count,verified.total);
+        const used=[...new Set(result.pack.lines.map(l=>l.voice))];
+        await writeFile(resolve(out,'gate-of-dawn-pizza.json'),JSON.stringify(result.pack));
+        result.pack={episodeId:result.pack.episodeId,lines:verified.count,speakers:used};
+      }
+      for(const sample of result.audition){
+        assert.match(sample.speaker,/^[a-z0-9_-]+$/i);
+        await writeFile(resolve(out,'pizza-audition-'+sample.speaker+'.wav'),Buffer.from(sample.wav));delete sample.wav;
       }
       report.push({engine,ok:true,...result});console.log(JSON.stringify(report.at(-1)));
     }catch(e){report.push({engine,ok:false,error:String(e)});console.error(engine,e);await page.evaluate(()=>window.voiceLab.releaseEngine()).catch(()=>{});}

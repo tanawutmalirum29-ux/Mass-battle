@@ -81,6 +81,10 @@ function casting(name){
   const pool=speakers();if(!pool.length)throw Error('โหลดโมเดลก่อน');
   const key=engine+':'+identity(name);
   if(pool.includes(profiles[key]))return profiles[key];
+  // Proposed first casting, editable in the lab. Six real voices are reused
+  // for supporting roles; labels are not voice clones or verified age/gender.
+  const suggested={'มะลิ':'leda','สาย':'achernar','เดช':'iapetus','อัคริน':'orus','มาลินี':'kore','ศรัณย์':'iapetus','คราม':'orus','ริน':'puck','ธาม':'iapetus','พิม':'achernar','เมฆ':'puck','ป้าแป้น':'kore','ยายอุ่น':'achernar','ฝ้าย':'leda','ทหารคลังเสบียง':'orus','ช่างขนมปัง':'puck'}[identity(name)];
+  if(engine==='pizza'&&pool.includes(suggested))return suggested;
   // Stable default, not a claim that arbitrary voice names match gender/age.
   let hash=2166136261;for(const c of identity(name))hash=Math.imul(hash^c.codePointAt(0),16777619);
   return pool[(hash>>>0)%pool.length];
