@@ -343,8 +343,9 @@ test('actual Studio bridge switches between exact army placement and film contro
     await command('workspace','gate-of-dawn');
     await command('resolution','1280x720');
     await command('chapter',2);await command('shotVideoOnly',null);
-    await command('chapter',4);await command('shotVideoToggle',null);
-    await command('shotVideoMode',true);
+    await command('chapter',4);await command('shotVideoToggle',true);
+    assert.equal(await frame.evaluate(()=>storyVideo.enabled && storyPlayer.film.shotIndex===3),true);
+    await command('shotVideoSelection','2,4');
     assert.deepEqual(await frame.evaluate(()=>storyVideoIndices()),[1,3]);
     await record('selected-shot-auto','restart',captureModule?480:0);
     await page.waitForTimeout(400);
@@ -360,7 +361,7 @@ test('actual Studio bridge switches between exact army placement and film contro
     assert.ok(result.bytes>1000);assert.match(result.mime,/^video\/(webm|mp4)/);
     assert.ok(result.elapsed<4500,'SDK completion must stop before the five-second safety limit');
     assert.deepEqual(await frame.evaluate(()=>({done:storyVideo.done,shot:storyPlayer.film.shotIndex,running,local:!!storyVideo.local})),{done:true,shot:3,running:false,local:false});
-    await command('shotVideoMode',false);
+    await command('shotVideoClear',null);
   }
   assert.deepEqual(errors, []);
   t.diagnostic('Actual Studio bridge accepted film schemas, opaque iframe commands, trusted activation, native restart/current-scene capture, and scaled portrait video where supported. Device speakers and exported-video listening were not certified.');

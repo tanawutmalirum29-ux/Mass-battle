@@ -2,8 +2,7 @@
 
 // One authored camera cut = one shot. Selection is sorted in story order, not
 // click order. No extra render surface or recorder is created inside Studio.
-const storyVideo = { enabled:false, selected:new Set(), done:false, rangeStart:1,
-  rangeEnd:1, stop:null, heldAt:null, lastStopAttempt:-Infinity, local:null };
+const storyVideo = { enabled:false, selected:new Set(), done:false, stop:null, message:'', heldAt:null, lastStopAttempt:-Infinity, local:null };
 
 function storyVideoIndices() {
   return [...storyVideo.selected].filter(i=>Number.isInteger(i)&&i>=0&&i<storyPlayer.film.shots.length).sort((a,b)=>a-b);
@@ -11,8 +10,7 @@ function storyVideoIndices() {
 function storyVideoSummary() {
   const indices=storyVideoIndices(), shots=storyPlayer.film.shots;
   const seconds=indices.reduce((sum,i)=>sum+shots[i].end-shots[i].start,0);
-  return (indices.length?indices.length+' ฉาก · '+storyTimeLabel(seconds)+' นาที':'ยังไม่ได้เลือกฉาก')+
-    (storyVideo.enabled?' · ใช้งาน':'')+(storyVideo.done?' · จบชุดฉาก':'');
+  return indices.length?indices.length+' ฉาก · '+storyTimeLabel(seconds)+' นาที'+(storyVideo.done?' · จบชุดฉาก':''):'ยังไม่ได้เลือกฉาก';
 }
 function storyVideoResetProgress() {
   storyVideo.done=false;storyVideo.stop=null;storyVideo.heldAt=null;storyVideo.lastStopAttempt=-Infinity;
@@ -25,11 +23,16 @@ function storyVideoChange(indices) {
   if(storyVideo.local)return;
   if(running)setPaused(true);
   storyVideo.selected=new Set(indices.filter(i=>Number.isInteger(i)&&i>=0&&i<storyPlayer.film.shots.length));
+  const wasEnabled=storyVideo.enabled,wasReference=storyPlayer.referenceMode;
   storyVideoResetProgress();
-  if(!storyVideo.selected.size)storyVideo.enabled=false;
-  if(storyVideo.enabled)seekStoryFilm(storyVideoFirstTime());
-  storyPlayer.forcePaint=true;
-  updateStoryControls();refreshStudioControls();
+  storyVideo.enabled=storyVideo.selected.size>0;
+  if(storyVideo.enabled)storyPlayer.referenceMode=false;
+  storyVideo.message='';
+  // Selecting a shot never moves the playhead. Restarting the take starts at
+  // the first selected cut, but the creator can continue browsing other cuts.
+  if(wasEnabled!==storyVideo.enabled||wasReference!==storyPlayer.referenceMode)storyPlayer.forcePaint=true;
+  updateStoryControls();
+  if(wasReference!==storyPlayer.referenceMode)refreshStudioControls();
 }
 function storyVideoToggleShot(index,checked) {
   const next=new Set(storyVideo.selected);
@@ -37,18 +40,39 @@ function storyVideoToggleShot(index,checked) {
   if(checked)next.add(index);else next.delete(index);
   storyVideoChange([...next]);
 }
-function storyVideoAddRange(start,end) {
-  const count=storyPlayer.film.shots.length;
-  if(!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>count||start>end)throw Error('เลือกช่วงฉากจาก 1 ถึง '+count+' ตามลำดับ');
-  const next=new Set(storyVideo.selected);
-  for(let i=start-1;i<end;i++)next.add(i);
-  storyVideoChange([...next]);
+function storyVideoSelectionText(indices=storyVideoIndices()) {
+  if(!indices.length)return 'ทั้งตอน';
+  const runs=[];
+  for(let i=0;i<indices.length;i++){
+    const start=indices[i];let end=start;
+    while(i+1<indices.length&&indices[i+1]===end+1)end=indices[++i];
+    runs.push(start===end?String(start+1):(start+1)+'-'+(end+1));
+  }
+  return runs.join(',');
+}
+function parseStoryVideoSelection(value,count) {
+  const input=String(value??'').trim().replace(/[๐-๙]/g,digit=>String(digit.charCodeAt(0)-0x0e50)).replace(/[–—]/g,'-').replace(/\s*-\s*/g,'-');
+  if(!input||input==='ทั้งตอน')return [];
+  if(input==='ทั้งหมด')return Array.from({length:count},(_,i)=>i);
+  const result=new Set();
+  for(const token of input.split(/[\s,;]+/)){
+    const match=/^(\d+)(?:-(\d+))?$/.exec(token);
+    if(!match)throw Error('ใส่เลขฉาก เช่น 1,3-5 หรือ ทั้งตอน');
+    const first=Number(match[1]),last=Number(match[2]||match[1]);
+    if(first<1||last>count||first>last||!Number.isSafeInteger(first)||!Number.isSafeInteger(last))throw Error('หมายเลขฉากต้องอยู่ในช่วง 1–'+count);
+    for(let i=first-1;i<last;i++)result.add(i);
+  }
+  return [...result].sort((a,b)=>a-b);
+}
+function storyVideoSetSelection(value) {
+  storyVideoChange(parseStoryVideoSelection(value,storyPlayer.film.shots.length));
 }
 function storyVideoEnable(enabled) {
   if(storyVideo.local)return;
   if(running)setPaused(true);
   if(enabled&&!storyVideo.selected.size)storyVideo.selected.add(storyPlayer.film.shotIndex);
   storyVideo.enabled=enabled===true;
+  if(!enabled)storyVideo.selected.clear();
   storyVideoResetProgress();
   if(storyVideo.enabled){
     storyPlayer.referenceMode=false;
@@ -123,7 +147,9 @@ function startStoryLocalVideo() {
   if(typeof MediaRecorder==='undefined'||typeof canvas.captureStream!=='function'){
     storyToast('เบราว์เซอร์นี้ไม่รองรับการบันทึกวิดีโอโดยตรง · ลองผ่าน SimVerse');return;
   }
-  storyVideoEnable(true);
+  const temporary=!storyVideo.enabled||!storyVideo.selected.size;
+  if(temporary)storyVideoChange([storyPlayer.film.shotIndex]);
+  storyVideo.message='';
   // Preparation paints the first selected frame before constructing the encoder.
   const clean=captureClean;resetStoryFilm();setCaptureClean(clean);
   const chunks=[],indices=storyVideoIndices(),name=storyVideoFilename(indices,storyPlayer.story);
@@ -142,30 +168,31 @@ function startStoryLocalVideo() {
       stream.getTracks().forEach(track=>track.stop());
       if(storyVideo.local!==state)return;
       storyVideo.local=null;
+      if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;storyVideoResetProgress();storyPlayer.forcePaint=true;}
       const type=recorder.mimeType||chunks[0]?.type||'video/webm';
       if(!state.failed&&chunks.length){
         storyVideoDownload(new Blob(chunks,{type}),name+(type.includes('mp4')?'.mp4':'.webm'));
-        storyToast('ส่งไฟล์วิดีโอให้เบราว์เซอร์ดาวน์โหลดแล้ว');
-      }else storyToast('บันทึกวิดีโอไม่สำเร็จ · ลองอีกครั้ง');
+        storyVideo.message='ดาวน์โหลดวิดีโอแล้ว';
+      }else storyVideo.message='บันทึกไม่สำเร็จ · ลองอีกครั้ง';
+      storyToast(storyVideo.message);
       updateStoryControls();
     };
     recorder.start(1000);
-    $('storyVideoDialog')?.close();
+    if($('storyVideoDialog')?.open)$('storyVideoDialog').close();
     updateStoryControls();
   }catch(error){
     stream?.getTracks().forEach(track=>track.stop());storyVideo.local=null;
-    storyToast('เริ่มบันทึกไม่ได้ · '+String(error.message||error));updateStoryControls();
+    if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;storyVideoResetProgress();storyPlayer.forcePaint=true;}
+    storyVideo.message='เริ่มบันทึกไม่ได้ · '+String(error.message||error);storyToast(storyVideo.message);updateStoryControls();
   }
 }
 function storyVideoLeave() {
   stopStoryLocalVideo();
   storyVideo.enabled=false;storyVideo.selected.clear();
-  storyVideo.rangeStart=storyVideo.rangeEnd=1;storyVideoResetProgress();
+  storyVideo.message='';storyVideoResetProgress();
 }
 function setupStoryVideoUI() {
   const shots=storyPlayer.film.shots,dialog=$('storyVideoDialog'),list=$('storyVideoList');
-  const start=$('storyVideoRangeStart'),end=$('storyVideoRangeEnd');
-  start.max=end.max=String(shots.length);start.value=end.value='1';
   shots.forEach((shot,index)=>{
     const label=storyElement('label','story-video-item');
     const input=document.createElement('input');input.type='checkbox';input.dataset.shot=String(index);
@@ -173,36 +200,47 @@ function setupStoryVideoUI() {
     label.append(input,storyElement('span',null,(index+1)+' · '+shot.label+' ('+storyTimeLabel(shot.start)+'–'+storyTimeLabel(shot.end)+')'));
     list.append(label);
   });
-  $('storyVideoOpen').onclick=()=>{
-    if(storyVideo.local){stopStoryLocalVideo();return;}
-    if(!storyVideo.selected.size)storyVideoToggleShot(storyPlayer.film.shotIndex,true);
-    start.value=String(storyVideo.rangeStart=storyPlayer.film.shotIndex+1);
-    end.value=String(storyVideo.rangeEnd=storyPlayer.film.shotIndex+1);
+  $('storyVideoOpen').onclick=()=>storyVideo.local?stopStoryLocalVideo():startStoryLocalVideo();
+  $('storyVideoSelect').onclick=()=>{
+    if(storyVideo.local)return;
     dialog.showModal();updateStoryVideoUI();
+    list.querySelector('[data-shot="'+storyPlayer.film.shotIndex+'"]')?.closest('label')?.scrollIntoView({block:'nearest'});
   };
   $('storyVideoClose').onclick=()=>dialog.close();
-  $('storyVideoCurrent').onclick=()=>storyVideoChange([storyPlayer.film.shotIndex]);
-  $('storyVideoAll').onclick=()=>storyVideoChange(shots.map((_,i)=>i));
   $('storyVideoClear').onclick=()=>storyVideoChange([]);
-  $('storyVideoAddRange').onclick=()=>{try{
-    storyVideo.rangeStart=Number(start.value);storyVideo.rangeEnd=Number(end.value);
-    storyVideoAddRange(storyVideo.rangeStart,storyVideo.rangeEnd);
-  }catch(error){$('storyVideoSummary').textContent=error.message;}};
-  $('storyVideoUse').onclick=()=>{storyVideoEnable(true);dialog.close();};
-  $('storyVideoFull').onclick=()=>{storyVideoEnable(false);dialog.close();};
   $('storyVideoRecord').onclick=startStoryLocalVideo;
+  const field=$('storyVideoRange');
+  const applyRange=()=>{try{
+    storyVideoSetSelection(field.value);
+    field.setCustomValidity('');
+  }catch(error){
+    field.setCustomValidity(error.message);field.reportValidity();
+  }};
+  field.onchange=applyRange;
+  field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();field.blur();}};
+  field.oninput=()=>field.setCustomValidity('');
 }
 function updateStoryVideoUI() {
   if(!$('storyVideoOpen'))return;
-  const local=!!storyVideo.local;
-  $('storyVideoOpen').textContent=local?'หยุดบันทึก':'ถ่ายวิดีโอฉาก';
-  $('storyVideoOpen').setAttribute('aria-pressed',String(storyVideo.enabled||local));
-  $('storyVideoSummary').textContent=storyVideoSummary();
-  $('storyVideoStatus').textContent=local?'กำลังบันทึก · '+storyVideoSummary():storyVideo.enabled?storyVideoSummary():'';
-  $('storyVideoRecord').disabled=!storyVideo.selected.size;
-  $('storyVideoUse').disabled=!storyVideo.selected.size;
+  const local=!!storyVideo.local,count=storyVideoIndices().length;
+  const label=local?'หยุดอัด':count?'อัด '+count+' ฉาก':'อัดฉากนี้';
+  $('storyVideoOpen').textContent=label;
+  $('storyVideoOpen').setAttribute('aria-pressed',String(local));
+  $('storyVideoSelect').disabled=local;
+  $('storyVideoSelect').textContent=count?'เลือกฉาก ('+count+')':'เลือกหลายฉาก';
+  $('storyVideoSummary').textContent=count?storyVideoSummary():'ยังไม่เลือก · อัดฉากปัจจุบันได้เลย';
+  $('storyVideoStatus').textContent=local?'กำลังอัด · '+storyVideoSummary():storyVideo.message||(count?storyVideoSummary():'');
+  $('storyVideoRecord').textContent=label;
+  $('storyVideoClear').disabled=!count;
   if($('storyVideoDialog').open){
-    for(const input of $('storyVideoList').querySelectorAll('input'))input.checked=storyVideo.selected.has(Number(input.dataset.shot));
+    for(const input of $('storyVideoList').querySelectorAll('input')){
+      const index=Number(input.dataset.shot);
+      input.checked=storyVideo.selected.has(index);
+      input.closest('label').classList.toggle('selected',input.checked);
+      input.closest('label').classList.toggle('current',index===storyPlayer.film.shotIndex);
+    }
+    const field=$('storyVideoRange');
+    if(document.activeElement!==field&&!field.validity.customError)field.value=count?storyVideoSelectionText():'';
   }
   for(const id of ['storyReference','storyShotPrevious','storyShotReplay','storyShotNext','storySeek','storyRestart','storyPlay','storySpeed','storyPanelToggle','storyHome','storyLibrary','storyResolution','storyCamera','storyQuality','storyActor','storyAddCue','storyClearCues','storyCaptions','storyMusic']){
     if(local&&$(id))$(id).disabled=true;
@@ -212,22 +250,17 @@ function updateStoryVideoUI() {
   }
 }
 function storyVideoStudioControls() {
-  const group='01a · ถ่ายวิดีโอฉาก',count=storyPlayer.film.shots.length;
+  const group='01a · อัดวิดีโอ',modern=Number(window.SimVerse?.version)>=10;
   const action=(id,label,apply)=>({id,group,label,kind:'action',apply,lockDuringRecording:true});
-  const number=(id,label,key)=>({id,group,label,kind:'number',input:'keypad',min:1,max:count,step:1,
-    read:()=>storyVideo[key],apply:value=>{if(!Number.isInteger(Number(value))||Number(value)<1||Number(value)>count)throw Error('เลือกหมายเลขฉาก 1–'+count);storyVideo[key]=Number(value);},lockDuringRecording:true});
   return [
-    {id:'shotVideoMode',group,label:'บันทึกเฉพาะชุดฉากที่เลือก',kind:'boolean',read:()=>storyVideo.enabled,apply:storyVideoEnable,lockDuringRecording:true},
-    {id:'shotVideoSummary',group,label:'จำนวนและความยาวชุดฉาก',kind:'status',read:storyVideoSummary},
-    {id:'shotVideoList',group,label:'หมายเลขฉากที่เลือก',kind:'status',read:()=>storyVideoIndices().map(i=>i+1).join(', ').slice(0,240)||'ยังไม่ได้เลือก'},
-    action('shotVideoOnly','เลือกเฉพาะฉากปัจจุบัน',()=>storyVideoChange([storyPlayer.film.shotIndex])),
-    action('shotVideoToggle','เพิ่ม / เอาฉากปัจจุบันออก',()=>storyVideoToggleShot(storyPlayer.film.shotIndex)),
-    number('shotVideoFrom','ช่วงฉาก · เริ่ม','rangeStart'),
-    number('shotVideoTo','ช่วงฉาก · สิ้นสุด','rangeEnd'),
-    action('shotVideoRange','เพิ่มช่วงฉากที่กำหนด',()=>storyVideoAddRange(storyVideo.rangeStart,storyVideo.rangeEnd)),
-    action('shotVideoAll','เลือกทุกฉาก',()=>storyVideoChange(storyPlayer.film.shots.map((_,i)=>i))),
-    action('shotVideoClear','ล้างฉากที่เลือก',()=>storyVideoChange([])),
-    {id:'shotVideoHelp',group,label:'วิธีถ่าย',kind:'status',read:()=> 'เลือกฉาก · เปิดโหมด · ใช้ปุ่มบันทึกของ Studio (เริ่มใหม่) · SDK v10 หยุดเมื่อจบชุด'}
+    action('shotVideoOnly','เลือกอัดเฉพาะฉากนี้',()=>storyVideoChange([storyPlayer.film.shotIndex])),
+    {id:'shotVideoToggle',group,label:'รวมฉากนี้ในคลิป',kind:'boolean',
+      read:()=>storyVideo.selected.has(storyPlayer.film.shotIndex),
+      apply:value=>storyVideoToggleShot(storyPlayer.film.shotIndex,value===true),lockDuringRecording:true},
+    ...(modern?[{id:'shotVideoSelection',group,label:'ฉากที่อัด (เช่น 1,3-5 หรือ ทั้งตอน)',kind:'text',maxLength:80,
+      read:()=>storyVideoSelectionText(),apply:storyVideoSetSelection,lockDuringRecording:true}]:
+      [{id:'shotVideoSummary',group,label:'ฉากที่อัด',kind:'status',read:()=>storyVideoSelectionText()+' · '+storyVideoSummary()}]),
+    action('shotVideoClear','ล้างชุดฉาก / เล่นทั้งตอน',()=>storyVideoChange([]))
   ];
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&storyVideo.local)stopStoryLocalVideo();});

@@ -108,6 +108,8 @@ test('scene PNG downloads contain the displayed film frame and a compact upper-r
 
 test('single-shot mode restarts and holds the selected cut even when a playback tick spans several shots',{timeout:30000},async t=>{
   const page=await open(t,{sdk:true});
+  await page.locator('#storyPanelToggle').click();
+  await page.locator('#storyTab3').click();
   await page.locator('#storyReference').check();
   const result=await page.evaluate(()=>{
     const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
@@ -544,12 +546,14 @@ test('offline mobile build plays the market in both renderers and records later 
 
 test('selected shot video plays only chosen cuts and requests scoped Studio stop after final paint', {timeout:35000},async t=>{
   const page=await open(t,{sdk:true});
-  await page.locator('#storyVideoOpen').click();
+  await page.locator('#storyVideoSelect').click();
   assert.equal(await page.locator('#storyVideoDialog').isVisible(),true);
-  await page.locator('#storyVideoClear').click();
+  assert.equal(await page.locator('#storyVideoUse').count(),0,'No extra confirmation step');
   await page.locator('#storyVideoList input[data-shot="1"]').check();
   await page.locator('#storyVideoList input[data-shot="3"]').check();
-  await page.locator('#storyVideoUse').click();
+  assert.deepEqual(await page.evaluate(()=>({selected:storyVideoIndices(),enabled:storyVideo.enabled,time:storyPlayer.film.time})),{selected:[1,3],enabled:true,time:0});
+  await page.locator('#storyVideoClose').click();
+  assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัด 2 ฉาก');
   const result=await page.evaluate(()=>{
     const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
     const registration=filmRegistration.recording,shots=storyPlayer.film.shots;
@@ -561,9 +565,13 @@ test('selected shot video plays only chosen cuts and requests scoped Studio stop
     updateStoryLoop(2000,.1,10000);const last=storyPlayer.film.time,ended=storyVideo.done,stopped=!running;
     const before=stops;updateStoryLoop(2300,.1,.1);updateStoryLoop(2600,.1,.1);
     const after=stops;
-    control('shotVideoMode').apply(false);control('shotVideoClear').apply();
-    control('shotVideoFrom').apply(2);control('shotVideoTo').apply(4);control('shotVideoRange').apply();
-    const range=storyVideoIndices();control('shotVideoMode').apply(true);
+    control('shotVideoClear').apply();
+    // The current-shot switch works without moving the playhead or enabling a mode.
+    control('chapter').apply(2);control('shotVideoOnly').apply();
+    control('chapter').apply(3);control('shotVideoToggle').apply(true);
+    control('chapter').apply(4);control('shotVideoToggle').apply(true);
+    const range=storyVideoIndices();
+    if(!storyVideo.enabled||storyPlayer.film.shotIndex!==3)throw Error('Selection must apply immediately without seeking');
     registration.prepareRestart();registration.launch();
     updateStoryLoop(3000,.1,shots[1].end-shots[1].start+.1);
     return {selected,first,firstExpected:shots[1].start,jumped,time,nextStart:shots[3].start,last,end:shots[3].end,ended,stopped,before,after,range,continuous:storyPlayer.film.shotIndex};
@@ -580,10 +588,10 @@ test('standalone shot-video button downloads a decodable clip and preserves shar
   const page=await open(t,{noGL:true});
   if(!await page.evaluate(()=>typeof MediaRecorder!=='undefined'&&typeof canvas.captureStream==='function'))return t.skip('MediaRecorder unavailable');
   await page.evaluate(()=>{setResolution('1280x720');chooseStoryScene(1);window.videoCanvas=canvas;window.videoAudio=battleAudio.capture?.stream;});
-  await page.locator('#storyVideoOpen').click();
-  await page.locator('#storyVideoCurrent').click();
   const download=page.waitForEvent('download',{timeout:20000});
-  await page.locator('#storyVideoRecord').click();
+  assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัดฉากนี้');
+  await page.locator('#storyVideoOpen').click();
+  assert.equal(await page.locator('#storyVideoDialog').isVisible(),false,'One tap starts recording without a dialog');
   await page.waitForFunction(()=>storyVideo.local?.recorder.state==='recording'&&running);
   await page.waitForTimeout(600);
   await page.evaluate(()=>updateStoryLoop(performance.now(),.1,10000));
@@ -607,4 +615,26 @@ test('standalone shot-video button downloads a decodable clip and preserves shar
     }finally{video.pause();video.removeAttribute('src');video.load();video.remove();URL.revokeObjectURL(url);}
   },{encoded:bytes.toString('base64'),mime});
   assert.deepEqual(result,{width:1280,height:720,canvas:true,audio:true,live:true,stopped:true});
+  assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัดฉากนี้','One-shot take must not leave a stale selection');
+  assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[]);
+});
+
+
+test('shot selection accepts a compact range, updates instantly, and clearing restores ordinary playback', {timeout:30000},async t=>{
+  const page=await open(t,{sdk:true});
+  await page.locator('#storyVideoSelect').click();
+  const field=page.locator('#storyVideoRange');
+  await field.fill('2,4-6,๘');await field.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[1,3,4,5,7]);
+  assert.equal(await page.locator('#storyVideoRecord').textContent(),'อัด 5 ฉาก');
+  const invalid=await page.evaluate(()=>{try{storyVideoSetSelection('1,99');return false;}catch{return storyVideoIndices().join(',')==='1,3,4,5,7';}});
+  assert.ok(invalid);
+  await page.locator('#storyVideoClose').click();
+  assert.equal(await page.locator('#storyVideoOpen').textContent(),'อัด 5 ฉาก');
+  await page.locator('#storyVideoSelect').click();
+  await page.locator('#storyVideoClear').click();
+  await page.locator('#storyVideoClose').click();
+  assert.deepEqual(await page.evaluate(()=>({enabled:storyVideo.enabled,selected:storyVideoIndices()})),{enabled:false,selected:[]});
+  const controls=await page.evaluate(()=>{window.SimVerse.version=10;refreshStudioControls();const controls=filmRegistration.scene.controls.filter(c=>c.id.startsWith('shotVideo'));const input=controls.find(c=>c.id==='shotVideoSelection');input.apply('2,4-6');return {ids:controls.map(c=>c.id),value:input.read(),selected:storyVideoIndices(),enabled:storyVideo.enabled};});
+  assert.deepEqual(controls,{ids:['shotVideoOnly','shotVideoToggle','shotVideoSelection','shotVideoClear'],value:'2,4-6',selected:[1,3,4,5],enabled:true});
 });
