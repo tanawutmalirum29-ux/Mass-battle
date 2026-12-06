@@ -311,6 +311,41 @@ test('dialogue is drawn on the capture canvas, wraps in all export ratios and en
   }
   assert.equal(reports.finished,true);assert.equal(reports.goals.complete,true);assert.equal(reports.playing,false);
 });
+test('portrait captions rebalance tiny last lines at Thai word boundaries without changing text or font',{timeout:35000},async t=>{
+  const page=await open(t);
+  const report=await page.evaluate(async()=>{
+    await document.fonts.ready;
+    const original=ctx.fillText,checks=[];
+    try{
+      for(const [width,height] of [[360,640],[432,768],[720,1280],[1080,1920]]){
+        const max=width-2*Math.max(22,width*.05)-2*Math.round(width*.047)*.95;
+        for(const start of [82,89,254,272,290,301,327]){
+          const frame=storyPlayer.film.sample(start+.25),drawn=[];
+          ctx.fillText=function(text,x,y,maxWidth){
+            drawn.push({text:String(text),x,y,width:this.measureText(text).width,maxWidth,font:this.font});
+          };
+          drawStoryCaptions(frame,width,height);
+          checks.push({width,height,start,text:frame.subtitle.text,max,lines:drawn.slice(1)});
+        }
+      }
+    } finally {ctx.fillText=original;}
+    return checks;
+  });
+  const strip=text=>text.replace(/\s+/gu,'');
+  for(const {start,text,max,width,height,lines} of report){
+    assert.ok(lines.length>=1&&lines.length<=2,`${width} at ${start}`);
+    assert.equal(strip(lines.map(line=>line.text).join('')),strip(text));
+    for(const line of lines){
+      assert.equal(line.maxWidth,max);
+      assert.ok(line.width<=line.maxWidth+.01&&line.x+line.width<=width&&line.y<height);
+      assert.ok(line.font.includes(Math.round(width*.047)+'px'));
+      assert.doesNotMatch(line.text,/^\p{M}/u);
+    }
+    if(lines.length===2)assert.ok(lines[1].width>=max*.28);
+  }
+  assert.deepEqual(report.find(x=>x.width===360&&x.start===254).lines.map(l=>l.text),
+    ['ลูกจำทางได้ด้วยหรือ','ตลาดคนแน่นขนาดนี้']);
+});
 test('authored performance cues persist across restart and reload without changing blocking',{timeout:30000},async t=>{
   const page=await open(t);
   const result=await page.evaluate(()=>{

@@ -302,6 +302,24 @@ function storyWrapText(context,text,maxWidth) {
   push();
   return lines;
 }
+function storyWrapCaption(context,text,maxWidth){
+  const lines=storyWrapText(context,text,maxWidth);
+  if(!storyWords||lines.length!==2||context.measureText(lines[1]).width>=maxWidth*.28)return lines;
+  // Don't leave a short Thai word stranded below the main caption.
+  // Keep the same font and line count; prefer a phrase boundary when possible.
+  const full=text.trim();
+  let best=lines,bestScore=Infinity;
+  for(const {index} of storyWords.segment(full)){
+    if(!index)continue;
+    const first=full.slice(0,index).trimEnd(),last=full.slice(index).trimStart();
+    if(!first||!last)continue;
+    const a=context.measureText(first).width,b=context.measureText(last).width;
+    if(Math.min(a,b)<maxWidth*.28||Math.max(a,b)>maxWidth)continue;
+    const score=Math.abs(a-b)+(/\s/u.test(full[index-1])||/\s/u.test(full[index])?0:maxWidth*.34);
+    if(score<bestScore){best=[first,last];bestScore=score;}
+  }
+  return best;
+}
 // Canvas text shaping uses the embedded Thai face at its actual weight. Use
 // measured ink extents (including marks), rather than a guessed top baseline.
 function storyCaptionInk(context,lines,size){
@@ -375,7 +393,7 @@ function drawStoryCaptions(frame,w,h) {
     do {
       g.font='500 '+font+'px "Story Thai", system-ui, sans-serif';
       padding=font*.95;maxWidth=boxWidth-2*padding;
-      lines=storyWrapText(g,text,maxWidth);
+      lines=storyWrapCaption(g,text,maxWidth);
       if(lines.length<=(tall?3:2)||font<=17)break;
       font--;
     }while(true);
