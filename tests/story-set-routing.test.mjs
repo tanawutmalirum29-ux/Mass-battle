@@ -71,3 +71,18 @@ test('both wagons keep their wheels and forward shafts clear of buildings and ro
     }
   }
 });
+
+test('all actors stay clear of the actual kitchen bench, cooking pedestal and reserve platform',()=>{
+  const furniture=[];
+  api.buildStorySet({box(x,y,z,width,depth,height,colour,rotation=0){
+    if(['#987550','#8d7962','#886d47'].includes(colour)&&x>-16&&x<-10&&y>10&&y<14)
+      furniture.push({x,y,z,width,depth,height,rotation});
+  },quad(){},tri(){},cylinder(){},ellipsoid(){}});
+  assert.equal(furniture.length,3,'test the actual three mesh footprints');
+  // These are solid walking footprints even when the bench legs leave a gap.
+  for(const frame of frames)for(const person of frame.actors){
+    if(person.visible===false)continue;
+    for(const solid of furniture)assert.equal(actorHits(person,{...solid,z:0,height:2},.30*(person.scale||1)),false,
+      `${person.id} at ${frame.time} crosses kitchen furniture ${solid.x},${solid.y}`);
+  }
+});
