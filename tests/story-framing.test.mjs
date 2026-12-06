@@ -255,3 +255,23 @@ test('Sai and Mali remain in frame as the path turns into the market',()=>{
     }
   }
 });
+
+test('Tham grips the winch while speaking but waits without turning the drum',()=>{
+  const {x,y,z,pegRadius}=api.FILM_WINCH;
+  const peg=[x+.22,y+pegRadius,z];
+  for(const time of [108,108.5,109,112,113.7]){
+    const frame=api.filmFrameAt(time),tham=frame.actors.find(a=>a.id==='engineer');
+    assert.equal(frame.subtitle?.speaker,'engineer');
+    assert.equal(frame.winch.angle,0);
+    assert.equal(frame.gateOpen,1);
+    assert.ok(tham.contacts[0].weight>.94);
+    const pose=api.storyActorPose(tham,time);
+    const hand=worldPoint(tham,pose.hands[0]);
+    assert.ok(Math.hypot(...hand.map((v,i)=>v-peg[i]))<.045,'the visible hand reaches the peg');
+    assert.ok(!tham.moving,'the grip is stationary until the cue ends');
+  }
+  const later=api.filmFrameAt(118).actors.find(a=>a.id==='engineer');
+  assert.equal(later.x,-5.4);
+  assert.equal(later.y,-22);
+  assert.equal(later.contacts?.[0],undefined);
+});
