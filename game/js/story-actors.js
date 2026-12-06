@@ -104,6 +104,41 @@ function storyActorFabric(pose,time,across,drop) {
     free*(.010*ripple+.012*pose.weight*Math.sin(phase+.4))];
 }
 
+// A skirt is a set of descending fabric rings, not a rigid cone. The
+// compression comes from the actual blended pelvis height (including IK
+// contacts), so inspecting a wheel, sitting, kneeling and rising are continuous.
+function storySkirtHem(pose,standingHem){
+  return Math.max(.10,Math.min(standingHem,pose.hip[2]-.27));
+}
+function storySkirtRings(pose,time,standingHem,build=1){
+  const {hip,feet}=pose,hem=storySkirtHem(pose,standingHem),waist=hip[2]+.06;
+  const bend=storyActorEase(storyActorClamp((.92-hip[2])/.48,0,1));
+  const knees=feet.map((ankle,side)=>storyActorJoint(
+    [hip[0],hip[1]+(side===0?-.145:.145),hip[2]],ankle,.455,.465,[1,0,0]));
+  // Fixed topology at every camera distance and a narrower back/side hem
+  // in a crouch. Only the front panels follow the corresponding knee.
+  return [0,.34,.68,.88,1].map(drop=>Array.from({length:12},(_,i)=>{
+    const angle=i*Math.PI/6,front=Math.cos(angle),across=Math.sin(angle);
+    const knee=knees[across<0?0:1];
+    const fold=1+drop*.045*Math.cos(angle*6+drop*1.4);
+    const rx=.17+drop*(.15-.095*bend),ry=.23+drop*(.12-.06*bend);
+    const reach=Math.max(0,knee[0]-.10)*bend*Math.max(0,front)*
+      Math.sin(drop*Math.PI*.82);
+    const step=feet[across<0?0:1][0]*pose.weight;
+    const wind=storyActorFabric(pose,time,across,drop);
+    const free=1-.64*bend;
+    return [front*rx*fold+reach+step*.18*drop*drop*free+wind[0]*.35*free,
+      hip[1]*(1-.65*drop)+across*ry*build*fold+wind[1]*free,
+      waist+(hem-waist)*drop+wind[2]*free];
+  }));
+}
+// Render only the exposed part of a shin under an opaque skirt. Otherwise
+// the rigid leg mesh can cross a fabric panel and flash as the camera moves.
+function storySkirtShin(knee,ankle,hem){
+  if(ankle[2]>=hem-.015)return null;
+  if(knee[2]<=hem)return knee;
+  return storyActorMix(knee,ankle,storyActorClamp((knee[2]-hem)/(knee[2]-ankle[2]),0,1));
+}
 function storyActorHandSide(actor,partner,localY) {
   if(actor.handSide===0||actor.handSide===1)return actor.handSide;
   if(actor.id==='scout'&&partner.role==='child')return 0;
@@ -567,7 +602,8 @@ function drawStoryActor(mesh,actor,time) {
   const resident=actor.villager,build=resident?.build??1;
   const skirted=female||resident?.garment==='wrap'||resident?.garment==='shawl';
   const featured=actor.featured!==false&&(actor.featured===true||royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
-  const detail=actor.detail!==0&&featured&&(actor.screenHeight??Infinity)>=110;
+  // Stable detail by cast identity, not a per-frame projected-size threshold.
+  const detail=actor.detail!==0&&featured;
   const sides=detail?8:6;
   const palette={...(resident?.palette||STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
   if(rawRole==='enemy'){palette.cloth='#a45b48';palette.dark='#633b34';palette.trim='#c7a579';}
@@ -582,6 +618,8 @@ function drawStoryActor(mesh,actor,time) {
   const heading=Number.isFinite(actor.heading)?actor.heading:0,c=Math.cos(heading),s=Math.sin(heading);
   const root=[actor.x,actor.y,Number(actor.z)||0];
   const pose=storyActorPose(actor,time),{hip,feet,lean,shoulderZ,shoulders,hands}=pose;
+  const standingHem=role==='healer'||resident?.garment==='wrap'?.35:.23;
+  const skirtHem=storySkirtHem(pose,standingHem);
   const gear=warrior&&role!=='archer'?storyGearPose(actor,pose):null;
   function point(p){return [root[0]+(p[0]*c-p[1]*s)*scale,root[1]+(p[0]*s+p[1]*c)*scale,root[2]+p[2]*scale];}
   function face(points,color){
@@ -731,27 +769,15 @@ function drawStoryActor(mesh,actor,time) {
     tube(knuckle,tip,.014*size,skin,.010*size,4);
   }
 
-  function drapedSkirt(hem,spread){
-    const count=detail?14:6,rows=[
-      [hip[2]+.06,.17,.23,0,hip[1],0],
-      [hip[2]-.23,.27,.30,0,hip[1]*.5,.48],
-      [hem+.062,.31+spread,.344,-.026,-hip[1]*.53,.92],
-      [hem,.32+spread,.35,-.03,-hip[1]*.6,1]
-    ];
-    let previous;
-    for(const [z,rx,ry,x,y,drop]of rows){
-      const ring=Array.from({length:count},(_,i)=>{
-        const angle=i*Math.PI*2/count,fold=1+drop*.035*Math.cos(angle*5);
-        const sway=storyActorFabric(pose,time,Math.sin(angle),drop);
-        const step=feet[Math.sin(angle)<0?0:1][0]*pose.weight;
-        return [x+Math.cos(angle)*rx*fold+sway[0]*.35+step*.18*drop*drop,
-          y+Math.sin(angle)*ry*build*fold+sway[1],z+sway[2]+Math.abs(step)*.075*drop*drop];
-      });
-      if(previous)for(let i=0;i<count;i++){
-        const j=(i+1)%count;
-        panel([previous[i],previous[j],ring[j],ring[i]],drop===1?palette.trim:i%6===3?palette.dark:palette.cloth);
+  function drapedSkirt(){
+    const rings=storySkirtRings(pose,time,standingHem,build);
+    for(let row=1;row<rings.length;row++){
+      const previous=rings[row-1],ring=rings[row];
+      for(let i=0;i<ring.length;i++){
+        const j=(i+1)%ring.length;
+        panel([previous[i],previous[j],ring[j],ring[i]],
+          row===rings.length-1?palette.trim:i%6===3?palette.dark:palette.cloth);
       }
-      previous=ring;
     }
   }
 
@@ -774,7 +800,9 @@ function drawStoryActor(mesh,actor,time) {
     for(let side=0;side<2;side++){
       const top=[0,hip[1]+(side===0?-.145:.145),hip[2]],ankle=feet[side];
       const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
-      tube(top,knee,.12,palette.dark,.10,3);tube(knee,ankle,.09,leather,.075,3);
+      if(!skirted)tube(top,knee,.12,palette.dark,.10,3);
+      const shin=skirted?storySkirtShin(knee,ankle,skirtHem):knee;
+      if(shin)tube(shin,ankle,.09,leather,.075,3);
       boot(side,true);
       const {elbow,wrist}=storyActorArm(shoulders[side],hands[side],side,pose.running);
       tube(shoulders[side],elbow,.105,warrior?iron:palette.cloth,.075,3);
@@ -784,7 +812,7 @@ function drawStoryActor(mesh,actor,time) {
     const breadth=(shoulders[1][1]-shoulders[0][1])/2;
     loft([[hip[2]-.15,.21,breadth*.90,0,hip[1]],[hip[2]+.14,.16,breadth*.77,lean*.3,hip[1]],
       [shoulderZ-.06,.20,breadth*1.06,lean,hip[1]],[shoulderZ+.04,.12,breadth*.68,lean,hip[1]]],warrior?iron:palette.cloth,5);
-    if(skirted)loft([[resident?.garment==='wrap'?.30:.15,.32,.35*build],[hip[2]+.04,.17,.23*build]],palette.cloth,5);
+    if(skirted)drapedSkirt();
     mantle(true);
     if(resident)drawStoryVillageClothes(actor,pose,true,{face,loft,tube,oval,box,chestPoint});
     drawStoryHead(mesh,actor,pose,role,palette,0,point,time);
@@ -812,10 +840,11 @@ function drawStoryActor(mesh,actor,time) {
     const top=[hip[0],hip[1]+lateral,hip[2]],ankle=feet[side];
     const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
     const thigh=(child?.107:warrior?.136:.121)*build;
-    shapedLimb(top,knee,.28,thigh*.90,thigh,thigh*.70,palette.dark);
-    shapedLimb(knee,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
+    if(!skirted)shapedLimb(top,knee,.28,thigh*.90,thigh,thigh*.70,palette.dark);
+    const shin=skirted?storySkirtShin(knee,ankle,skirtHem):knee;
+    if(shin)shapedLimb(shin,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
     if(warrior)oval([knee[0]+.04,knee[1],knee[2]],[.087,.094,.095],iron,detail?6:5);
-    if(detail)tube(storyActorMix(knee,ankle,.61),storyActorMix(knee,ankle,.76),thigh*.76,leather,thigh*.69);
+    if(detail&&!skirted)tube(storyActorMix(knee,ankle,.61),storyActorMix(knee,ankle,.76),thigh*.76,leather,thigh*.69);
     boot(side,false);
   }
 
@@ -843,9 +872,7 @@ function drawStoryActor(mesh,actor,time) {
     loft([[hip[2]-.32,.22,.29],[hip[2]+.04,.18,.23]],palette.cloth,6);
     if(detail)for(let k=-1;k<=1;k++)panel([[.223,k*.14-.045,hip[2]-.29],[.223,k*.14+.045,hip[2]-.29],[.20,k*.12+.04,hip[2]-.02],[.20,k*.12-.04,hip[2]-.02]],darkIron);
   } else if(skirted){
-    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'||resident?.garment==='wrap'?.35:.23;
-    const spread=.12*Math.abs(feet[0][0]-feet[1][0]);
-    drapedSkirt(hem,spread);
+    drapedSkirt();
     if(role==='queen'){
       panel([[.19,-.07,hip[2]+.08],[lean+.20,-.10,shoulderZ-.08],[lean+.20,.10,shoulderZ-.08],[.19,.07,hip[2]+.08]],palette.dark);
     }

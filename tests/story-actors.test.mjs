@@ -422,3 +422,21 @@ test('the visible palms, thumb and dressing reach their authored contact points'
     assert.ok(Math.hypot(...world.map((v,i)=>v-contact.point[i]))<.006,`${id} misses the contact at ${time}`);
   }
 });
+
+test('skirt rings follow blended hips without turning upward or flaring during wheel inspection',()=>{
+  const film=new context.CinematicStory();
+  for(const t of [23,26.5,26.7,27,28,29,31,33.7,34,120,124,130,193,205]){
+    const actor=film.sample(t).actors.find(a=>a.id==='mother'),pose=storyActorPose(actor,t);
+    const rings=context.storySkirtRings(pose,t,.23);
+    assert.equal(rings.length,5);
+    for(let row=1;row<rings.length;row++)for(let i=0;i<12;i++){
+      assert.ok(rings[row][i][2]<rings[row-1][i][2],`fold must descend at ${t}/${row}/${i}`);
+      assert.ok(rings[row][i].every(Number.isFinite));
+    }
+    if(pose.hip[2]<.60){
+      assert.ok(Math.max(...rings[4].map(p=>Math.abs(p[1])))<.38,'crouched hem does not spread like a disc');
+      assert.ok(rings[2][0][0]>Math.abs(rings[2][6][0]),'front cloth follows knees, not rear flare');
+    }
+    assert.deepEqual(context.storySkirtRings(pose,t,.23),rings,'exact seek preserves folds');
+  }
+});

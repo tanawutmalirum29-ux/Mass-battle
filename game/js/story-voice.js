@@ -42,9 +42,9 @@ function storyBoardDelivery(text,description) {
 }
 // Pronunciation belongs to the audio input, never to the subtitle or cue key.
 function storySpeechText(text){
-  // A contextual paraphrase avoids the homograph เพลา (time / axle).
-  // Do not replace bare เพลา elsewhere: it may mean time.
-  return text.replaceAll('ล้อจมถึงเพลา','ล้อจมถึงแกนล้อ').replaceAll('ศรัณย์','สะรัน');
+  // The screenplay itself uses แกนล้อ; no spoken synonym may diverge from it.
+  // Proper names can retain a phonetic spelling without changing their meaning.
+  return text.replaceAll('ศรัณย์','สะรัน');
 }
 function storyVoiceScript(story){
   const lines=storyVoiceLines(story).map(line=>{
