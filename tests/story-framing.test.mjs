@@ -46,6 +46,19 @@ function rayHitsCrown(eye,target,crown) {
   return last>0&&first<1;
 }
 
+test('the family two-shot holds both faces, gestures and feet above the captions',()=>{
+  for(let tick=0;tick<110;tick++){
+    const frame=api.filmFrameAt(8+tick/10);
+    for(const actor of frame.actors.filter(a=>a.id==='mother'||a.id==='child')){
+      for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
+        const p=project(mark.p,frame.camera,aspect);
+        assert.ok(p.depth>.12&&p.x>.08&&p.x<.92&&p.y>.10&&p.y<.80,
+          `${actor.id} ${mark.name} at ${frame.time} must stay visible at ${aspect}`);
+      }
+    }
+  }
+});
+
 test('the escorted patient, joined hands and soles stay above subtitles in both export orientations',()=>{
   for(const time of times) {
     const frame=api.filmFrameAt(time);
