@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
-const api=vm.runInContext('({filmFrameAt,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
+const api=vm.runInContext('({filmFrameAt,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
 const cast=['woundedEnemy','medic','queen'];
 
@@ -200,4 +200,29 @@ test('action inserts show the stuck axle, clearing timber and third bowl strike 
         'rim stays clear of subtitles at '+t+' / '+aspect+' '+JSON.stringify(p));
     }
   }
+});
+
+
+test('the winch operator stays in both crops through his cue before cutting to Rin',()=>{
+  const {x,y,z}=api.FILM_WINCH;
+  for(const time of [108,108.5,108.99,109,109.25,110,112,113.99]){
+    const frame=api.filmFrameAt(time),tham=frame.actors.find(a=>a.id==='engineer');
+    const rin=frame.actors.find(a=>a.id==='scout');
+    assert.equal(frame.subtitle?.speaker,'engineer');
+    assert.ok(Math.hypot(frame.camera.eye[0]-rin.x,frame.camera.eye[1]-rin.y)>1.1,
+      'the camera leaves room for Rin to walk out of the gate');
+    for(const aspect of [16/9,9/16])for(const point of [[tham.x,tham.y,tham.z+1.68],[x,y,z]]) {
+      const mark=project(point,frame.camera,aspect);
+      assert.equal(rayHitsActor(frame.camera.eye,point,rin),false);
+      assert.ok(mark.depth>.12&&mark.x>.13&&mark.x<.87&&mark.y>.12&&mark.y<.75,
+        `Tham and the winch stay in frame at ${time} (${aspect})`);
+    }
+  }
+  assert.equal(api.filmFrameAt(108.99).shotIndex,15);
+  assert.equal(api.filmFrameAt(109).shotIndex,16);
+  assert.deepEqual(api.filmFrameAt(108.99).camera.eye,api.filmFrameAt(109).camera.eye);
+  const follow=api.filmFrameAt(115.5),rin=follow.actors.find(a=>a.id==='scout');
+  const head=project([rin.x,rin.y,rin.z+1.65],follow.camera,9/16);
+  assert.equal(follow.subtitle?.speaker,'scout');
+  assert.ok(head.depth>.12&&head.x>.2&&head.x<.8&&head.y>.15&&head.y<.70);
 });
