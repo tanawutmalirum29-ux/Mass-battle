@@ -265,7 +265,7 @@ function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false,tilt=0) {
     mesh.quad(ring(i,1,a),ring(j,1,b),ring(j,.91,b),ring(i,.91,a),a<1||b<1?'#d99c72':'#e1cf9f');
     const inside=chipped?'#72a9a3':'#ca926c';
     mesh.quad(ring(i,.91,a),ring(j,.91,b),ring(j,.32,.19),ring(i,.32,.19),inside);
-    mesh.tri(ring(i,.32,.19),ring(j,.32,.19),[x,y,z+height*.19],inside);
+    mesh.tri(ring(i,.32,.19),ring(j,.32,.19),ring(0,0,.19),inside);
   }
 }
 
@@ -894,9 +894,12 @@ function drawStoryProp(mesh,prop){
     case 'measure':
       storyStageBowl(mesh,x,y,z,.14,.085,'#a68558');
       mesh.cylinder([x,y-.09,z+.06],[x,y-.075,z+.34],.029,'#816647',6);break;
-    case 'ladle':
-      storyStageBowl(mesh,x,y,z,.125,.061,'#947446');
-      mesh.cylinder([x,y,z+.035],[x+.09,y-.09,z+.22],.024,'#a38760',5);break;
+    case 'ladle': {
+      const tilt=prop.tilt||0;
+      storyStageBowl(mesh,x,y,z,.125,.061,'#947446',false,tilt);
+      mesh.cylinder(filmOffset(prop.point,filmTiltOffset([0,0,.035],tilt)),
+        filmOffset(prop.point,filmTiltOffset([.09,-.09,.22],tilt)),.024,'#a38760',5);break;
+    }
     case 'grain':
       for(let i=0;i<9;i++)mesh.ellipsoid(x+.064*Math.cos(i*2.4),y+.062*Math.sin(i*2.4),z+.021+(i%3)*.012,.032,.022,.018,'#eed39b',5);
       break;

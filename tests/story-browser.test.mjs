@@ -314,15 +314,33 @@ test('dialogue is drawn on the capture canvas, wraps in all export ratios and en
 test('authored performance cues persist across restart and reload without changing blocking',{timeout:30000},async t=>{
   const page=await open(t);
   const result=await page.evaluate(()=>{
-    seekStoryFilm(32);const position=storyPlayer.film.sample().actors.find(a=>a.id==='queen');
-    $('storyActor').value='queen';$('storyAction').value='wave';$('storyActionDuration').value='3';addStoryCue();
-    seekStoryFilm(33);const changed=storyDirectionFrame().actors.find(a=>a.id==='queen');
-    resetStoryFilm();seekStoryFilm(33);const repeated=storyDirectionFrame().actors.find(a=>a.id==='queen');
-    return {action:changed.action,repeat:repeated.action,samePosition:changed.x===position.x&&changed.y===position.y,cues:storyPlayer.cues.length};
+    const queen=frame=>frame.actors.find(a=>a.id==='queen');
+    $('storyActor').value='queen';$('storyAction').value='wave';$('storyActionDuration').value='3';
+    // The revised route has the queen walking at 32s and opening the hatch
+    // at 46.5s. Neither a new nor an old cue may break these authored actions.
+    seekStoryFilm(32);const moving=queen(storyPlayer.film.sample());addStoryCue();
+    const walkingRejected=storyPlayer.cues.length===0;
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:32,duration:3}];
+    seekStoryFilm(33);const walking=queen(storyDirectionFrame()),route=queen(storyPlayer.film.sample());
+    storyPlayer.cues=[];
+    seekStoryFilm(46.5);const opening=queen(storyPlayer.film.sample());addStoryCue();
+    const contactRejected=storyPlayer.cues.length===0;
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:46,duration:3}];
+    const protectedOpening=queen(storyDirectionFrame());
+    storyPlayer.cues=[];
+    // At 80s she is stationary in the ward, clear of scripted hand contacts.
+    seekStoryFilm(80);const position=queen(storyPlayer.film.sample());addStoryCue();
+    seekStoryFilm(81);const changed=queen(storyDirectionFrame());
+    resetStoryFilm();seekStoryFilm(81);const repeated=queen(storyDirectionFrame());
+    return {walkingRejected,walking:moving.moving&&walking.action==='walk',routeUnchanged:walking.x===route.x&&walking.y===route.y,
+      contactRejected,contactPreserved:!!opening.contacts?.[0]&&protectedOpening.action===opening.action&&!!protectedOpening.contacts?.[0],
+      beforeAction:position.action,action:changed.action,repeat:repeated.action,samePosition:changed.x===position.x&&changed.y===position.y,cues:storyPlayer.cues.length};
   });
+  assert.equal(result.walkingRejected,true);assert.equal(result.walking,true);assert.equal(result.routeUnchanged,true);
+  assert.equal(result.contactRejected,true);assert.equal(result.contactPreserved,true);assert.equal(result.beforeAction,'idle');
   assert.equal(result.action,'wave');assert.equal(result.repeat,'wave');assert.equal(result.samePosition,true);assert.equal(result.cues,1);
   await page.reload();await chooseFilm(page);
-  assert.equal(await page.evaluate(()=>{seekStoryFilm(33);return storyDirectionFrame().actors.find(a=>a.id==='queen').action;}),'wave');
+  assert.equal(await page.evaluate(()=>{seekStoryFilm(81);return storyDirectionFrame().actors.find(a=>a.id==='queen').action;}),'wave');
   await page.evaluate(()=>$('storyClearCues').click());
   assert.equal(await page.evaluate(()=>storyPlayer.cues.length),0);
 });

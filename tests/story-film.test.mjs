@@ -399,6 +399,28 @@ test('hospital arrivals and the supported exit use real doorways at a patient wa
   }
 });
 
+test('shots eight and nine complete the sack handoff and visible rice pour before the cut',()=>{
+  const film=new CinematicStory(),prop=(frame,id)=>frame.props.find(p=>p.id===id);
+  const handoff=film.sample(59.4),guard=actor(handoff,'store-guard'),cook=actor(handoff,'market-cook');
+  assert.equal(film.sample(53.5).shotIndex,7);
+  assert.equal(handoff.shotIndex,8);
+  assert.ok(guard.contacts.every(hand=>hand.weight>.9)&&cook.contacts[1].weight>.9,'both people support the same sack during the transfer');
+  const scooping=film.sample(60.4);
+  assert.equal(prop(scooping,'store-guard-cargo').open,1);
+  const pouring=film.sample(61.25),ladle=prop(pouring,'kitchen-ladle');
+  assert.ok(ladle.tilt>1,'the ladle visibly tips over the pot');
+  const grip=actor(pouring,'market-cook').contacts[0],c=Math.cos(ladle.tilt),s=Math.sin(ladle.tilt);
+  const expected=[ladle.point[0]+.08*c+.19*s,ladle.point[1]-.08,ladle.point[2]+.19*c-.08*s];
+  assert.ok(grip.weight>.95&&grip.point.every((v,i)=>Math.abs(v-expected[i])<1e-8),'the hand follows the tilted handle');
+  const finished=film.sample(61.5);
+  assert.equal(finished.shotIndex,8);
+  assert.deepEqual(plain(prop(finished,'kitchen-grain').point),[-14.12,12.12,.68]);
+  assert.deepEqual(plain(prop(film.sample(61.99),'kitchen-grain').point),plain(prop(finished,'kitchen-grain').point));
+  assert.deepEqual(plain(prop(film.sample(61.9),'kitchen-ladle').point),[-14.13,12.22,.72]);
+  assert.equal(film.sample(62).shotIndex,9);
+  film.seek(200);film.seek(61.25);assert.deepEqual(plain(prop(film.sample(),'kitchen-ladle')),plain(ladle));
+});
+
 test('handed props, the drum and the completed dressing survive nonsequential takes',()=>{
   const film=new CinematicStory();
   const prop=(frame,id)=>frame.props.find(p=>p.id===id);
