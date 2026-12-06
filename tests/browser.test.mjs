@@ -203,15 +203,32 @@ test('10,000-unit battlefield renders and advances with finite state', { timeout
 });
 
 test('single-file build opens offline with no runtime network dependencies', { timeout: 15000 }, async t => {
-  const page = await browser.newPage();
-  t.after(() => page.close());
+  const context = await browser.newContext({ offline: true });
+  t.after(() => context.close());
   const errors = [], network = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
+  const archiveURL = 'http://localhost/downloaded-game.html';
+  context.on('page', tab => tab.on('pageerror', error => errors.push(error.message)));
+  context.on('request', request => {
+    const archiveNavigation = request.isNavigationRequest() && request.url() === archiveURL;
+    if (/^https?:/.test(request.url()) && !archiveNavigation) network.push(request.url());
+  });
   const manifest = JSON.parse(await readFile(join(root, 'simverse.game.json'), 'utf8'));
-  await page.goto(pathToFileURL(join(root, 'dist', `Mass-Battle-SimVerse-v${manifest.version}.html`)).href);
+  const path = join(root, 'dist', `Mass-Battle-SimVerse-v${manifest.version}.html`);
+  let page = await context.newPage();
+  try {
+    await page.goto(pathToFileURL(path).href);
+  } catch (error) {
+    // Some managed browsers block all file: navigation. Serve only the
+    // original document bytes to a fresh tab; the network remains offline.
+    if (!String(error).includes('ERR_BLOCKED_BY_ADMINISTRATOR')) throw error;
+    await page.close();
+    page = await context.newPage();
+    const body = await readFile(path);
+    await page.route(archiveURL, route => route.fulfill({ contentType: 'text/html; charset=utf-8', body }), { times: 1 });
+    await page.goto(archiveURL);
+  }
   await page.locator('#openLibrary').click();
-  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
+  await page.getByRole('button', { name: /ตอนที่ 1 · ชามใบบิ่น/ }).click();
   await page.locator('#storyPlay').click();
   await page.waitForFunction(() => storyPlayer.film.time > .1);
   assert.deepEqual(errors, []);

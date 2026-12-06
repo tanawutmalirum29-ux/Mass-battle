@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import {exportScreenplay} from './export-screenplay.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(await readFile(resolve(root, 'simverse.game.json'), 'utf8'));
@@ -20,4 +21,5 @@ if (/<(?:script|link)\b[^>]*(?:src|href)=/i.test(html)) throw Error('Unbundled r
 await mkdir(resolve(root, 'dist'), { recursive: true });
 const filename = `Mass-Battle-SimVerse-v${manifest.version}.html`;
 await writeFile(resolve(root, 'dist', filename), html);
+await exportScreenplay(gameRoot,resolve(root,'dist'));
 console.log(`Built dist/${filename} (${Buffer.byteLength(html).toLocaleString()} bytes, fully offline).`);

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-actors','story-stage'])
+for(const file of ['story-gait','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const api=vm.runInContext('({filmFrameAt,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
@@ -45,6 +45,19 @@ function rayHitsCrown(eye,target,crown) {
   const first=(-b-Math.sqrt(d))/(2*a),last=(-b+Math.sqrt(d))/(2*a);
   return last>0&&first<1;
 }
+
+test('the family two-shot holds both faces, gestures and feet above the captions',()=>{
+  for(let tick=0;tick<120;tick++){
+    const frame=api.filmFrameAt(23+tick/10);
+    for(const actor of frame.actors.filter(a=>a.id==='mother'||a.id==='child')){
+      for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
+        const p=project(mark.p,frame.camera,aspect);
+        assert.ok(p.depth>.12&&p.x>.08&&p.x<.92&&p.y>.10&&p.y<.80,
+          `${actor.id} ${mark.name} at ${frame.time} must stay visible at ${aspect}`);
+      }
+    }
+  }
+});
 
 test('the escorted patient, joined hands and soles stay above subtitles in both export orientations',()=>{
   for(const time of times) {

@@ -1,0 +1,44 @@
+✔ moving upper-body actions retain locomotion and never slide in a kneeling pose (6.095567ms)
+✔ generic carrying does not invent a sack while escorting a child or a patient (30.386166ms)
+✔ adult and child stance feet stay planted in world space as their bodies travel (0.792122ms)
+✔ a walk cue at a stationary mark keeps both soles down and the hands free (0.407634ms)
+✔ uniformed people walk at ease unless their current cue requests a formation (0.173482ms)
+✔ independent walkers have individual footfalls while every stance remains planted (26.207926ms)
+✔ relaxed waiting and greetings vary between people, pause naturally and survive reverse seeking (83.341882ms)
+✔ a casual walk lets free wrists fall beside the body instead of posing both hands at the waist (7.948597ms)
+✔ adult and child holding hands meet at one world-space point without lifting the child (5.54638ms)
+✔ all film roles and context actions produce finite geometry at both detail levels (453.818564ms)
+✔ authored gestures preserve arm lengths and a straight wrist through the whole motion (133.263914ms)
+✔ cloth keeps its attachment fixed and repeats exactly after a reverse seek (0.776298ms)
+✔ the authored escort pairs approach, hold and release without changing hands or stretching (533.511563ms)
+✔ the hospital cast rises smoothly before the escort starts (7.151937ms)
+✔ a speaking cue, its listener and an ellipsis have separate, seekable performances (15.751214ms)
+✔ cropping an escort partner or switching detail preserves the shared hand mark (11.920195ms)
+✔ the lifting hands meet the bag and kit moves continuously between its attachment points (4.721028ms)
+✔ the complete five-minute film has twelve adjacent scenes and a distinct named cast (1.133396ms)
+✔ preview starts at the first scene and seek/sample never depend on play history (509.318049ms)
+✔ every sampled frame has finite geometry, a readable camera and renderer-supported actions (458.624404ms)
+✔ camera shots cover the timeline without gaps and subtitles identify exactly one actor (23.216263ms)
+✔ editing scenes are camera cuts with fresh seek-safe timing metadata (78.870669ms)
+✔ road life is already in motion before the opening and the mother-child camera cut (26.723262ms)
+✔ actors never teleport between scenes or waypoints, and remain on the authored streets (1238.051543ms)
+✔ rescue, gate repair, treatment and peace happen in visible causal order (15.315788ms)
+✔ pose transitions can blend deterministically and playback ends safely (7.931281ms)
+✔ authored blocking keeps bodies and wagons separated throughout the film (2110.715904ms)
+✔ palace card, ration work and camp gestures follow the same clock after a seek (11.390589ms)
+✔ the film stages each gait on its own cue and the patient favours the sound leg (582.697502ms)
+✔ stance feet keep both their world position and heading through turns and stop together (263.756405ms)
+✔ market errands are already underway at the cut and overlap browsing and conversation (88.545015ms)
+✔ outer districts have residents on walkable lanes and uniformed neighbours walk casually (394.813612ms)
+✔ hospital arrivals and the supported exit use real doorways at a patient walking pace (4054.181208ms)
+✔ every actor route clears the expanded residential buildings and palace wings (492.385783ms)
+✔ actors enter and leave enclosed rooms through real doors with body clearance (940.451491ms)
+✔ both wagons keep their wheels and forward shafts clear of buildings and room walls (151.80962ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10231.471846

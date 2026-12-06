@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
+for(const file of ['story-gait','story-film','story-heads','story-villagers','story-actors'])vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 vm.runInContext('globalThis.actorTest={storyActorPose,drawStoryActors};',context);
 const {storyActorPose,drawStoryActors}=context.actorTest;
 
@@ -18,6 +18,10 @@ function geometryRecorder(){
     },
     tri(a,b,c){this.triangles++;this.check([a,b,c]);},
     quad(a,b,c,d){this.triangles+=2;this.check([a,b,c,d]);},
+    surfaceQuad(points,normals){
+      this.triangles+=2;this.check(points);this.check(normals);
+      for(const n of normals)if(Math.abs(Math.hypot(...n)-1)>.00001)this.invalid.push(n);
+    },
     cylinder(a,b,radius,colour,segments=8,radiusEnd=radius){
       this.triangles+=segments*4;this.check([a,b]);
       if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(radiusEnd)||radiusEnd<0)this.invalid.push([radius,radiusEnd]);
@@ -254,6 +258,50 @@ test('the hospital cast rises smoothly before the escort starts',()=>{
   }
 });
 
+test('a speaking cue, its listener and an ellipsis have separate, seekable performances',()=>{
+  const film=new context.CinematicStory();
+  const poseAt=(id,t)=>{
+    const actor=film.seek(t).actors.find(a=>a.id===id);
+    return storyActorPose(actor,t);
+  };
+  for(const [id,time] of [['king',26],['child',14.5],['child',5]]){
+    assert.equal(poseAt(id,time).expression.jaw,0,'an authored talk gesture between lines keeps the mouth at rest');
+  }
+  const child=poseAt('child',25.2),mother=poseAt('mother',25.2);
+  assert.ok(child.headPitch<0&&mother.headPitch>0,'the child looks up while the adult looks down');
+  assert.ok(child.expression.innerBrow>0&&mother.expression.innerBrow>0);
+  assert.ok(child.expression.gesture>0&&mother.expression.gesture===0);
+  assert.equal(mother.expression.jaw,0);
+  const phrases=vm.runInContext('FILM_READINGS.get(FILM_DIALOGUE.find(line=>line[0]===231))',context);
+  const pauseStart=231+phrases[0].start+phrases[0].length,pauseEnd=231+phrases[1].start;
+  assert.ok(pauseEnd-pauseStart>.4);
+  for(let t=pauseStart+.01;t<pauseEnd;t+=.05)assert.equal(poseAt('woundedEnemy',t).expression.jaw,0);
+  for(const p of phrases){
+    const t=231+p.start+p.length*.5/p.beats;
+    assert.ok(poseAt('woundedEnemy',t).expression.jaw>.25);
+    assert.equal(poseAt('medic',t).expression.jaw,0);
+  }
+  assert.deepEqual(poseAt('child',25.2),child);
+  assert.ok(poseAt('mother',329).expression.smile>0,'the final reassurance reaches the face');
+});
+
+test('cropping an escort partner or switching detail preserves the shared hand mark',()=>{
+  const frame=new context.CinematicStory().sample(152.2);
+  const guide=frame.actors.find(a=>a.id==='scout'),child=frame.actors.find(a=>a.id==='child');
+  function draw(actor,cast){
+    const points=[],mesh=geometryRecorder();
+    mesh.cylinder=(a,b)=>points.push([...a],[...b]);
+    drawStoryActors(mesh,[actor],frame.time,cast);
+    return points;
+  }
+  for(const detail of [0,1]){
+    const actor={...guide,detail};
+    const withPartner=draw(actor,[actor,child]);
+    assert.notDeepEqual(withPartner,draw(actor,[actor]));
+    assert.deepEqual(withPartner,draw({...actor,handTarget:child},[actor]));
+  }
+});
+
 test('the lifting hands meet the bag and kit moves continuously between its attachment points',()=>{
   const make=(action,age)=>storyActorPose({id:'store-guard',role:'soldier',action,heldItem:'sack',actionTime:age},age);
   const ground=make('pickup',.9),carried=make('pickup',2),down=make('setdown',2);
@@ -268,5 +316,66 @@ test('the lifting hands meet the bag and kit moves continuously between its atta
   for(let i=1;i<=20;i++)for(const key of ['center','handle']){
     const a=kit((i-1)/20)[key],b=kit(i/20)[key];
     assert.ok(Math.hypot(...a.map((x,j)=>x-b[j]))<.23,'no teleport during the transfer');
+  }
+});
+
+test('villagers retain identity when seeking, with recognisable workwear at both detail levels',()=>{
+  const film=new context.CinematicStory();
+  const residents=film.sample(6).actors.filter(actor=>actor.villager);
+  assert.equal(residents.length,34);
+  assert.equal(new Set(residents.map(a=>a.villager.trade)).size,8);
+  assert.equal(new Set(residents.map(a=>a.villager.age)).size,3);
+  film.seek(310);film.seek(5);
+  const again=film.sample(6).actors;
+  for(const a of residents){
+    const b=again.find(actor=>actor.id===a.id);
+    assert.deepEqual([a.scale,a.color,a.villager,a.footwork],[b.scale,b.color,b.villager,b.footwork]);
+  }
+  const actor=residents.find(a=>a.villager.trade==='potter'),meshes=[];
+  for(const detail of [0,1]){
+    const mesh=geometryRecorder(),colours=new Set();
+    for(const [method,index] of [['tri',3],['quad',4],['cylinder',3]]){
+      const original=mesh[method];
+      mesh[method]=function(...args){colours.add(args[index]);original.apply(this,args);};
+    }
+    drawStoryActors(mesh,[{...actor,detail}],6);
+    assert.deepEqual(mesh.invalid,[]);assert.ok(colours.has('#925a41'),'potter apron');
+    assert.ok(colours.has('#b96948'),'clay pot');
+    meshes.push(mesh.triangles);
+  }
+  assert.ok(meshes[1]>meshes[0]);
+});
+
+test('occupational gestures release both hands for authored props and handholds',()=>{
+  const film=new context.CinematicStory(),jobs=new Map();
+  for(const a of film.sample(7).actors)if(a.villager)jobs.set(a.villager.trade,a);
+  for(const resident of jobs.values()){
+    for(const cargo of ['box','sack'])for(const action of ['pickup','carry','setdown']){
+      const pose=storyActorPose({...resident,action,actionTime:action==='setdown'?.45:1.5,moving:false,heldItem:cargo,previousAction:null},100);
+      for(const [side,hand] of pose.hands.entries()){
+        // The arm solver may shorten a reach by a few millimetres.
+        assert.ok(Math.hypot(hand[0]-pose.cargo[0],hand[1]-(side?.24:-.24),hand[2]-pose.cargo[2]-.02)<.005);
+      }
+    }
+    const base={...resident,action:'walk',moving:true,handWith:'child',handSide:1,previousAction:null,heldItem:null};
+    assert.equal(context.storyVillageHandsFree(base),false);
+    // An off-camera partner still reserves the hand and the baker's bread.
+    assert.equal(context.storyVillageHandsFree({...base,handWith:null,handhold:'child'}),false);
+    const held=storyActorPose(base,7),other={...base,villager:{...base.villager,trade:'porter'}};
+    assert.deepEqual(held.hands,storyActorPose(other,7).hands);
+  }
+});
+
+test('each of Mali’s three taps reaches the saved bowl rim and lifts between sounds',()=>{
+  const film=new context.CinematicStory(),{bowl,taps}=vm.runInContext('({bowl:FILM_MARKET_BOWL,taps:FILM_BOWL_KNOCKS})',context);
+  function hand(time){
+    const a=film.sample(time).actors.find(a=>a.id==='child');
+    return worldPoint(a,storyActorPose(a,time).hands[0]);
+  }
+  for(const at of taps){
+    const [x,y,z]=hand(at);
+    assert.ok(Math.abs(Math.hypot(x-bowl.x,y-bowl.y)-bowl.radius)<.005);
+    assert.ok(Math.abs(z-bowl.base-bowl.height)<.022);
+    assert.ok(hand(at-.22)[2]-z>.09);
   }
 });

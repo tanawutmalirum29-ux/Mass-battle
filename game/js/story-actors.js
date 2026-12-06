@@ -19,6 +19,27 @@ const STORY_ACTOR_PALETTES = Object.freeze({
   archer: {cloth:'#5f7b70',dark:'#374c47',trim:'#cab98a',hair:'#49352b',skin:'#d3a17c'}
 });
 
+const STORY_MANTLES = {
+  king:           {field:'#395c8e',border:'#e5c17c',drop:.203,bias:0},
+  queen:          {field:'#307b79',border:'#f1d594',drop:.208,bias:0},
+  enemyCommander: {field:'#865344',border:'#d1b093',drop:.162,bias:.065},
+  scout:          {field:'#83906b',border:'#c3b58b',drop:.156,bias:-.083},
+  mother:         {field:'#ac7386',border:'#e2b79e',drop:.191,bias:.137},
+  child:          {field:'#be603e',border:'#edb568',drop:.150,bias:.038}
+};
+
+// Palm marks relative to the waist for an unoccupied hand. A character can
+// leave their familiar resting pose to speak, take a prop or reach a partner.
+const STORY_REST_HANDS = {
+  king: [null,[.21,.26,.19]],
+  queen: [[.22,-.055,.15],[.20,.061,.11]],
+  scout: [null,[.16,.21,.19]],
+  medic: [null,[.11,.29,.10]],
+  engineer: [null,[.10,.23,.08]],
+  mother: [[.20,-.11,.30],null],
+  child: [[.17,-.10,.11],[.20,.06,.09]]
+};
+
 function storyActorHash(value) {
   let hash=2166136261;
   for(const letter of String(value))hash=Math.imul(hash^letter.charCodeAt(0),16777619);
@@ -124,10 +145,42 @@ function storyActorHoldHands(actor,pose,time) {
   pose.hands[side]=storyActorMix(pose.hands[side],target,weight);
 }
 
+// Distances are in head-local metres. Inner and outer brow controls can move
+// independently, so concern, resolve and relief also read in a silent shot.
+const STORY_EXPRESSIONS = {
+  question: {inner:.022,outer:.009,smile:.001,lid:.13,tilt:.095},
+  concern:  {inner:.025,outer:-.009,smile:-.013,lid:.06,tilt:.055},
+  urgent:   {inner:-.009,outer:.012,smile:-.008,lid:.18,tilt:-.035},
+  firm:     {inner:-.014,outer:.004,smile:-.002,lid:-.12,tilt:0},
+  warm:     {inner:.009,outer:.001,smile:.018,lid:-.12,tilt:.065}
+};
+
+function storyActorExpression(actor,time,personality) {
+  const cue=actor.performance,tone=STORY_EXPRESSIONS[cue?.tone];
+  const weight=tone?cue.weight*(cue.listening?.62:1):0;
+  const accent=cue?.accent||0;
+  const period=3.1+personality*1.8;
+  const blinkTime=((time+personality*7.3)%period+period)%period;
+  const blink=blinkTime<.075?storyActorEase(blinkTime/.075):1-storyActorEase((blinkTime-.075)/.135);
+  const ambient=actor.performance===undefined&&(actor.speaking||actor.action==='talk');
+  const beat=(Number(actor.actionTime)||0)*(2.5+.6*personality)+personality;
+  const jaw=cue?.mouth??(ambient?Math.sin(Math.PI*beat)**2*(.42+.24*Math.sin(beat*1.7)):0);
+  return {
+    jaw,round:cue?.round??jaw*.4,smile:(tone?.smile||0)*weight,
+    innerBrow:(tone?.inner||0)*weight,outerBrow:(tone?.outer||0)*weight,
+    eyeOpen:(1-blink)*(1+(tone?.lid||0)*weight),
+    roll:(tone?.tilt||0)*weight*(.7+.3*accent),
+    nod:accent*(cue?.listening?.065:cue?.tone==='question'?-.055:.035),
+    gesture:cue&&!cue.listening?accent:0
+  };
+}
+
 function storyActorPose(actor,time) {
   const action=actor.action||'idle',age=Math.max(0,Number(actor.actionTime)||0);
+  const resident=actor.villager;
   const identity=String(actor.id||actor.role||'person'),personality=storyMotionHash(identity);
   const offset=personality*Math.PI*2;
+  const expression=storyActorExpression(actor,time,personality);
   const movement=actor.moving??(Number(actor.speed)>.03||action==='walk'||action==='run');
   const track=movement?actor.footwork:null,style=track?.style||storyGaitStyle(actor),gait=STORY_GAITS[style];
   const running=movement&&style==='run',weight=movement?(track?.weight??1):0;
@@ -148,6 +201,7 @@ function storyActorPose(actor,time) {
   const armsBeat=(Math.cos(armPhase)+(relaxed?.055*Math.sin(armPhase*2+offset):0))*weight;
   let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*Math.sin(phase)**2-(style==='carry'||style==='retreat'?.035:.012));
   let lean=gait.lean*weight+rest*storyMotionDrift(identity,time,5.9,'posture')*.012,dip=0;
+  if(resident?.age==='elder'){lean+=.055;dip=.025;}
   const feet=track?track.feet.map(p=>p.slice()):[];
   const footPitch=track?track.pitch.slice():[0,0],footYaw=track?track.yaw.slice():[0,0];
   for(let side=0;!track&&side<2;side++){
@@ -175,7 +229,10 @@ function storyActorPose(actor,time) {
   if(action==='kneel'&&!movement){
     hipHeight=.54;lean=.15;feet[0]=[-.34,-.15,.10];feet[1]=[.30,.17,.10];
   }
-  if(action==='work'&&!movement){hipHeight=.86;lean=.20;feet[0][0]=-.12;feet[1][0]=.20;}
+  const workBeat=(age%1.25)/1.25;
+  // Lift, plant the tool on the work, then let the body take its weight.
+  const workLift=storyActorEase(workBeat/.50)*(1-storyActorEase((workBeat-.56)/.19));
+  if(action==='work'&&!movement){hipHeight=.85+.036*workLift;lean=.21-.072*workLift;feet[0][0]=-.12;feet[1][0]=.20;}
   if(action==='pull'){lean=-.17;if(!movement){feet[0][0]=-.20;feet[1][0]=.24;}}
   if(action==='bow'&&!movement){lean=.26*Math.sin(Math.min(1,age/1.6)*Math.PI/2);dip=.10;}
   let lift=1,reach=0;
@@ -187,33 +244,51 @@ function storyActorPose(actor,time) {
     hipHeight-=crouch*.52;lean+=crouch*.26;dip+=crouch*.08;
   }
   if(action==='inspect'){hipHeight-=.19;lean+=.24;dip+=.07;}
+  const atEase=!movement&&['idle','talk','point'].includes(action);
+  if(atEase)lean+=expression.gesture*(actor.performance?.tone==='question'?.052:.034);
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
   const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
-  const twist=armsBeat*(style==='carry'?.011:running?.083:.034)+settling*.12;
-  const span=actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
+  const twist=armsBeat*(style==='carry'?.011:running?.083:.034)+settling*.12+(atEase?.044*expression.gesture:0);
+  const span=resident?.build ? .278*resident.build : actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
     ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
   const roll=transfer*(style==='limp'?.045:.018)+settling*.24;
   const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
   const hands=[[lean+.015,-span-.035+sway,hipHeight-.105],[lean+.015,span+.035+sway,hipHeight-.105]];
   let headPitch=(action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0)+weight*(style==='limp'?.12:running?-.07:0);
   let headYaw=relaxed?storyMotionDrift(identity,time,3.8+personality*2,'attention')*(movement?.035:.11):0;
+  let eyeAim=0;
   const gaze=actor.gazeTarget||actor.lookAt;
   const gazePoint=Array.isArray(gaze)?gaze:gaze&&Number.isFinite(gaze.x)&&Number.isFinite(gaze.y)?[gaze.x,gaze.y,gaze.z]:null;
   if(gazePoint){
     const target=Math.atan2(gazePoint[1]-(Number(actor.y)||0),gazePoint[0]-(Number(actor.x)||0))-(Number(actor.heading)||0);
-    headYaw=storyActorClamp(Math.atan2(Math.sin(target),Math.cos(target)),-.68,.68);
+    const bearing=Math.atan2(Math.sin(target),Math.cos(target)),attention=actor.gazeWeight??1;
+    headYaw+=(storyActorClamp(bearing,-.68,.68)-headYaw)*attention;
+    eyeAim=storyActorClamp(bearing-headYaw,-.45,.45)*attention;
+    if(Number.isFinite(gazePoint[2])){
+      const eyeHeight=(Number(actor.z)||0)+(shoulderZ+.34)*bodyScale;
+      const distance=Math.hypot(gazePoint[0]-(actor.x||0),gazePoint[1]-(actor.y||0));
+      headPitch+=storyActorClamp(Math.atan2(eyeHeight-gazePoint[2],distance),-.42,.40)*.78*attention;
+    }
   }
   headPitch+=rest*storyMotionDrift(identity,time,4.8,'nod')*.024;
   if(movement){
     for(let side=0;side<2;side++){
       const swing=(side?-1:1)*armsBeat*(backward?-1:1);
-      const armSize=relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1;
+      const armSize=(relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1)*
+        (resident?.age==='elder'?.78:resident?.age==='youth'?1.12:1);
       hands[side]=[lean-.02+swing*gait.arms*armSize,sway+(side?1:-1)*(span+.047),hipHeight-.10+weight*(running?.365:style==='march'?.06:.015)+Math.max(0,swing)*.028];
     }
   }else if(rest){
     for(let side=0;side<2;side++){
       hands[side][0]+=(.015+storyMotionHash(identity+':rest:'+side)*.035)*rest;
       hands[side][2]+=settling*(side?-.35:.35);
+    }
+  }
+  const restingHands=STORY_REST_HANDS[actor.id];
+  if(restingHands&&!movement&&(action==='idle'||action==='talk')&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
+    for(let side=0;side<2;side++){
+      const mark=restingHands[side];
+      if(mark)hands[side]=[lean+mark[0],sway+mark[1],hipHeight+mark[2]+breath];
     }
   }
   // The injured arm remains protected when a limp comes to rest; otherwise
@@ -224,13 +299,15 @@ function storyActorPose(actor,time) {
     // Short phrases have a gesture, a release and a listening pause. A fixed
     // raised hand with the same sine on every citizen reads as a crowd loop.
     const period=3.5+personality*1.8,beat=((age+personality*period)%period)/period;
-    const phrase=storyActorEase((beat-.06)/.17)*(1-storyActorEase((beat-.60)/.24));
-    const hand=[lean+.27+gesture*.05,-.34,hipHeight+.30+Math.sin(age*2.3+offset)*.045];
+    const phrase=actor.performance===undefined?storyActorEase((beat-.06)/.17)*(1-storyActorEase((beat-.60)/.24)):expression.gesture;
+    const inviting=actor.performance?.tone==='warm'||actor.performance?.tone==='question';
+    const hand=[lean+(inviting?.38:.26)+gesture*.05,inviting?-.22:-.36,hipHeight+(inviting?.22:.38)+Math.sin(age*2.3+offset)*.045];
     hands[0]=storyActorMix(hands[0],hand,phrase);
     headPitch+=Math.sin(age*(1.9+personality*.3)+offset)*.033*phrase;
   }
   if(action==='point'){
-    hands[0]=[lean+.65,-.29,shoulderZ+.02];
+    const extend=storyActorEase((age-.10)/.38),settle=storyActorEase((age-.54)/.32);
+    hands[0]=storyActorMix([lean+.15,-.30,hipHeight+.31],[lean+.65,-.29,shoulderZ+.07-settle*.06],extend);
     hands[1]=[lean+.08,.32,hipHeight+.17];
   }
   if(action==='wave'){
@@ -240,6 +317,12 @@ function storyActorPose(actor,time) {
   }
   if(action==='kneel'&&!movement){
     hands[0]=[.51,-.20,.54+Math.sin(age*2.1)*.025];hands[1]=[.47,.19,.48];
+    if(actor.role==='healer'){
+      const pass=.5-.5*Math.cos(age*2.6);
+      hands[0]=[.40+.15*pass,-.21+.095*pass,.73-.10*pass];
+      hands[1]=[.53,.10,.64];
+      headPitch+=.065*(1-pass);
+    }
   }
   if(action==='carry'||actor.heldItem==='sack'||actor.heldItem==='box'){
     const contact=action==='pickup'||action==='setdown'?reach:1;
@@ -247,14 +330,23 @@ function storyActorPose(actor,time) {
     hands[1]=storyActorMix(hands[1],[cargo[0],.24,cargo[2]+.02],contact);
   }
   if(action==='inspect'){hands[0]=[.48,-.12,.64];hands[1]=[.43,.18,.68];headPitch=.32;}
+  if(action==='tap') {
+    // Work in world space so the knuckle meets the glazed rim at each sound.
+    const bowl=FILM_MARKET_BOWL,dx=actor.x-bowl.x,dy=actor.y-bowl.y,length=Math.hypot(dx,dy);
+    const x=bowl.x+dx/length*bowl.radius-actor.x,y=bowl.y+dy/length*bowl.radius-actor.y;
+    const c=Math.cos(actor.heading),s=Math.sin(actor.heading);
+    const contact=Math.max(...FILM_BOWL_KNOCKS.map(at=>storyActorEase(1-Math.abs(time-at)/.21)));
+    const reach=storyActorEase(age/.8);
+    hands[0]=storyActorMix(hands[0],[(x*c+y*s)/bodyScale,(y*c-x*s)/bodyScale,
+      (bowl.base+bowl.height+.018+.105*(1-contact))/bodyScale],reach);
+  }
   if(action==='pull'){
     const force=Math.sin(age*3)*.04;
     hands[0]=[.64+force,-.16,hipHeight+.27];hands[1]=[.64+force,.16,hipHeight+.27];
   }
   if(action==='work'){
-    const stroke=(Math.sin(age*5)+1)/2;
     const workHeight=movement?hipHeight+.12:.72;
-    hands[0]=[.42,-.18,workHeight+stroke*.30];hands[1]=[.49,.18,workHeight-.04];
+    hands[0]=[.56-.25*workLift,-.18-.055*workLift,workHeight+.49*workLift];hands[1]=[.49,.18,workHeight-.04];
   }
   if(action==='shield'){
     hands[1]=storyActorMix(hands[1],[lean+.50,.28,hipHeight+.33],actor.gear?.shield??1);
@@ -268,8 +360,12 @@ function storyActorPose(actor,time) {
     hands[1]=[lean+.36,.36,hipHeight+.28];
     headPitch=-.04;if(!movement){feet[0][0]=-.20;feet[1][0]=.23;}
   }
+  if(resident&&storyVillageHandsFree(actor)){
+    storyVillageHands(resident,action,age,hip,lean,hands,movement);
+  }
   for(let side=0;side<2;side++)hands[side]=storyActorReach(shoulders[side],hands[side]);
-  const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,headYaw,movement,running,phase,weight,action,age,offset};
+  headPitch+=expression.nod;
+  const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,headYaw,eyeAim,expression,workLift,movement,running,phase,weight,action,age,offset};
   if(actor.previousAction&&actor.previousAction!==action&&age<.28){
     const previous=storyActorPose({...actor,action:actor.previousAction,
       actionTime:(Number(actor.previousActionTime)||0)+age,previousAction:null,handTarget:null},time);
@@ -312,13 +408,13 @@ function storyGearPose(actor,pose) {
     center:storyActorAdd(grip,storyActorScale(normal,.065+.055*shield)),normal};
 }
 
-function drawStoryActors(mesh,actors,time=0) {
+function drawStoryActors(mesh,actors,time=0,cast=actors) {
   if(!mesh||!Array.isArray(actors))return;
-  const partners=new Map(actors.map(actor=>[actor.id,actor]));
+  const partners=new Map(cast.map(actor=>[actor.id,actor]));
   for(const actor of actors){
     if(actor.visible===false||![actor.x,actor.y].every(Number.isFinite))continue;
     const partner=partners.get(actor.handWith||actor.handhold);
-    drawStoryActor(mesh,partner?{...actor,handTarget:partner}:actor,time);
+    drawStoryActor(mesh,partner&&partner.visible!==false?{...actor,handTarget:partner}:actor,time);
   }
 }
 
@@ -329,14 +425,16 @@ function drawStoryActor(mesh,actor,time) {
   const officer=role==='commander'||role==='enemyCommander';
   const warrior=officer||role==='soldier'||role==='guard'||role==='archer';
   const female=role==='queen'||role==='mother'||role==='healer';
-  const featured=actor.featured!==false&&(royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
-  const detail=actor.detail===0?false:featured;
+  const resident=actor.villager,build=resident?.build??1;
+  const skirted=female||resident?.garment==='wrap'||resident?.garment==='shawl';
+  const featured=actor.featured!==false&&(actor.featured===true||royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
+  const detail=actor.detail!==0&&featured&&(actor.screenHeight??Infinity)>=110;
   const sides=detail?8:6;
-  const palette={...(STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
+  const palette={...(resident?.palette||STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
   if(rawRole==='enemy'){palette.cloth='#a45b48';palette.dark='#633b34';palette.trim='#c7a579';}
   if(typeof actor.color==='string')palette.cloth=actor.color;
   const variation=storyActorHash(actor.id);
-  if(!featured){
+  if(!featured&&!resident){
     if(variation>.66)palette.skin='#b98061';
     else if(variation<.25)palette.skin='#e1b18b';
   }
@@ -359,11 +457,14 @@ function drawStoryActor(mesh,actor,time) {
     const p=[[-a,-b,-d],[a,-b,-d],[a,b,-d],[-a,b,-d],[-a,-b,d],[a,-b,d],[a,b,d],[-a,b,d]].map(v=>[v[0]+x,v[1]+y,v[2]+z]);
     for(const f of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]])face(f.map(i=>p[i]),color);
   }
-  function loft(rows,color,count=sides,rotation=Math.PI/4){
+  function loft(rows,color,count=sides,rotation=Math.PI/4,bind){
     let previous;
     for(let j=0;j<rows.length;j++){
       const [z,rx,ry,x=0,y=0]=rows[j];
-      const ring=Array.from({length:count},(_,i)=>{const t=rotation+i*Math.PI*2/count;return [x+Math.cos(t)*rx,y+Math.sin(t)*ry,z];});
+      const ring=Array.from({length:count},(_,i)=>{
+        const t=rotation+i*Math.PI*2/count,p=[x+Math.cos(t)*rx,y+Math.sin(t)*ry,z];
+        return bind?bind(p):p;
+      });
       if(previous)for(let i=0;i<count;i++)face([previous[i],previous[(i+1)%count],ring[(i+1)%count],ring[i]],Array.isArray(color)?color[(i+j)%color.length]:color);
       if(!j)face([...ring].reverse(),Array.isArray(color)?color[0]:color);
       if(j===rows.length-1)face(ring,Array.isArray(color)?color[0]:color);
@@ -375,6 +476,55 @@ function drawStoryActor(mesh,actor,time) {
     loft([[z-rz,rx*.35,ry*.35,x,y],[z-rz*.35,rx*.90,ry*.90,x,y],[z+rz*.3,rx,ry,x,y],[z+rz,rx*.40,ry*.40,x,y]],color,count);
   }
   function panel(points,color){face(points,color);}
+
+  const shoulderSpan=shoulders[1][1]-shoulders[0][1];
+  function chestPoint([x,y,z]){
+    const influence=storyActorClamp((z-hip[2]-.04)/(shoulderZ-hip[2]-.04),0,1);
+    const side=(y-hip[1])*influence/shoulderSpan;
+    return [x+side*(shoulders[1][0]-shoulders[0][0]),y,z+side*(shoulders[1][2]-shoulders[0][2])];
+  }
+
+  function mantle(simple){
+    const cloth=resident?.garment==='shawl'?{field:palette.dark,border:palette.trim,drop:.205,bias:.085}:STORY_MANTLES[role];
+    if(!cloth)return;
+    const {field,border,drop,bias}=cloth;
+    const n=simple?8:16;
+    let previous;
+    for(const [row,rx,ry] of [[0,.119,.138],[.33,.195,.295],[.91,.242,.345],[1,.245,.343]]){
+      const ring=[];
+      for(let i=0;i<n;i++){
+        const a=i*2*Math.PI/n,forward=Math.cos(a),side=Math.sin(a);
+        const length=drop*(.33+.67*forward*forward)+bias*side;
+        const ridge=row*.012*Math.cos(a*6);
+        const lag=simple?[0,0,0]:storyActorFabric(pose,time,side,row);
+        ring.push(chestPoint([lean+(rx+ridge+(warrior?.050*row:0))*forward+lag[0]*.18,
+          hip[1]+(ry+ridge)*(child?.78:1.05)*side*build+lag[1]*.22,shoulderZ+.088-row*(.09+length)+lag[2]*.4]));
+      }
+      if(previous)for(let i=0;i<n;i++){
+        const j=(i+1)%n;
+        const colour=row===1?border:role==='king'&&row===.33?'#dac8a1':field;
+        panel([previous[i],previous[j],ring[j],ring[i]],colour);
+        if(royal&&!simple&&row===.91){
+          const a=storyActorMix(previous[i],ring[i],.80),b=storyActorMix(previous[j],ring[j],.80);
+          const c=storyActorMix(previous[i],ring[i],.89),d=storyActorMix(previous[j],ring[j],.89);
+          const lift=p=>[p[0]+.004*Math.cos((i+.5)*2*Math.PI/n),p[1]+.004*Math.sin((i+.5)*2*Math.PI/n),p[2]+.002];
+          panel([a,b,d,c].map(lift),border);
+        }
+      }
+      previous=ring;
+    }
+    if(!simple&&(royal||role==='scout')){
+      const centre=chestPoint([lean+.24,hip[1],shoulderZ-drop*.75]);
+      const radius=royal?.061:.038;
+      const edge=Array.from({length:8},(_,i)=>{
+        const a=i*Math.PI/4;
+        return [centre[0]+.010,centre[1]+Math.cos(a)*radius,centre[2]+Math.sin(a)*radius*1.2];
+      });
+      const peak=[centre[0]+.035,centre[1],centre[2]];
+      for(let i=0;i<8;i++)face([edge[i],edge[(i+1)%8],peak],i%4<2?gold:'#a67949');
+      oval(peak,[.016,.022,.027],role==='queen'?'#53aca0':role==='king'?'#ae5747':palette.dark,6);
+    }
+  }
 
   // The sole, ball and instep share the foot's planted heading, even while
   // the hips turn a corner. The underside sits two millimetres above the set.
@@ -440,9 +590,10 @@ function drawStoryActor(mesh,actor,time) {
   }
 
   function drapedSkirt(hem,spread){
-    const count=detail?10:6,rows=[
+    const count=detail?14:6,rows=[
       [hip[2]+.06,.17,.23,0,hip[1],0],
       [hip[2]-.23,.27,.30,0,hip[1]*.5,.48],
+      [hem+.062,.31+spread,.344,-.026,-hip[1]*.53,.92],
       [hem,.32+spread,.35,-.03,-hip[1]*.6,1]
     ];
     let previous;
@@ -450,13 +601,14 @@ function drawStoryActor(mesh,actor,time) {
       const ring=Array.from({length:count},(_,i)=>{
         const angle=i*Math.PI*2/count,fold=1+drop*.035*Math.cos(angle*5);
         const sway=storyActorFabric(pose,time,Math.sin(angle),drop);
-        return [x+Math.cos(angle)*rx*fold+sway[0]*.35,y+Math.sin(angle)*ry*fold+sway[1],z+sway[2]];
+        const step=feet[Math.sin(angle)<0?0:1][0]*pose.weight;
+        return [x+Math.cos(angle)*rx*fold+sway[0]*.35+step*.18*drop*drop,
+          y+Math.sin(angle)*ry*build*fold+sway[1],z+sway[2]+Math.abs(step)*.075*drop*drop];
       });
       if(previous)for(let i=0;i<count;i++){
         const j=(i+1)%count;
-        panel([previous[i],previous[j],ring[j],ring[i]],i%5===2?palette.dark:palette.cloth);
+        panel([previous[i],previous[j],ring[j],ring[i]],drop===1?palette.trim:i%6===3?palette.dark:palette.cloth);
       }
-      if(drop===1&&role==='queen')for(let i=0;i<count;i++)tube(ring[i],ring[(i+1)%count],.016,gold,.016,4);
       previous=ring;
     }
   }
@@ -490,22 +642,15 @@ function drawStoryActor(mesh,actor,time) {
     const breadth=(shoulders[1][1]-shoulders[0][1])/2;
     loft([[hip[2]-.15,.21,breadth*.90,0,hip[1]],[hip[2]+.14,.16,breadth*.77,lean*.3,hip[1]],
       [shoulderZ-.06,.20,breadth*1.06,lean,hip[1]],[shoulderZ+.04,.12,breadth*.68,lean,hip[1]]],warrior?iron:palette.cloth,5);
-    if(female)loft([[.15,.32,.35],[hip[2]+.04,.17,.23]],palette.cloth,5);
-    const head=[lean+.025,hip[1]*.72,shoulderZ+.30],size=child?1.16:1;
-    const hy=Math.cos(pose.headYaw),hs=Math.sin(pose.headYaw),hp=Math.cos(pose.headPitch),ps=Math.sin(pose.headPitch);
-    const headAt=([x,y,z])=>{
-      const along=x*hp+z*ps;
-      return [head[0]+along*hy-y*hs,head[1]+along*hs+y*hy,head[2]-x*ps+z*hp];
-    };
-    oval(head,[.178*size,.18*size,.232*size],skin,5);
-    oval(headAt([.17*size,0,-.012]),[.049,.043,.07],skin,4);
-    const cap=warrior?darkIron:role==='healer'?'#eee6ce':role==='scout'?palette.dark:palette.hair;
-    oval(headAt([-.025,0,.15*size]),[.18*size,.188*size,.105*size],cap,5);
+    if(skirted)loft([[resident?.garment==='wrap'?.30:.15,.32,.35*build],[hip[2]+.04,.17,.23*build]],palette.cloth,5);
+    mantle(true);
+    if(resident)drawStoryVillageClothes(actor,pose,true,{face,loft,tube,oval,box,chestPoint});
+    drawStoryHead(mesh,actor,pose,role,palette,0,point,time);
     if(royal){
-      loft([[head[2]+.18,.19,.19,head[0]],[head[2]+.31,.19,.19,head[0]]],gold,5);
       panel([[lean-.19,-.31,shoulderZ],[lean-.19,.31,shoulderZ],[-.38,.38,.37],[-.38,-.38,.37]],palette.dark);
     }else if(officer)panel([[lean-.19,-.30,shoulderZ],[lean-.19,.30,shoulderZ],[-.38,.34,.44],[-.38,-.34,.44]],palette.cloth);
     if(gear)drawKit(true);
+    if(actor.bandaged)drawBandage(true);
     drawCargo();
     return;
   }
@@ -524,7 +669,7 @@ function drawStoryActor(mesh,actor,time) {
     const lateral=side===0?-.145:.145;
     const top=[hip[0],hip[1]+lateral,hip[2]],ankle=feet[side];
     const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
-    const thigh=child?.107:warrior?.136:.121;
+    const thigh=(child?.107:warrior?.136:.121)*build;
     shapedLimb(top,knee,.28,thigh*.90,thigh,thigh*.70,palette.dark);
     shapedLimb(knee,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
     if(warrior)oval([knee[0]+.04,knee[1],knee[2]],[.087,.094,.095],iron,detail?6:5);
@@ -533,36 +678,62 @@ function drawStoryActor(mesh,actor,time) {
   }
 
   // Clothing has separate hem, waist, breast and shoulder volumes.
-  const bodyFront=warrior?.22:female?.18:.20;
-  const width=child?.199:warrior?.286:role==='scout'?.228:female?.242:.256;
+  const bodyFront=(warrior?.22:female?.18:.20)*Math.sqrt(build);
+  const width=(child?.199:warrior?.286:role==='scout'?.228:female?.242:.256)*build;
   const shirtColor=warrior?darkIron:palette.cloth;
   loft([[hip[2]-.10,bodyFront*.92,width,0,hip[1]],[hip[2]+.13,bodyFront*.76,width*.82,lean*.30,hip[1]],
     [shoulderZ-.18,bodyFront*1.05,width*1.05,lean*.81,hip[1]],[shoulderZ-.055,bodyFront*.99,width*1.12,lean*.94,hip[1]],
-    [shoulderZ+.042,.12,width*.58,lean,hip[1]]],shirtColor);
+    [shoulderZ+.042,.12,width*.58,lean,hip[1]]],shirtColor,sides,Math.PI/4,chestPoint);
   if(warrior){
-    // Convex breastplate, with visible brass edging and cloth skirt.
-    panel([[lean+.205,-.21,shoulderZ-.09],[lean+.242,0,shoulderZ-.04],[lean+.205,.21,shoulderZ-.09],
-      [.185,.19,hip[2]+.10],[.23,0,hip[2]+.035],[.185,-.19,hip[2]+.10]],iron);
-    tube([lean+.218,-.20,shoulderZ-.09],[lean+.218,.20,shoulderZ-.09],.014,gold,.014,4);
+    // Both halves of the cuirass meet at a raised ridge on the sternum.
+    for(const side of [-1,1]){
+      const plate=([x,y,z])=>chestPoint([x,hip[1]+side*y,z]);
+      const collar=[lean+.187,.218,shoulderZ-.065],sternum=[lean+.259,0,shoulderZ-.16];
+      const flank=[lean*.65+.174,.222,shoulderZ-.265],waist=[.185,.153,hip[2]+.09],keel=[.227,0,hip[2]+.052];
+      face([collar,[lean+.202,.052,shoulderZ-.035],sternum,flank].map(plate),iron);
+      face([flank,sternum,keel,waist].map(plate),rawRole.startsWith('enemy')?'#686e77':'#647989');
+      if(role!=='enemyCommander')tube(plate(collar),plate([lean+.202,.052,shoulderZ-.035]),.012,gold,.012,4);
+      if(detail){
+        const top=[lean*.44+.221,0,hip[2]+.217],corner=[lean*.44+.190,.171,hip[2]+.248];
+        face([top,corner,[corner[0],corner[1],corner[2]-.019],[top[0],0,top[2]-.019]].map(plate),gold);
+      }
+    }
     loft([[hip[2]-.32,.22,.29],[hip[2]+.04,.18,.23]],palette.cloth,6);
     if(detail)for(let k=-1;k<=1;k++)panel([[.223,k*.14-.045,hip[2]-.29],[.223,k*.14+.045,hip[2]-.29],[.20,k*.12+.04,hip[2]-.02],[.20,k*.12-.04,hip[2]-.02]],darkIron);
-  } else if(female){
-    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'?.35:.23;
+  } else if(skirted){
+    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'||resident?.garment==='wrap'?.35:.23;
     const spread=.12*Math.abs(feet[0][0]-feet[1][0]);
     drapedSkirt(hem,spread);
     if(role==='queen'){
       panel([[.19,-.07,hip[2]+.08],[lean+.20,-.10,shoulderZ-.08],[lean+.20,.10,shoulderZ-.08],[.19,.07,hip[2]+.08]],palette.dark);
-      tube([lean+.19,-.14,shoulderZ-.03],[lean+.19,.14,shoulderZ-.03],.022,gold);
     }
   } else {
     loft([[hip[2]-.23,.23,.28],[hip[2]+.08,.18,.23]],palette.cloth,6);
     if(detail)panel([[.227,-.08,hip[2]-.21],[.227,.08,hip[2]-.21],[lean+.20,.06,shoulderZ-.07],[lean+.20,-.06,shoulderZ-.07]],palette.dark);
   }
-  if(role==='scout'||child||role==='healer'){
-    const collar=child?'#bc6b43':role==='scout'?'#88956c':palette.trim;
+  if(royal){
+    // Each brocade panel hangs from one side of the sash. The leading knee
+    // lifts its own hem, leaving the space between the two legs open.
+    for(const sign of [-1,1]){
+      const foot=feet[sign<0?0:1],lag=storyActorFabric(pose,time,sign,1);
+      const high=[.208,hip[1]+sign*.11,hip[2]+.10];
+      const low=[(role==='queen'?.327:.269)+Math.max(0,foot[0])*.18+lag[0]*.19,
+        sign*.12+lag[1]*.50,Math.max(.14,hip[2]-(role==='queen'?.60:.43))+lag[2]];
+      const clothPoint=(u,v)=>{
+        const p=storyActorMix(high,low,v);
+        return [p[0]+.014*(1-u*u),p[1]+u*(.071+.021*v),p[2]+v*.047*Math.abs(u)];
+      };
+      for(const [a,b,colour] of [[-1,-.80,gold],[-.80,.80,palette.dark],[.80,1,gold]])
+        panel([clothPoint(a,0),clothPoint(b,0),clothPoint(b,1),clothPoint(a,1)],colour);
+      const mark=(u,v)=>{const p=clothPoint(u,v);p[0]+=.006;return p;};
+      panel([mark(0,.54),mark(.40,.67),mark(0,.82),mark(-.40,.67)],gold);
+    }
+  }
+  if(role==='healer'){
+    const collar=palette.trim;
     loft([[shoulderZ-.079,.193,width*.99,lean,hip[1]],[shoulderZ-.023,.184,width*1.01,lean,hip[1]],
       [shoulderZ+.059,.107,.122,lean+.018,hip[1]]],collar,8);
-    const end=role==='scout'?.26:.16;
+    const end=.16;
     const flutter=storyActorFabric(pose,time,.3,1);
     panel([[lean+.168,-.095+hip[1],shoulderZ+.006],[lean+.196,.088+hip[1],shoulderZ-.033],
       [lean+.219+flutter[0]*.3,.033+hip[1]+flutter[1]*.6,shoulderZ-end+flutter[2]],
@@ -591,18 +762,31 @@ function drawStoryActor(mesh,actor,time) {
       previous=ring;
     }
     if(royal){
-      for(const side of [-1,1])oval([lean-.03,side*.26,shoulderZ],[.17,.11,.07],'#ece1c6',6);
-      if(detail)for(const side of [-1,1])oval([lean+.13,hip[1]+side*.205,shoulderZ-.035],[.026,.041,.041],gold,5);
+      // A narrow woven border follows the last free row as the cloak settles.
+      for(let i=0;i<6;i+=2){
+        const a=previous[i],b=previous[i+1],mid=storyActorMix(a,b,.5);
+        panel([[a[0]-.008,a[1],a[2]+.05],[mid[0]-.012,mid[1],mid[2]+.095],
+          [b[0]-.008,b[1],b[2]+.05],[mid[0]-.012,mid[1],mid[2]+.023]],gold);
+      }
     }
   }
+  mantle(!detail);
+  if(resident)drawStoryVillageClothes(actor,pose,false,{face,loft,tube,oval,box,chestPoint});
 
   for(let side=0;side<2;side++){
     const shoulder=shoulders[side],hand=hands[side];
     const limb=storyActorArm(shoulder,hand,side),{elbow,wrist}=limb;
-    const arm=child?.076:warrior?.104:.091;
+    const arm=(child?.076:warrior?.104:.091)*build;
     shapedLimb(shoulder,elbow,.26,arm*.90,arm*1.06,arm*.74,warrior?iron:palette.cloth);
     shapedLimb(elbow,wrist,.32,arm*.72,arm*.85,arm*.43,warrior?darkIron:skin);
-    oval(shoulder,warrior?[.126,.118,.102]:[arm,arm*1.05,arm*.97],warrior?iron:palette.cloth,detail?9:6);
+    if(warrior){
+      oval(shoulder,[.141,.135,.108],iron,detail?9:6);
+      if(officer)tube(storyActorMix(shoulder,elbow,.20),storyActorMix(shoulder,elbow,.29),.120,gold,.111,8);
+    }else{
+      oval(shoulder,[arm,arm*1.05,arm*.82],palette.cloth,detail?8:6);
+      if(detail)tube(storyActorMix(shoulder,elbow,.68),storyActorMix(shoulder,elbow,.76),arm*.89,
+        royal?gold:palette.dark,arm*.85,6);
+    }
     if(detail)tube(storyActorMix(elbow,wrist,.64),storyActorMix(elbow,wrist,.92),warrior?.072:.060,leather,warrior?.053:.048,5);
     sculptHand(side,limb);
   }
@@ -610,120 +794,7 @@ function drawStoryActor(mesh,actor,time) {
   // The head turns independently to a partner and nods only during the proper cue.
   const neck=[lean,hip[1],shoulderZ+.025];
   tube(neck,[lean+.012,hip[1]*.72,shoulderZ+.20],child?.079:.092,skin,.085);
-  const headYaw=pose.headYaw;
-  const headCenter=[lean+.015,hip[1]*.72,shoulderZ+.30],headScale=child?1.17:1;
-  const hc=Math.cos(headYaw),hs=Math.sin(headYaw),pc=Math.cos(pose.headPitch),ps=Math.sin(pose.headPitch);
-  function headPoint(p){
-    const px=p[0]*pc+p[2]*ps,pz=-p[0]*ps+p[2]*pc;
-    return [headCenter[0]+(px*hc-p[1]*hs)*headScale,headCenter[1]+(px*hs+p[1]*hc)*headScale,headCenter[2]+pz*headScale];
-  }
-  function headFace(points,color){face(points.map(headPoint),color);}
-  function headOval(center,r,color,count=detail?8:5){
-    const [x,y,z]=center,[rx,ry,rz]=r;
-    const rows=[[-1,.32],[-.38,.9],[.30,1],[1,.40]],rings=rows.map(([h,rad])=>Array.from({length:count},(_,i)=>{
-      const a=i*Math.PI*2/count;return [x+Math.cos(a)*rx*rad,y+Math.sin(a)*ry*rad,z+h*rz];
-    }));
-    for(let j=1;j<rings.length;j++)for(let k=0;k<count;k++)headFace([rings[j-1][k],rings[j-1][(k+1)%count],rings[j][(k+1)%count],rings[j][k]],color);
-    headFace([...rings[0]].reverse(),color);headFace(rings[rings.length-1],color);
-  }
-  const faceWidth=child?.185:female?.178:.19;
-  const jaw=child?.61:officer?.96:female?.74:.84;
-  const profile=[[-.207,.067,faceWidth*jaw*.48,.042],[-.173,.103,faceWidth*jaw*.78,.037],
-    [-.105,.145,faceWidth*jaw,.020],[-.018,.171,faceWidth,.002],
-    [.065,.178,faceWidth,-.007],[.132,.166,faceWidth*.94,-.018],
-    [.193,.128,faceWidth*.82,-.025],[.230,.071,faceWidth*.52,-.025]];
-  let previousRing;
-  const cheeks=detail?12:6;
-  for(const [z,depth,width,x] of profile){
-    const ring=Array.from({length:cheeks},(_,i)=>[x+depth*Math.cos(i*2*Math.PI/cheeks),width*Math.sin(i*2*Math.PI/cheeks),z]);
-    if(previousRing)for(let i=0;i<cheeks;i++){
-      const j=(i+1)%cheeks;headFace([previousRing[i],previousRing[j],ring[j],ring[i]],skin);
-    }
-    else headFace([...ring].reverse(),skin);
-    previousRing=ring;
-  }
-  headFace(previousRing,skin);
-  for(const side of [-1,1]){
-    headOval([-.013,side*faceWidth,-.010],[.045,.032,.064],skin,6);
-    if(detail)headOval([-.009,side*(faceWidth+.025),-.010],[.022,.011,.035],'#b88069',5);
-  }
-  // Hair cap and locks follow the head orientation, not the torso.
-  headOval([-.035,0,.15],[.18,faceWidth+.012,.13],palette.hair);
-  if(female){
-    for(const side of [-1,1]){
-      let previous;
-      for(let row=0;row<4;row++){
-        const drop=row/3,lag=storyActorFabric(pose,time,side,drop);
-        const rx=.07*(1-drop*.38),ry=.057*(1-drop*.25);
-        const ring=Array.from({length:6},(_,i)=>{
-          const a=i*Math.PI/3;
-          return [-.08-.035*drop+Math.cos(a)*rx+lag[0]*.27,side*.16+Math.sin(a)*ry+lag[1]*.40,.17-drop*.43];
-        });
-        if(previous)for(let i=0;i<6;i++)headFace([previous[i],previous[(i+1)%6],ring[(i+1)%6],ring[i]],palette.hair);
-        previous=ring;
-      }
-      headFace(previous,palette.hair);
-    }
-    headOval([-.17,0,-.02],[.08,.17,.20],palette.hair,6);
-    if(role==='queen')headOval([-.18,0,.10],[.10,.12,.10],palette.hair,6);
-  }
-  if(child){
-    for(const side of [-1,1])headFace([[.127,side*.089,.197],[.170,side*.046,.141],
-      [.164,side*.104,.083],[.109,side*.148,.134]],palette.hair);
-  }
-  // Wrap the eyelids and brows around the cheek planes so they read in profile.
-  const blinkClock=((time+variation*4.7)%4.7+4.7)%4.7;
-  const blink=blinkClock<.19?Math.sin(Math.PI*blinkClock/.19)**2:0;
-  for(const side of [-1,1]){
-    const eye=(y,z,depth=0)=>[.194-y*.35+depth,side*y,.042+(z-.042)*(1-blink*.96)];
-    headFace([eye(.035,.039),eye(.069,.059),eye(.115,.051),eye(.081,.026),eye(.049,.027)],'#f2e5ce');
-    headFace(Array.from({length:6},(_,i)=>eye(.072+Math.cos(i*Math.PI/3)*.014,.043+Math.sin(i*Math.PI/3)*.013,.004)),'#35342f');
-    if(detail)headFace([eye(.062,.046,.005),eye(.068,.050,.005),eye(.074,.046,.005),eye(.067,.042,.005)],'#fff4da');
-    const brow=(y,z)=>[.194-y*.35,side*y,z];
-    headFace([brow(.034,.077),brow(.076,.092),brow(.118,.082),brow(.113,.073),brow(.074,.081),brow(.038,.069)],palette.hair);
-  }
-  const bridge=[.170,0,.070],tip=[child?.206:.227,0,-.022],nostrils=[[.166,-.037,-.040],[.166,.037,-.040]];
-  headFace([bridge,nostrils[0],tip],skin);headFace([bridge,tip,nostrils[1]],skin);
-  headFace([tip,nostrils[0],nostrils[1]],'#b67e64');
-  const talking=actor.speaking||pose.action==='talk';
-  const opening=talking?.010+(Math.sin(time*13+pose.offset)+1)*.013:.006;
-  headFace([[.164,-.049,-.082],[.181,-.020,-.078+opening],[.184,0,-.080+opening],
-    [.181,.020,-.078+opening],[.164,.049,-.082],[.178,.025,-.085-opening],[.181,0,-.089-opening],[.178,-.025,-.085-opening]],'#754b43');
-  if(detail)headFace([[.164,-.045,-.085],[.178,-.022,-.087-opening],[.181,0,-.091-opening],
-    [.178,.022,-.087-opening],[.164,.045,-.085],[.176,.023,-.099-opening],[.177,0,-.102-opening],[.176,-.023,-.099-opening]],'#c68a75');
-  if(role==='king'||role==='enemyCommander'||role==='engineer'){
-    headFace([[.17,-.13,-.066],[.195,-.055,-.11],[.17,0,-.13],[.195,.055,-.11],[.17,.13,-.066],[.12,.115,-.17],[.11,0,-.215],[.12,-.115,-.17]],palette.hair);
-    headFace([[.185,-.10,-.057],[.190,0,-.064],[.185,.10,-.057],[.189,.10,-.086],[.195,0,-.076],[.189,-.10,-.086]],palette.hair);
-  }
-  if(royal){
-    // Raised gold band, individual points and an inset front jewel.
-    const count=8,r=.19;
-    for(let k=0;k<count;k++){
-      const a=k*Math.PI*2/count,b=(k+1)*Math.PI*2/count,mid=(a+b)/2;
-      headFace([[Math.cos(a)*r,Math.sin(a)*r,.18],[Math.cos(b)*r,Math.sin(b)*r,.18],
-        [Math.cos(b)*r,Math.sin(b)*r,.25],[Math.cos(a)*r,Math.sin(a)*r,.25]],gold);
-      headFace([[Math.cos(a)*r,Math.sin(a)*r,.245],[Math.cos(mid)*(r+.005),Math.sin(mid)*(r+.005),role==='king'?.37:.33],[Math.cos(b)*r,Math.sin(b)*r,.245]],gold);
-    }
-    headOval([.195,0,.24],[.025,.044,.045],role==='queen'?'#60b5ab':'#ad5d45',6);
-  } else if(warrior&&role!=='archer'){
-    headOval([-.02,0,.14],[.205,.205,.15],darkIron,detail?8:6);
-    headFace([[.18,-.20,.085],[.19,.20,.085],[.17,.20,.14],[.17,-.20,.14]],iron);
-    for(const side of [-1,1])headFace([[.05,side*.20,.12],[.11,side*.20,-.12],[-.08,side*.20,-.12],[-.13,side*.20,.15]],iron);
-    if(officer){
-      headFace([[-.18,-.02,.23],[.18,-.02,.25],[.13,-.02,.43],[-.16,-.02,.40]],palette.cloth);
-      headFace([[-.18,.02,.23],[.18,.02,.25],[.13,.02,.43],[-.16,.02,.40]],palette.cloth);
-    }
-  } else if(role==='healer'){
-    headOval([-.01,0,.18],[.20,.205,.105],'#eee6ce',7);
-    headFace([[.17,-.18,.12],[.17,.18,.12],[.15,.18,.19],[.15,-.18,.19]],palette.trim);
-  } else if(role==='engineer'){
-    headOval([-.02,0,.18],[.20,.205,.09],palette.dark,7);
-    headFace([[.17,-.22,.12],[.24,-.22,.12],[.24,.22,.12],[.17,.22,.12]],palette.dark);
-  } else if(role==='scout'||role==='archer'){
-    headOval([-.075,0,.14],[.18,.22,.17],palette.dark,6);
-    headFace([[.10,-.22,.14],[.13,-.22,-.12],[-.19,-.22,-.17],[-.22,-.22,.14]],palette.dark);
-    headFace([[.10,.22,.14],[.13,.22,-.12],[-.19,.22,-.17],[-.22,.22,.14]],palette.dark);
-  }
+  drawStoryHead(mesh,actor,pose,role,palette,detail?2:1,point,time);
 
   if(role==='healer'||role==='engineer'||role==='merchant'){
     // Aprons and shoulder satchels identify work, rather than army uniforms.
@@ -747,7 +818,8 @@ function drawStoryActor(mesh,actor,time) {
       box([lean+.228,0,shoulderZ-.25],[.015,.20,.06],palette.trim);
     }
     if(role==='engineer'&&pose.action==='work'){
-      const hand=hands[0],end=[hand[0]+.04,hand[1],hand[2]-.31];
+      const hand=hands[0],angle=.56-pose.workLift*1.54;
+      const end=[hand[0]+.31*Math.sin(angle),hand[1],hand[2]-.31*Math.cos(angle)];
       tube(hand,end,.026,'#82603e',.026,5);box(end,[.16,.09,.09],darkIron);
     }
   }
@@ -794,6 +866,16 @@ function drawStoryActor(mesh,actor,time) {
     if(actor.heldItem==='sack')drawStorySupplyBag(mesh,point(pose.cargo),scale);
     if(actor.heldItem==='box')box(pose.cargo,[.44,.53,.44],'#ab8559');
   }
+  function drawBandage(simple){
+    const {elbow,wrist,thumb,palm}=storyActorArm(shoulders[0],hands[0],0);
+    const wrap=t=>storyActorMix(elbow,wrist,t);
+    tube(wrap(.27),wrap(.79),.085,'#f4e5c8',.074,simple?4:8);
+    if(simple)return;
+    for(const t of [.35,.51,.67])tube(wrap(t),wrap(t+.053),.088-t*.013,'#cbbba1',.087-t*.013,8);
+    const knot=storyActorAdd(wrap(.53),storyActorScale(thumb,.078));
+    const end=storyActorAdd(knot,storyActorScale(palm,.055));end[2]-=.065;
+    panel([knot,storyActorAdd(knot,storyActorScale(palm,.032)),end],'#e8d8b9');
+  }
   if(gear)drawKit(false);
   if(role==='archer'){
     const h=hands[1],top=[h[0]-.12,h[1],h[2]+.45],bottom=[h[0]-.12,h[1],h[2]-.45];
@@ -813,10 +895,7 @@ function drawStoryActor(mesh,actor,time) {
     oval(high,[.09,.09,.10],gold,8);
     oval([high[0],high[1],high[2]+.08],[.045,.045,.05],'#9d5648',6);
   }
-  if(actor.bandaged){
-    const {elbow,wrist}=storyActorArm(shoulders[0],hands[0],0);
-    tube(storyActorMix(elbow,wrist,.30),storyActorMix(elbow,wrist,.76),.083,'#e8dcc1',.073,6);
-  }
+  if(actor.bandaged)drawBandage(false);
   if(role==='scout'){
     box([-.21,.24,hip[2]+.04],[.14,.15,.22],leather);
     if(pose.action==='talk'||pose.action==='point'){

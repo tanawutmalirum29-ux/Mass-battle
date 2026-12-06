@@ -35,19 +35,19 @@ async function open(t,{viewport={width:1280,height:800},sdk=false,noGL=false}={}
 }
 async function chooseFilm(page){
   await page.locator('#openLibrary').click();
-  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
+  await page.getByRole('button',{name:/ตอนที่ 1 · ชามใบบิ่น/}).click();
   await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
 }
 test('film is reachable by its Thai title and keeps the battle editor off screen on mobile',{timeout:45000},async t=>{
   for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390],[568,320]]) {
     const page=await open(t,{viewport:{width,height}});
-    assert.match(await page.locator('#filmChoices').textContent(),/31 ฉากตามมุมกล้อง/,'The library and player use the same scene definition');
-    assert.equal(await page.title(),'ประตูแห่งรุ่งอรุณ · Mass Battle');
+    assert.match(await page.locator('#filmChoices').textContent(),/5:36 นาที · ภาพยนตร์ · 36 ฉาก/,'The library and player use the same scene definition');
+    assert.equal(await page.title(),'ตอนที่ 1 · ชามใบบิ่น · Mass Battle');
     assert.deepEqual(await page.evaluate(()=>[canvas.width,canvas.height,storyPlayer.film.time,running]),[1920,1080,0,false]);
     assert.equal(await page.locator('#panel').isVisible(),false);
     assert.equal(await page.locator('#presets').isVisible(),false);
     assert.equal(await page.locator('#storyShotMonitor').isVisible(),true);
-    assert.equal(await page.locator('#storyShotPosition').textContent(),'ฉาก 1 / 31');
+    assert.equal(await page.locator('#storyShotPosition').textContent(),'ฉาก 1 / 36');
     await page.locator('#storyPanelToggle').click();
     for(let tab=0;tab<4;tab++){
       await page.locator('#storyTab'+tab).click();
@@ -73,44 +73,44 @@ test('each camera cut is a reachable scene with immediate timing after seeks, pl
       return {index:storyPlayer.frame.shotIndex,time:storyPlayer.film.time,number:$('storyShotPosition').textContent,
         active:Number($('storyChapters').querySelector('[aria-current="step"]').dataset.scene),start:shot.start};
     });
-    seekStoryFilm(12.4);const middle=summary();
+    seekStoryFilm(27.4);const middle=summary();
     $('storyShotReplay').click();const replay=summary();
     $('storyShotNext').click();const next=summary();
     $('storyShotPrevious').click();const previous=summary();
     seekStoryFilm(4.95);running=true;updateStoryLoop(performance.now(),.1,.1);running=false;
     const played=summary();
     window.filmRegistration.recording.prepareRestart();const prepared=summary();
-    seekStoryFilm(18.95);window.filmRegistration.recording.launch();
+    seekStoryFilm(34.95);window.filmRegistration.recording.launch();
     updateStoryLoop(performance.now(),.1,.1);running=false;const take=summary();
-    seekStoryFilm(300);const finished=summary();
+    seekStoryFilm(storyPlayer.film.duration);const finished=summary();
     return {all,middle,replay,next,previous,played,prepared,take,finished,
       sceneCards:$('storyChapters').children.length,keypad:control('chapter').input,
       previousDisabled:$('storyShotPrevious').disabled,nextDisabled:$('storyShotNext').disabled};
   });
-  assert.equal(report.sceneCards,31);assert.equal(report.keypad,'keypad');
+  assert.equal(report.sceneCards,36);assert.equal(report.keypad,'keypad');
   report.all.forEach((state,index)=>{
     assert.equal(state.index,index);assert.equal(state.active,index);assert.equal(state.time,state.start);
-    assert.equal(state.number,`ฉาก ${index+1} / 31`);
+    assert.equal(state.number,`ฉาก ${index+1} / 36`);
   });
-  assert.match(report.middle.timing,/ผ่าน 4\.4 \/ 11\.0 วิ/);
-  assert.match(report.middle.timing,/0:08–0:19/);
-  assert.equal(report.replay.time,8);assert.equal(report.replay.running,false);assert.match(report.replay.timing,/ผ่าน 0\.0/);
-  assert.equal(report.next.time,19);assert.equal(report.next.index,3);
-  assert.equal(report.previous.time,8);assert.equal(report.previous.index,2);
-  assert.equal(report.played.index,1);assert.equal(report.played.number,'ฉาก 2 / 31');
-  assert.match(report.played.host,/ฉาก 2 \/ 31/);
+  assert.match(report.middle.timing,/ผ่าน 4\.4 \/ 12\.0 วิ/);
+  assert.match(report.middle.timing,/0:23–0:35/);
+  assert.equal(report.replay.time,23);assert.equal(report.replay.running,false);assert.match(report.replay.timing,/ผ่าน 0\.0/);
+  assert.equal(report.next.time,35);assert.equal(report.next.index,4);
+  assert.equal(report.previous.time,23);assert.equal(report.previous.index,3);
+  assert.equal(report.played.index,1);assert.equal(report.played.number,'ฉาก 2 / 36');
+  assert.match(report.played.host,/ฉาก 2 \/ 36/);
   assert.equal(report.prepared.time,0);assert.equal(report.prepared.index,0);assert.match(report.prepared.timing,/ผ่าน 0\.0 \/ 5\.0 วิ/);
-  assert.equal(report.take.index,3);assert.equal(report.take.number,'ฉาก 4 / 31');
-  assert.equal(report.finished.number,'ฉาก 31 / 31');assert.match(report.finished.timing,/ผ่าน 6\.0 \/ 6\.0 วิ · เหลือ 0\.0/);
+  assert.equal(report.take.index,4);assert.equal(report.take.number,'ฉาก 5 / 36');
+  assert.equal(report.finished.number,'ฉาก 36 / 36');assert.match(report.finished.timing,/ผ่าน 14\.0 \/ 14\.0 วิ · เหลือ 0\.0/);
   assert.equal(report.previousDisabled,false);assert.equal(report.nextDisabled,true);
 });
 test('shot notes follow the visible cast, camera and current gestures without listing the whole city',{timeout:30000},async t=>{
   const page=await open(t,{sdk:true});
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
-    const mother=at(12),palace=at(32),ward=at(61),scout=at(114.5),treatment=at(232),escort=at(240);
-    seekStoryFilm(32);
-    storyPlayer.cues=[{actor:'queen',action:'wave',start:31,duration:3}];
+    const mother=at(26),palace=at(37),ward=at(61),scout=at(114.5),treatment=at(232),escort=at(240);
+    seekStoryFilm(37);
+    storyPlayer.cues=[{actor:'queen',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
     storyPlayer.camera='follow';storyPlayer.actor='medic';
     const follow=storyShotInspector();
@@ -123,7 +123,7 @@ test('shot notes follow the visible cast, camera and current gestures without li
     return {mother,palace,ward,scout,treatment,escort,cue,follow:follow.label,sizes};
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
-  assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/ชาวเมือง:.*เดิน/);
+  assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
   assert.match(report.palace.cast,/ราชาอัคริน.*ราชินีมาลินี.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
   assert.deepEqual(report.palace.visibleIds,['king','queen','commander','scout']);
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
@@ -176,7 +176,7 @@ test('playing, pausing, seeking and restarting keep frame and subtitle determini
     resetStoryFilm();
     return {same,dialogue,slowFrameAdvance,clock:storyPlayer.film.time,running,sameCanvas:canvas===original,sameStream:battleAudio.capture.stream.id===stream};
   });
-  assert.equal(state.same,true);assert.equal(state.dialogue.speaker,'commander');assert.match(state.dialogue.text,/บัง/);
+  assert.equal(state.same,true);assert.equal(state.dialogue.speaker,'commander');assert.match(state.dialogue.text,/ล้อ/);
   assert.ok(Math.abs(state.slowFrameAdvance-.4)<1e-8,'Slow drawing must not stretch the five-minute screenplay');
   assert.equal(state.clock,0);assert.equal(state.running,false);assert.equal(state.sameCanvas,true);assert.equal(state.sameStream,true);
 });
@@ -186,18 +186,18 @@ test('dialogue is drawn on the capture canvas, wraps in all export ratios and en
     const reports=[];const original=ctx.fillText;
     try{
       for(const resolution of ['1920x1080','1080x1920','1080x1080','1080x1350']){
-        setResolution(resolution);seekStoryFilm(39.5);const texts=[];
+        setResolution(resolution);seekStoryFilm(41.5);const texts=[];
         ctx.fillText=function(text,x,y,maxWidth){texts.push({text:String(text),x,y,width:this.measureText(String(text)).width,maxWidth});return original.call(this,text,x,y,maxWidth);};
         renderStoryFilm();ctx.fillText=original;
         reports.push({resolution,texts,width:canvas.width,height:canvas.height});
       }
-      seekStoryFilm(300);const finished=storyPlayer.film.sample();
+      seekStoryFilm(storyPlayer.film.duration);const finished=storyPlayer.film.sample();
       return {reports,finished:finished.finished,goals:finished.goalState,playing:running};
     }finally{ctx.fillText=original;}
   });
   for(const report of reports.reports){
     assert.ok(report.texts.some(item=>item.text==='ราชาอัคริน'));
-    assert.ok(report.texts.some(item=>item.text.includes('เปิดไว้')||item.text.includes('คนสุดท้าย')));
+    assert.ok(report.texts.some(item=>item.text.includes('เปิดไว้')||item.text.includes('สองคน')));
     for(const item of report.texts){assert.ok(item.x>=0&&item.x<=report.width);assert.ok(item.y>=0&&item.y<report.height);assert.ok(!item.maxWidth||item.maxWidth<=report.width);}
   }
   assert.equal(reports.finished,true);assert.equal(reports.goals.complete,true);assert.equal(reports.playing,false);
@@ -296,7 +296,7 @@ test('software rendering preserves the film and subtitles without WebGL',{timeou
     const pixels=ctx.getImageData(canvas.width/2,canvas.height/2,12,12).data;
     return {fallback:storyPlayer.fallback,scene:storyPlayer.frame.sceneIndex,dialogue:storyPlayer.frame.subtitle.text,painted:[...pixels].some((v,i)=>i%4!==3&&v>25)};
   });
-  assert.equal(result.fallback,true);assert.equal(result.scene,5);assert.ok(result.painted);assert.match(result.dialogue,/เกวียน|ลูก|ขยับ/);
+  assert.equal(result.fallback,true);assert.equal(result.scene,5);assert.ok(result.painted);assert.match(result.dialogue,/ผลัก|ลูก|ล้อ/);
 });
 
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
@@ -365,4 +365,71 @@ test('Thai titles center on the canvas and caption lines fit inside their own pa
     return reports;
   });
   assert.ok(reports.every(r=>r.centered&&r.marketClear&&r.inside&&r.aligned));
+});
+
+test('offline mobile build plays the market in both renderers and records later episodes as text on black', {timeout:70000}, async t=>{
+  // Package exactly this checkout, including when only the browser suite runs.
+  const {execFileSync}=await import('node:child_process');
+  execFileSync(process.execPath,[join(root,'scripts/build.mjs')]);
+  const {version}=JSON.parse(await readFile(join(root,'simverse.game.json'),'utf8'));
+  const html=await readFile(join(root,'dist','Mass-Battle-SimVerse-v'+version+'.html'));
+  for(const noGL of [false,true]){
+    const context=await browser.newContext({viewport:{width:390,height:844},offline:true});
+    t.after(()=>context.close());
+    const page=await context.newPage(),errors=[],requests=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('request',request=>{if(!request.isNavigationRequest())requests.push(request.url());});
+    if(noGL)await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};
+    });
+    // Only the initial document is supplied from disk. All network access is offline.
+    const documentURL=base+'/offline.html';
+    await page.route(documentURL,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
+    await page.goto(documentURL);await chooseFilm(page);await page.evaluate(()=>document.fonts.ready);
+    const result=await page.evaluate(()=>{
+      setResolution('1080x1920');seekStoryFilm(6.1);
+      const mode=storyPlayer.fallback,pixel=ctx.getImageData(canvas.width*.5,canvas.height*.45,1,1).data;
+      seekStoryFilm(309);
+      const gesture=storyPlayer.frame.actors.find(a=>a.id==='child').action;
+      const episodeCount=$('filmChoices').children.length;
+      selectWorkspace('films');$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
+      const art=storyPlayer.stage.render,boardIDs=[],outOfFrame=[];
+      let paints=0,copied='',expected='';
+      storyPlayer.stage.render=function(...args){paints++;return art.apply(this,args);};
+      try{
+        for(const entry of filmLibrary.slice(1)){
+          selectWorkspace(entry.story.id);
+          const control=buildStorySceneControls().find(c=>c.id==='chapter');
+          if(control.max!==entry.shots.length||$('storySeek').max!==String(entry.story.duration))throw Error('wrong episode controls');
+          control.apply(entry.shots.length);seekStoryFilm(entry.story.duration-.1);
+          const frame=storyPlayer.frame;
+          if(frame.shot.remaining>.11||!frame.board.description||!$('storyTab1').hidden)throw Error('wrong end card');
+          const corner=ctx.getImageData(5,5,1,1).data;if(corner[0]+corner[1]+corner[2]!==0)throw Error('expected black');
+          boardIDs.push(entry.story.id);
+        }
+        selectWorkspace('gate-of-dawn-2');seekStoryFilm(5);
+        storyPlayer.captions=false;
+        expected=storyPlayer.frame.board.description.replace(/\s/g,'');
+        const fill=ctx.fillText;
+        try{
+          ctx.fillText=function(line,x,y,maxWidth){
+            copied+=line.replace(/\s/g,'');
+            if(x<0||x>canvas.width||y<0||y>=canvas.height||maxWidth>canvas.width)outOfFrame.push(line);
+            return fill.call(this,line,x,y,maxWidth);
+          };
+          for(const resolution of ['1280x720','1080x1920','1080x1080']){setResolution(resolution);renderStoryFilm();}
+        }finally{ctx.fillText=fill;}
+      }finally{storyPlayer.stage.render=art;}
+      selectWorkspace('gate-of-dawn');
+      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,paints,
+        captured:copied.includes(expected),outOfFrame,resumed:storyPlayer.film.time};
+    });
+    assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
+    assert.equal(result.episodeCount,12);assert.equal(new Set(result.boardIDs).size,11);
+    assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
+    assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
+    assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
+    assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
+  }
 });
