@@ -9,7 +9,7 @@ vm.runInContext('globalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHO
 const {STORY_FILM,CinematicStory,filmInternals,filmShotIndex}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
-const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect','tap']);
+const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect','tap','sit']);
 
 test('the opening episode has twelve adjacent scenes and a distinct named cast',()=>{
   assert.ok(STORY_FILM.duration>=300);
@@ -243,6 +243,12 @@ test('authored blocking keeps bodies and wagons separated throughout the film',(
       for(const key of ['cart','supplyCart']){
         const wagon=frame[key],dx=a.x-wagon.x,dy=a.y-wagon.y,c=Math.cos(wagon.rotation),s=Math.sin(wagon.rotation);
         const longitudinal=dx*c+dy*s,lateral=-dx*s+dy*c;
+        if(key==='cart'&&a.id==='child'&&time<=134.1){
+          // On board, then stepping down through the opening in the front rail.
+          assert.ok(longitudinal>=1.28 && longitudinal<=1.72 && lateral>=-1.49 && lateral<=.16 && a.z>=.419);
+          if(time<131.6){assert.equal(a.action,'sit');assert.equal(a.z,.87);}
+          continue;
+        }
         assert.ok(Math.abs(longitudinal)>=1.8||Math.abs(lateral)>=1.1,`${a.id} walks through ${key} at ${time}`);
       }
     }
@@ -405,20 +411,27 @@ test('shots eight and nine complete the sack handoff and visible rice pour befor
   assert.equal(film.sample(53.5).shotIndex,7);
   assert.equal(handoff.shotIndex,8);
   assert.ok(guard.contacts.every(hand=>hand.weight>.9)&&cook.contacts[1].weight>.9,'both people support the same sack during the transfer');
-  const scooping=film.sample(60.4);
+  const scooping=film.sample(59.7);
   assert.equal(prop(scooping,'store-guard-cargo').open,1);
-  const pouring=film.sample(61.25),ladle=prop(pouring,'kitchen-ladle');
+  const pouring=film.sample(60.43),ladle=prop(pouring,'kitchen-ladle');
   assert.ok(ladle.tilt>1,'the ladle visibly tips over the pot');
   const grip=actor(pouring,'market-cook').contacts[0],c=Math.cos(ladle.tilt),s=Math.sin(ladle.tilt);
   const expected=[ladle.point[0]+.08*c+.19*s,ladle.point[1]-.08,ladle.point[2]+.19*c-.08*s];
   assert.ok(grip.weight>.95&&grip.point.every((v,i)=>Math.abs(v-expected[i])<1e-8),'the hand follows the tilted handle');
-  const finished=film.sample(61.5);
+  const finished=film.sample(60.75);
   assert.equal(finished.shotIndex,8);
   assert.deepEqual(plain(prop(finished,'kitchen-grain').point),[-14.12,12.12,.68]);
-  assert.deepEqual(plain(prop(film.sample(61.99),'kitchen-grain').point),plain(prop(finished,'kitchen-grain').point));
-  assert.deepEqual(plain(prop(film.sample(61.9),'kitchen-ladle').point),[-14.13,12.22,.72]);
-  assert.equal(film.sample(62).shotIndex,9);
-  film.seek(200);film.seek(61.25);assert.deepEqual(plain(prop(film.sample(),'kitchen-ladle')),plain(ladle));
+  assert.deepEqual(plain(prop(film.sample(60.99),'kitchen-grain').point),plain(prop(finished,'kitchen-grain').point));
+  assert.deepEqual(plain(prop(film.sample(60.95),'kitchen-ladle').point),[-14.13,12.22,.72]);
+  assert.equal(film.sample(60.999).shotIndex,8);
+  assert.equal(film.sample(60.999).subtitle,null);
+  for(const time of [61,65.999]){
+    const pim=film.sample(time);
+    assert.equal(pim.shot.number,10);assert.equal(pim.subtitle.speaker,'medic');
+    assert.equal(pim.shot.end,66);
+  }
+  assert.equal(film.sample(66).shot.number,11);
+  film.seek(200);film.seek(60.43);assert.deepEqual(plain(prop(film.sample(),'kitchen-ladle')),plain(ladle));
 });
 
 test('handed props, the drum and the completed dressing survive nonsequential takes',()=>{

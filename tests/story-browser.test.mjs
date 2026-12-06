@@ -218,7 +218,7 @@ test('shot notes follow the visible cast, camera and current gestures without li
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
     const mother=at(26),palace=at(37),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
-    seekStoryFilm(37);
+    seekStoryFilm(37);storyPlayer.camera='follow';storyPlayer.actor='king';
     storyPlayer.cues=[{actor:'king',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
     storyPlayer.camera='follow';storyPlayer.actor='medic';
@@ -233,8 +233,8 @@ test('shot notes follow the visible cast, camera and current gestures without li
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
   assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
-  assert.match(report.palace.cast,/ราชาอัคริน.*ศรัณย์.*ริน/);assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
-  assert.deepEqual(report.palace.visibleIds,['king','commander','scout']);
+  assert.match(report.palace.cast,/ริน/);assert.doesNotMatch(report.palace.cast,/ราชาอัคริน|พิม|มะลิ/);
+  assert.ok(report.palace.visibleIds.includes('scout')&&!report.palace.visibleIds.includes('king'));
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
   assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
   assert.match(report.treatment.activity,/คุกเข่ารักษาคนเจ็บ/);
@@ -604,6 +604,20 @@ test('selected shot video plays only chosen cuts and requests scoped Studio stop
   assert.deepEqual(result.range,[1,2,3]);assert.equal(result.continuous,2);
 });
 
+
+test('recording shots 1–10 holds Pim and the bed when the last tick crosses 1:06',async t=>{
+  const page=await open(t,{sdk:true});
+  const result=await page.evaluate(()=>{
+    storyVideoSetSelection('1-10');
+    filmRegistration.recording.prepareRestart();filmRegistration.recording.launch();
+    updateStoryLoop(1000,.1,61);
+    const first=storyPlayer.frame;
+    updateStoryLoop(2000,.1,5.6);
+    const last=storyPlayer.frame;
+    return [first.time,first.shot.number,first.subtitle.speaker,last.shot.number,last.subtitle.speaker,last.time,storyVideo.done,running];
+  });
+  assert.deepEqual(result,[61,10,'medic',10,'medic',65.999,true,false]);
+});
 
 test('standalone shot-video button downloads a decodable clip and preserves shared audio and canvas', {timeout:35000}, async t=>{
   const page=await open(t,{noGL:true});

@@ -29,7 +29,7 @@ const STORY_FILM = Object.freeze({
   ],
   scenes: Object.freeze([
     {id:'living-city',title:'ของที่เก็บไว้ให้',start:0,end:23,location:'ตลาดเช้า',objective:'รู้จักเจ้าของชามผ่านคนที่รอเขาทุกเช้า',summary:'ยายอุ่นเห็นชามใบบิ่นตรงที่เดิม ป้าแป้นยังกันมันไว้ให้คนเรือ'},
-    {id:'royal-choice',title:'สองคนบนเกวียน',start:23,end:46,location:'ทางน้ำและท้องพระโรง',objective:'เปิดทางให้เกวียนที่ยังค้างอยู่',summary:'สายกับมะลิรอข้างล้อที่จม รินขอเวลาให้สองแม่ลูก'},
+    {id:'royal-choice',title:'สองคนบนเกวียน',start:23,end:46,location:'ทางน้ำและท้องพระโรง',objective:'เปิดทางให้เกวียนที่ยังค้างอยู่',summary:'มะลินั่งรอบนเกวียน สายก้มดูล้อที่จม รินขอเวลาให้สองแม่ลูก'},
     {id:'helping-hands',title:'มือที่เตรียมช่วย',start:46,end:70,location:'คลังอาหารและโรงพยาบาล',objective:'เตรียมอาหาร ทางอพยพ และที่รักษาคนเจ็บ',summary:'ราชินีเปิดคลังและให้ชาวเมืองช่วยกันเตรียมเสบียง'},
     {id:'other-side',title:'อีกฝั่งของความกลัว',start:70,end:96,location:'ค่ายทัพเหนือและแผงขนมปัง',objective:'ดูว่าอาหารมื้อเดียวถูกแบ่งอย่างไรที่ค่ายและที่ตลาด',summary:'ก้นถังที่ค่ายเหลือข้าวเพียงหยิบมือ ที่ตลาดช่างขนมปังต้องกันส่วนของคนที่มาไม่ทัน'},
     {id:'way-home',title:'รักษาทางกลับบ้าน',start:96,end:120,location:'ประตูเมือง',objective:'รักษาถนนให้ผู้ลี้ภัยเดินผ่านได้',summary:'ทหารตั้งแนวโล่ ช่างเตรียมประตู แต่ยังมีเกวียนตกค้าง'},
@@ -112,6 +112,9 @@ function filmSpeechPhrases([start,end,,text]) {
 }
 
 const FILM_READINGS=new Map(FILM_DIALOGUE.map(line=>[line,filmSpeechPhrases(line)]));
+// Cut to the thumb on the second spoken phrase of Pa Paen's market line.
+const FILM_BOWL_LINE=FILM_DIALOGUE.find(line=>line[2]==='town-0');
+const FILM_THUMB_CUE=FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start;
 const FILM_SPEAKERS=new Set(FILM_DIALOGUE.map(line=>line[2]));
 function filmDelivery(line,time,listening=false) {
   const elapsed=time-line[0],remaining=line[1]-time;
@@ -142,14 +145,14 @@ const FILM_FROM_WARD=[[238,18,6],[241,17,2.3],[247,9.6,-2],[249,7.9,-4.2],[250.4
 const filmBeside=(route,dx)=>route.map(([at,x,y,...rest])=>[at,x+dx,y,...rest]);
 const FILM_PATHS = Object.freeze({
   king:[[0,0,28],[181,0,28],[188,1.3,18],[195,1.3,2],[201,-.35,-15],[208,1,-21],[246,1,-21],[258,2.6,-24,0,'stop'],[FILM_DURATION,2.6,-24]],
-  queen:[[0,3,25],[18,3,25],[24,.9,17.4],[26,.9,15],[39,-18.6,15],[43.5,-21.5,19.15],[45,-21.66,19.75,0,'stop'],[49.7,-21.66,19.75],[54,-19,12],[73,18.8,12],[77,19.4,6,0,'stop'],[237.35,19.4,6],...filmBeside(FILM_FROM_WARD,1.4)],
+  queen:[[0,3,25],[18,3,25],[24,.9,17.4],[26,.9,15],[39,-18.6,15],[43.5,-21.5,19.15],[45,-21.66,19.75,0,'stop'],[49.7,-21.66,19.75],[54,-19.5,11.8],[56,-18.1,9.1],[60,-10.4,9.1],[64,-2.5,12],[73,18.8,12],[77,19.4,6,0,'stop'],[237.35,19.4,6],...filmBeside(FILM_FROM_WARD,1.4)],
   commander:[[0,-3,26],[44,-3,26],[49,.8,18],[70,.8,-14],[91,2,-24],[119,2,-24],[126,2,-43],[134,4.2,-66],[136,0,-65.2],[143.6,0,-65.2],[146,0,-64.84],[148,-2.8,-64.2],[166,-2.8,-40],[179,0,-27.2],[185,.8,-24.75],[192,.75,-24.65],[202,-1.5,-23],[224,-1.5,-23],[246,4,-24,0,'stop'],[FILM_DURATION,4,-24]],
-  scout:[[0,0,-23],[14,0,-22],[30,0,17.8],[33,0,22.2],[35.4,0,24,0,'stop'],[44,0,24],[48,-1.2,18],[72,-1.2,-10],[94,-1.2,-24],[109,-1.2,-24],[112.7,-1.2,-29.6,0,'stop'],[115.4,-1.2,-29.6],[126,.3,-59.6],[129.5,1.91,-60.45,0,'stop'],[140,1.91,-60.45],[144.6,1.8,-60,0,'stop'],[146,1.8,-60],[155,1.8,-48.6],[158,2.37,-45.1],[161,1.8,-41.5],[168,1.8,-31],[180,1.8,-19],[183,2.5,-22],[188,-3,-24],[191,-3,-24],[195,-3,-22],[200,-4.48,-22],[204,-4.51,-23.73],[235,-4.51,-23.73],[244,-3.1,-21],[251,-3.1,-21],[258,-3.1,-25,0,'stop'],[FILM_DURATION,-3.1,-25]],
+  scout:[[0,0,-23],[14,0,-22],[30,0,17.8],[33,0,22.2],[35.4,0,24,0,'stop'],[44,0,24],[48,-1.2,18],[72,-1.2,-10],[94,-1.2,-24],[109,-1.2,-24],[112.7,-1.2,-29.6,0,'stop'],[115.4,-1.2,-29.6],[126,.3,-59.6],[129.5,1.24,-60.94,0,'stop'],[132,1.24,-60.94],[136.5,1.91,-60.45,0,'stop'],[140,1.91,-60.45],[144.6,1.8,-60,0,'stop'],[146,1.8,-60],[155,1.8,-48.6],[158,2.37,-45.1],[161,1.8,-41.5],[168,1.8,-31],[180,1.8,-19],[183,2.5,-22],[188,-3,-24],[191,-3,-24],[195,-3,-22],[200,-4.48,-22],[204,-4.51,-23.73],[235,-4.51,-23.73],[244,-3.1,-21],[251,-3.1,-21],[258,-3.1,-25,0,'stop'],[FILM_DURATION,-3.1,-25]],
   engineer:[[0,-4.43,-24.45],[24,-4.43,-24.45],[30,-5.4,-22],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.45,-24.47],[230,-4.45,-24.47],[232.5,-3.62,-24.23],[240,-3.62,-16],[250,-9,-16],[300,-9,-16]],
   medic:[[0,21,6],[54,21,6],[58,23.34,7.64,0,'stop'],[65,23.34,7.64],[68,21,7.8,0,'stop'],[206,21,7.8],[210,17,7.8],[215,17,6],[237.35,17,6],...filmBeside(FILM_FROM_WARD,-.7)],
   enemyCommander:[[0,0,-83],[96,0,-83],[139,0,-76],[146,0,-76],[173,0,-47],[244,0,-47],[253,-.5,-42,0,'stop'],[FILM_DURATION,-.5,-42]],
-  mother:[[0,-1.84,-61.87],[143.6,-1.84,-61.87],[146,-1.84,-61.50],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[253,-16,-14],[259,-22,-14],[263.5,-22,-10.1],[266,-23.1,-9],[272,-23.9,-6.25,0,'stop'],[FILM_DURATION,-23.9,-6.25]],
-  child:[[0,1.55,-61.7,.42],[132,1.55,-61.7,.42],[134.1,1.72,-61.55,.23],[136.5,2.04,-61.33,0,'stop'],[139,2.04,-61.33],[144.85,2.6,-60,0,'stop'],[146,2.6,-60],[155,2.6,-48.6],[158,3.17,-45.1],[161,2.6,-41.5],[168,2.6,-31],[180,2.6,-19],[186,2.6,-14],[194,-14,-14],[252,-14,-14],[254,-16.1,-13.04],[257,-20,-13.04],[262,-20,-10.25],[263,-20,-10.25],[267,-21.4,-7],[273,-21.95,-5.78],[278,-22.7,-4.85,0,'stop'],[FILM_DURATION,-22.7,-4.85]],
+  mother:[[0,-1.85,-62.49],[131,-1.85,-62.49],[134.6,-1.84,-61.87,0,'stop'],[143.6,-1.84,-61.87],[146,-1.84,-61.50],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[253,-16,-14],[259,-22,-14],[263.5,-22,-10.1],[266,-23.1,-9],[272,-23.9,-6.25,0,'stop'],[FILM_DURATION,-23.9,-6.25]],
+  child:[[0,...FILM_CHILD_SEAT],[132,...FILM_CHILD_SEAT],[133.1,1.08,-61.61,.64],[134.1,1.48,-61.7,.42],[135.2,1.63,-61.55,.23],[136.5,2.04,-61.33,0,'stop'],[139,2.04,-61.33],[144.85,2.6,-60,0,'stop'],[146,2.6,-60],[155,2.6,-48.6],[158,3.17,-45.1],[161,2.6,-41.5],[168,2.6,-31],[180,2.6,-19],[186,2.6,-14],[194,-14,-14],[252,-14,-14],[254,-16.1,-13.04],[257,-20,-13.04],[262,-20,-10.25],[263,-20,-10.25],[267,-21.4,-7],[273,-21.95,-5.78],[278,-22.7,-4.85,0,'stop'],[FILM_DURATION,-22.7,-4.85]],
   woundedEnemy:[[0,-3.8,-87],[75,-3.8,-87],[78.8,-1.1,-83,0,'stop'],[96,-1.1,-83],[118,-1.1,-80],[146,-1.1,-75],[173,-1.1,-40],[186.8,-1.1,-27],...FILM_TO_WARD,...FILM_FROM_WARD]
 });
 
@@ -164,11 +167,11 @@ const FILM_ACTIONS = Object.freeze({
   medic:[{start:46,end:58,action:'work'},{start:58,end:63.8,action:'work',lookAt:[23.8,7.4,.8]},{start:63.8,end:66,action:'point',lookAt:'ward-orderly'},{start:65,end:71,action:'idle',lookAt:'queen'},{start:215,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',handSide:1,lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
   enemyCommander:[{start:70,end:78,action:'idle',lookAt:[-3.6,-86.25,.3]},{start:78,end:84,action:'talk',lookAt:'woundedEnemy'},{start:83,end:89,action:'point',lookAt:[.53,-83.4,1]},{start:88,end:96,action:'talk',lookAt:[0,-28,3]},{start:254,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   mother:[{start:8,end:26.5,action:'idle',lookAt:'child'},{start:26.5,end:33.8,action:'inspect',lookAt:[-1.32,-61.85,.42]},{start:33.8,end:35,action:'idle',lookAt:'child'},{start:120,end:135,action:'inspect',lookAt:[-1.37,-61.85,.41]},{start:135,end:146,action:'work',lookAt:[-1.20,-61.65,.9]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:279,end:320,action:'kneel',lookAt:'child'},{start:320,end:324.2,action:'idle',lookAt:[0,-28,3]},{start:324.2,end:332,action:'idle',lookAt:'child'},{start:332,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
-  child:[{start:0,end:35,action:'idle',lookAt:'mother'},{start:123,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',handSide:1,lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:262,end:265,action:'point',lookAt:[-19,-8,1.57]},{start:265,end:269,action:'point',lookAt:[-23,-3.9,2.2]},{start:278,end:281,action:'idle',lookAt:'town-0'},{start:281,end:290,action:'idle',lookAt:FILM_BOWL_CHIP},{start:290,end:295,action:'idle',lookAt:'mother'},{start:295,end:300,action:'idle',lookAt:FILM_BOWL_CHIP},{start:300,end:318,action:'tap',lookAt:[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,.94]},{start:318,end:323.6,action:'idle',lookAt:[0,-28,3]},{start:323.6,end:329,action:'idle',lookAt:'mother'},{start:329,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
+  child:[{start:0,end:123,action:'sit',lookAt:'mother'},{start:123,end:131.6,action:'sit',lookAt:'scout'},{start:131.6,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',handSide:1,lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:262,end:265,action:'point',lookAt:[-19,-8,1.57]},{start:265,end:269,action:'point',lookAt:[-23,-3.9,2.2]},{start:278,end:281,action:'idle',lookAt:'town-0'},{start:281,end:290,action:'idle',lookAt:FILM_BOWL_CHIP},{start:290,end:295,action:'idle',lookAt:'mother'},{start:295,end:300,action:'idle',lookAt:FILM_BOWL_CHIP},{start:300,end:318,action:'tap',lookAt:[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,.94]},{start:318,end:323.6,action:'idle',lookAt:[0,-28,3]},{start:323.6,end:329,action:'idle',lookAt:'mother'},{start:329,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   woundedEnemy:[{start:70,end:75,action:'inspect',lookAt:[-3.6,-86.25,.3]},{start:75,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:186.8,action:'walk'},{start:186.8,end:187.3,action:'kneel',lookAt:'guard-1'},{start:187.3,end:188.8,action:'kneel',lookAt:'guard-1',...filmRescueHold('guard-1',0)},{start:188.8,end:225.5,action:'walk',...filmRescueHold('guard-1',0)},{start:225.5,end:237,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic',handSide:0},{start:269,end:FILM_DURATION,action:'idle',lookAt:'medic'}]
 });
 
-const FILM_CART_PATH = [[0,0,-63],[143.6,0,-63],[146,0,-62.65],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[195,-9,-14],[300,-9,-14]];
+const FILM_CART_PATH = [[0,...FILM_CART_STOP],[143.6,...FILM_CART_STOP],[146,0,-62.65],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[195,-9,-14],[300,-9,-14]];
 const FILM_SUPPLY_PATH = [[0,-17,18],[245,-17,18],[248,-17,12],[255,0,12],[274,0,-16,0,'stop'],[FILM_DURATION,0,-16]];
 
 function filmPathSample(path,time,defaultHeading=Math.PI/2) {
@@ -326,7 +329,7 @@ function filmActorDefinitions() {
     if(i===0){
       actors.push({...STORY_FILM.supportingCast[0],scale:1,heading:Math.PI/2,
         path:[[0,-15,13],[43,-15,13],[48,-15,16.8,0,'stop'],[54,-15,16.8],[59,-15,13.4,0,'stop'],[240,-15,13.4],...approach,...convoy],
-        gear:[[0,1],[48.45,0]],actions:[{start:43,end:48,action:'shield'},{start:48,end:50,action:'inspect',lookAt:[-15,17.24,.55]},
+        gear:[[0,1],[48.45,0]],actions:[{start:43,end:48,action:'shield'},{start:48,end:49.14,action:'inspect',lookAt:'queen'},{start:49.14,end:50,action:'inspect',lookAt:[-15,17.24,.55]},
           {start:50,end:52,action:'pickup',heldItem:'sack'},{start:52,end:59,action:'carry',heldItem:'sack',lookAt:[-15,12.96,.85],turn:1.25},
           {start:59,end:61,action:'setdown',heldItem:'sack'},{start:238,end:240,action:'pickup',heldItem:'sack'},
           {start:240,end:300,action:'carry',heldItem:'sack'}]});
@@ -347,8 +350,8 @@ function filmActorDefinitions() {
   // mid-stride, others already browsing, and return trips continue through the
   // market cut. Separate aisles keep the fountain and evacuation lane clear.
   const market=[
-    {y:-3.4,to:-.4,depart:-2.3,arrive:2.6,returnAt:11,homeAt:16.1,again:24.1,stopAt:28.0,rest:-4.8,clear:43.1},
-    {y:-.9,to:-3.2,depart:-6.7,arrive:-1.8,returnAt:3.2,homeAt:7.2,again:14.8,stopAt:18.3,rest:-4.1,clear:49.4},
+    {y:-5.35,to:-3.64,depart:-2.3,arrive:2.6,returnAt:11,homeAt:16.1,again:24.1,stopAt:28.0,rest:-4.8,clear:43.1},
+    {y:-2.81,to:-1.15,depart:-6.7,arrive:-1.8,returnAt:3.2,homeAt:7.2,again:14.8,stopAt:18.3,rest:-4.1,clear:49.4},
     {y:1.6,to:3.5,depart:-1.1,arrive:3.2,returnAt:10.7,homeAt:14.4,again:22.7,stopAt:26.6,rest:-3.1,clear:55.8},
     {y:-3.4,to:-.5,depart:2.8,arrive:6.3,returnAt:18.2,homeAt:22.6,again:30.0,stopAt:34.2,rest:-4.5,clear:47.3},
     {y:-.9,to:2.2,depart:-4.8,arrive:.2,returnAt:8.6,homeAt:12.8,again:20.1,stopAt:24.7,rest:-5.1,clear:61.5},
@@ -374,7 +377,7 @@ function filmActorDefinitions() {
           [274.4,-22.19,-4.31,0,'stop'],[276,-22.19,-4.31],[279,-22.40,-3.79,0,'stop']]:
           [[resume,x,errand.rest],[resume+7.5,x,errand.y,0,'stop'],[300,x,errand.y]])],
       actions:[...(i===0?[{start:5.7,end:11,action:'talk',lookAt:'town-1'},
-          {start:16.1,end:23.2,action:'inspect',lookAt:FILM_BOWL_CHIP},{start:267,end:271.8,action:'work',lookAt:FILM_BOWL_CHIP},
+          {start:16.1,end:23.2,action:'idle',lookAt:FILM_BOWL_SHOW},{start:267,end:271.8,action:'work',lookAt:FILM_BOWL_CHIP},
           {start:271.8,end:276,action:'wave',lookAt:'child'},{start:276,end:281,action:'idle',lookAt:[-17,-13,1.7]}]:[]),
         ...(i===1?[{start:6.8,end:12.8,action:'talk',lookAt:'town-0'},{start:16.2,end:23.1,action:'idle',lookAt:FILM_BOWL_CHIP}]:[]),
         {start:-9,end:errand.depart,action:boxed?'work':i%3===0?'talk':'idle',lookAt:friend},
@@ -428,7 +431,8 @@ function filmActorDefinitions() {
     {...filmVillager('granary-keeper','porter'),name:'ผู้ดูแลคลัง',path:[[0,-20.65,19.25],[47,-20.65,19.25],[50,-20.25,18.9,0,'stop']],
       heading:Math.PI,actions:[{start:45,end:48,action:'bow',lookAt:'queen'},{start:48,end:52,action:'point',lookAt:'store-guard'}]},
     {...filmVillager('market-cook','baker'),name:'คนครัวตลาด',path:[[0,-14.22,12.68],[55,-14.22,12.68],[58,-14.38,12.62,0,'stop'],[68,-14.38,12.62],[71,-14.1,10.15,0,'stop']],
-      heading:Math.PI,actions:[{start:54,end:59,action:'wave',lookAt:'store-guard'},{start:59,end:65,action:'work',lookAt:[-14.96,12.94,.91]}]},
+      heading:Math.PI,actions:[{start:54,end:59,action:'wave',lookAt:'store-guard'},{start:59,end:59.78,action:'work',lookAt:[-14.96,12.94,.91]},
+        {start:59.78,end:65,action:'work',lookAt:[-14.12,12.12,.78]}]},
     {...filmVillager('ward-orderly','herbalist'),name:'ผู้ช่วยหอผู้ป่วย',path:[[0,23.83,5.99],[63,23.83,5.99],[65.6,21.67,6.20,0,'stop']],
       heading:Math.PI/2,actions:[{start:58,end:66.5,action:'work',lookAt:[23.65,6.52,.88]}]},
     {...filmVillager('ward-runner','courier'),name:'คนส่งน้ำ',path:[[0,18.2,9.2],[55,18.2,9.2],[59,18.2,12],[65,9.3,12],
@@ -470,16 +474,18 @@ const FILM_PROP_SCORE=[...FILM_PROP_TRACKS,...FILM_ACTORS.flatMap(filmPlanCargo)
 // smoothing state, so the first preview after a seek is already correct.
 const FILM_SHOTS = [
   {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
-  {start:5,end:13,eye:[-19.5,-5.7,2.4],endEye:[-19.8,-4.75,2.16],target:[-22.13,-.83,1.25],fov:49,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
-  {start:13,end:23,eye:[-23.55,-7.65,2.06],endEye:[-23.91,-6.90,1.83],target:[-22.3,-3.7,1.15],endTarget:[-22.65,-4.17,1.15],fov:50,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
-  {start:23,end:35,eye:[.55,-54.6,2.25],endEye:[.12,-55.85,1.82],target:[-.15,-61.4,1.12],endTarget:[-.25,-61.4,1.05],fov:43,label:'สายกับมะลิ · ข้างล้อเกวียน'},
-  {start:35,end:40,location:'พระราชวัง',eye:[4.5,21,3.5],target:[0,25.5,1.3],fov:47,label:'รินรายงานหน้าท้องพระโรง'},
+  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.05,-7.65,1.94],target:[-22.30,-3.60,1.12],fov:48,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
+  {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
+    insert:{start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2,eye:[-22.37,-5.79,1.54],target:filmOffset(FILM_BOWL_SHOW,[.04,-.02,.05]),fov:36},label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
+  {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.68,-57.16,2.49],target:[-.79,-61.82,.81],fov:41,label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
+  {start:35,end:40,location:'พระราชวัง',eye:[2.1,26.5,2.13],target:[0,24.05,1.53],fov:39,label:'รินรายงานหน้าท้องพระโรง'},
   {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,label:'การตัดสินใจของราชา'},
-  {start:46,end:49.25,eye:[-23.72,16.02,2.51],target:[-21.87,19.75,1.34],fov:49,label:'ราชินีเปิดคลังอาหาร'},
+  {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
+    finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-15.3,20.1,2.13],endEye:[-15.55,19.65,1.87],target:[-14.98,16.83,.89],fov:54,label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
-  {start:54,end:62,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-15.2,15.6,1.0],endTarget:[-14.8,12.9,.95],fov:51,label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
-  {start:62,end:66.5,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
-  {start:66.5,end:70,follow:'queen',offset:[-3.2,-3.4,2.65],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},
+  {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-15.2,15.6,1.0],endTarget:[-14.8,12.9,.95],fov:51,label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
+  {start:61,end:66,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
+  {start:66,end:70,follow:'queen',offset:[-3.2,-3.4,2.65],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},
   {start:70,end:77,eye:[-5.5,-82.35,3.45],endEye:[-5.3,-82.5,3.15],target:[-3.2,-85.9,.82],fov:54,label:'ก้นถังเสบียงในค่ายเหนือ'},
   {start:77,end:83,eye:[3.2,-89,2.9],target:[-.8,-83.5,1.2],fov:49,label:'ทหารนำข่าวเสบียงไปบอกแม่ทัพ'},
   {start:83,end:89,eye:[-2.5,-86.5,2.6],endEye:[-2,-86.3,2.27],target:[.08,-83.2,1.05],fov:49,label:'แม่ทัพคราม · เหตุผลของการบุก'},
@@ -558,7 +564,7 @@ function filmLookTarget(target,positions,poses) {
   if(!subject)return null;
   const def=FILM_CAST_BY_ID.get(target),pose=poses[target];
   const restHeight=def.role==='child'?1.82:1.87;
-  const posture=action=>action==='kneel'?-.42:action==='inspect'?-.26:action==='work'?-.10:0;
+  const posture=action=>action==='kneel'||action==='sit'?-.42:action==='inspect'?-.26:action==='work'?-.10:0;
   // Match the rig's rise out of a crouch when another actor follows its face.
   let offset=posture(pose.action);
   if(pose.start>0&&pose.actionTime<.28){
@@ -680,6 +686,8 @@ function filmFrameAt(value) {
     const move=filmPhase(time,shot.finishOn.start,shot.finishOn.end);
     eye=filmVector(eye,shot.finishOn.eye,move);target=filmVector(target,shot.finishOn.target,move);
   }
+  const insert=shot.insert && time>=shot.insert.start && time<shot.insert.end ? shot.insert : null;
+  if(insert){eye=insert.eye.slice();target=insert.target.slice();}
   const winch=filmWinchAt(time),gateOpen=winch.open;
   const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmPathSample(FILM_SUPPLY_PATH,time);
   const effects=FILM_EFFECT_CUES.flatMap((cue,i)=>time>=cue.at&&time<cue.at+cue.duration?[{id:'film-fx-'+i,type:cue.type,x:cue.x,y:cue.y,z:cue.z,age:time-cue.at,duration:cue.duration,intensity:cue.intensity,seed:i+1}]:[]);
@@ -689,7 +697,7 @@ function filmFrameAt(value) {
   return {
     time,sceneIndex,scene,shotIndex,
     shot:filmShotInfo(FILM_SHOTS,shotIndex,time),
-    actors,camera:{eye,target,fov:shot.fov,label:shot.label},subtitle:subtitle||(answer!==undefined||knock!==undefined?
+    actors,camera:{eye,target,fov:insert?.fov??shot.fov,label:shot.label},subtitle:subtitle||(answer!==undefined||knock!==undefined?
       {speaker:'เสียง',text:answer!==undefined?'ก๊อก… จากอีกฟากของประตู':'แก๊ง… ที่ขอบชาม',start:answer??knock,end:(answer??knock)+.55}:null),objective:scene.objective,gateOpen,
     locationCard:shot.location && time-shot.start<3 ? {text:shot.location,age:time-shot.start} : null,
     props,winch,cart,

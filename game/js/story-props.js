@@ -5,8 +5,15 @@
 // a fixed mark, including before its first pickup and after its last release.
 const FILM_MARKET_BOWL={x:-22.94,y:-4.47,base:.77,radius:.225,height:.165};
 const FILM_CHIP_ANGLE=-Math.PI/4;
-const FILM_BOWL_CHIP=[FILM_MARKET_BOWL.x+Math.cos(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,
-  FILM_MARKET_BOWL.y+Math.sin(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,FILM_MARKET_BOWL.base+.64*FILM_MARKET_BOWL.height];
+const FILM_CHIP_LIP=.50;
+const FILM_CHIP_OFFSET=[Math.cos(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,
+  Math.sin(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,FILM_CHIP_LIP*FILM_MARKET_BOWL.height];
+const FILM_BOWL_HOME=[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,FILM_MARKET_BOWL.base];
+const FILM_BOWL_CHIP=filmOffset(FILM_BOWL_HOME,FILM_CHIP_OFFSET);
+// The family cart faces north at rest. The front seat stands on its plank deck.
+const FILM_CART_STOP=[0,-63],FILM_CART_SEAT={forward:1.69,side:-.28,deck:.87,top:1.15};
+const FILM_CHILD_SEAT=[FILM_CART_STOP[0]-FILM_CART_SEAT.side-.22,FILM_CART_STOP[1]+FILM_CART_SEAT.forward,FILM_CART_SEAT.deck];
+const FILM_WHEEL_SINK=.54;
 const FILM_WRAP_START=232.4,FILM_WRAP_END=236.4;
 const FILM_GATE_LATCH=224;
 const FILM_WINCH={x:-4.95,y:-24.1,z:1.31,drumRadius:.30,pegRadius:.34,drop:7.3};
@@ -37,7 +44,7 @@ function filmWinchPeg(angle){
 }
 function filmWheelSink(time){
   const strain=filmContactWeight(time,136,144.5,1.2);
-  return (1-filmPhase(time,143.1,145.65))*(.29-strain*(.025+.024*Math.sin((time-136)*2.7)));
+  return (1-filmPhase(time,143.1,145.65))*(FILM_WHEEL_SINK-strain*(.025+.024*Math.sin((time-136)*2.7)));
 }
 function filmOffset(point,offset){return point.map((value,i)=>value+offset[i]);}
 function filmTiltOffset([x,y,z],tilt=0){
@@ -69,33 +76,32 @@ function filmHand(actor,side,point,weight,shape='grip'){
 // of the one object as it passes between them.
 const FILM_KITCHEN_TRACKS=[
   // Finish scooping, visibly tip the ladle and leave the rice in the pot
-  // before shot 9 cuts to the ward at 62 seconds.
-  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,[-14.13,12.22,.72]],[58.9,[-14.13,12.22,.72]],
-    [59.8,[-14.56,12.54,1.30]],[60.34,['store-guard-cargo',.06,-.04,.27]],[60.52,['store-guard-cargo',.06,-.04,.27]],
-    [61.02,[-14.12,12.12,1.25]],[61.46,[-14.12,12.12,1.25]],[61.8,[-14.13,12.22,.72]]],
-    grips:[['market-cook',0,58.3,62.16,[.08,-.08,.19]]]},
+  // before Pim speaks in the ward at 61 seconds.
+  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,[-14.13,12.22,.72]],[58.15,[-14.13,12.22,.72]],
+    [59.02,[-14.56,12.54,1.30]],[59.60,['store-guard-cargo',.06,-.04,.27]],[59.78,['store-guard-cargo',.06,-.04,.27]],
+    [60.24,[-14.12,12.12,1.25]],[60.61,[-14.12,12.12,1.25]],[60.92,[-14.13,12.22,.72]]],
+    grips:[['market-cook',0,57.70,61.34,[.08,-.08,.19]]]},
   {id:'kitchen-grain',kind:'grain',name:'ข้าวลงหม้อครัวตลาด',keys:[[0,['store-guard-cargo',0,0,0]],
-    [60.34,['store-guard-cargo',0,0,.12]],[60.51,['kitchen-ladle',0,0,.04]],[61.14,['kitchen-ladle',.06,0,.04]],
-    [61.44,[-14.12,12.12,.68]]]}
+    [59.60,['store-guard-cargo',0,0,.12]],[59.77,['kitchen-ladle',0,0,.04]],[60.35,['kitchen-ladle',.06,0,.04]],
+    [60.60,[-14.12,12.12,.68]]]}
 ];
-const FILM_BOWL_HOME=[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,FILM_MARKET_BOWL.base];
-const FILM_BOWL_SHOW=[-22.80,-4.35,1.20];
+const FILM_BOWL_SHOW=[-22.84,-4.80,1.16];
 const FILM_DRESSING_TABLE=[17.24,5.55,.82];
 const FILM_CAMP_POT=[.46,-83.39,.83];
 const FILM_PROP_TRACKS=[
-  {id:'saved-bowl',kind:'bowl',name:'ชามใบบิ่น',keys:[[0,FILM_BOWL_HOME],[16.9,FILM_BOWL_HOME],[18.55,FILM_BOWL_SHOW],
+  {id:'saved-bowl',kind:'bowl',name:'ชามใบบิ่น',keys:[[0,FILM_BOWL_HOME],[16.3,FILM_BOWL_HOME],[17.72,FILM_BOWL_SHOW],
     [20.75,FILM_BOWL_SHOW],[22.35,FILM_BOWL_HOME]],grips:[
-    ['town-0',0,16.2,22.9,[.185,-.05,.075]],['town-0',1,16.2,22.9,[.12,.15,.075]]]},
+    ['town-0',0,15.85,22.9,[-.07,.09,-.047]]]},
   {id:'market-coin',kind:'coin',name:'เหรียญค่าถ้วย',keys:[[0,['town-1',.23,-.16,1.04]],[7.25,['town-1',.23,-.16,1.04]],
-    [8.55,[-22.03,-.74,1.21]],[8.95,[-22.03,-.74,1.21]],[10.3,['town-0',.16,.17,.99]]],
+    [8.55,[-22.06,-3.16,1.21]],[8.95,[-22.06,-3.16,1.21]],[10.3,['town-0',.16,.17,.99]]],
     grips:[['town-1',0,5.8,9,[.024,0,0]],['town-0',1,8,10.8,[-.024,0,0]]]},
   {id:'market-cup',kind:'cup',name:'ถ้วยดินเผา',keys:[[0,['town-0',.19,-.19,1.09]],[9,['town-0',.19,-.19,1.09]],
-    [9.95,[-22.04,-.56,1.11]],[10.25,[-22.04,-.56,1.11]],[11.3,['town-1',.16,.20,1.02]]],
+    [9.95,[-22.15,-3.25,1.11]],[10.25,[-22.15,-3.25,1.11]],[11.3,['town-1',.16,.20,1.02]]],
     grips:[['town-0',0,5.3,10.35,[-.065,0,.055]],['town-1',1,9.45,12,[.065,0,.055]]]},
   {id:'store-hatch',kind:'shutter',name:'บานเปิดคลัง',keys:[[0,[-22.55,20.06,1.35]],[46.45,[-22.55,20.06,1.35]],
     [48.22,[-22.55,20.06,2.16]]],grips:[['queen',0,45.85,48.72,[.64,-.11,-.37]]]},
-  {id:'ward-linen',kind:'linen',name:'ผ้ารองเตียง',keys:[[0,[23.78,7.52,.80]],[61.7,[23.78,7.52,.80]],
-    [62.6,[23.72,7.5,1.01]],[63.8,[23.87,7.83,.80]]],grips:[
+  {id:'ward-linen',kind:'linen',name:'ผ้ารองเตียง',keys:[[0,[23.78,7.52,.80]],[61,[23.78,7.52,.80]],
+    [62.1,[23.72,7.5,1.01]],[63.8,[23.87,7.83,.80]]],grips:[
     ['medic',0,60.8,64.3,[-.15,-.14,.03]],['medic',1,60.8,64.3,[-.15,.14,.03]]]},
   {id:'water-jug',kind:'jug',name:'เหยือน้ำล้างแผล',keys:[[0,[23.84,6.52,.75]],[62.15,[23.84,6.52,.75]],
     [63.5,['ward-orderly',.29,-.13,1.14]],[65.15,['ward-orderly',.29,-.13,1.14]],[66.45,[21.63,6.72,.77]]],
@@ -159,7 +165,7 @@ const FILM_REACTIONS={
     [319.1,324,'startled',[0,-28,3]],[324,329,'hope','mother'],[329,336.5,'question',[0,-28,3]]],
   mother:[[26.7,34,'concern',[-1.28,-61.85,.37]],[254,259.4,'warm','citizen-7'],
     [319.5,324.4,'startled',[0,-28,3]],[324.4,332,'warm','child'],[332,337,'concern',[0,-28,3]]],
-  'town-0':[[17,21.5,'warm','town-1'],[271.8,276,'warm','child'],[276,281,'concern',[-17,-13,1.65]]],
+  'town-0':[[16.4,21.5,'warm',FILM_BOWL_SHOW],[271.8,276,'warm','child'],[276,281,'concern',[-17,-13,1.65]]],
   'citizen-7':[[253,260,'warm','mother']], 'ward-runner':[[66,70.5,'firm','queen']],
   engineer:[[195,201,'urgent',[-4.3,-25.3,.82]],[319.1,322.3,'question',[1,-33,2]]],
   woundedEnemy:[[185,190,'concern','guard-1'],[249,250.8,'concern','medic']],
@@ -181,7 +187,7 @@ function filmStagePerformance(time,actors,cart,winch){
   for(const track of FILM_PROP_SCORE){
     const point=filmTrackPoint(track.keys,time,cast,byId);
     const prop={id:track.id,kind:track.kind,name:track.name,point};
-    if(track.id==='kitchen-ladle')prop.tilt=filmContactWeight(time,60.98,61.64,.20)*1.05;
+    if(track.id==='kitchen-ladle')prop.tilt=filmContactWeight(time,60.18,60.80,.16)*1.05;
     byId[track.id]=prop;props.push(prop);
     for(const [id,side,start,end,offset] of track.grips||[]){
       if(time>=start&&time<end)filmHand(cast[id],side,filmOffset(point,filmTiltOffset(offset,prop.tilt)),filmContactWeight(time,start,end));
@@ -200,10 +206,15 @@ function filmStagePerformance(time,actors,cart,winch){
   }
   filmSilentReactions(time,cast);
   const grip=(id,side,point,start,end,shape='grip')=>filmHand(cast[id],side,point,filmContactWeight(time,start,end),shape);
+  if(time>=16.05&&time<22.85){
+    const thumb=filmPhase(time,FILM_THUMB_CUE-.08,FILM_THUMB_CUE+.29);
+    const mark=filmVector([.13,-.15,-.015],FILM_CHIP_OFFSET,thumb);
+    grip('town-0',1,filmOffset(byId['saved-bowl'].point,mark),16.05,22.85,'thumb');
+  }
   // The receiver takes the opposite side before the guard lets go. The bag
   // remains on the low kitchen bench beside the open pot.
-  grip('market-cook',1,filmOffset(byId['store-guard-cargo'].point,[.21,-.06,.065]),58.85,61.28);
-  byId['store-guard-cargo'].open=filmPhase(time,59.55,60.34)*(1-filmPhase(time,63.3,64.6));
+  grip('market-cook',1,filmOffset(byId['store-guard-cargo'].point,[.21,-.06,.065]),58.85,60.20);
+  byId['store-guard-cargo'].open=filmPhase(time,59.1,59.60)*(1-filmPhase(time,63.3,64.6));
   byId['officer-ration'].tilt=filmContactWeight(time,85.1,87.2,.62)*1.08;
   const strain=filmContactWeight(time,136.4,145.8,.85);
   const cartMark=(long,side,height)=>filmActorMark({x:cart.x,y:cart.y,z:cart.z,heading:cart.rotation},long,side,height);
@@ -219,7 +230,7 @@ function filmStagePerformance(time,actors,cart,winch){
   if(strain){
     for(const [id,long,lateral,alongRail] of [['commander',-1.63,0,false],['guard-0',.34,.99,true],['guard-1',.34,-.99,true],['mother',1.16,1.26,true]]){
       const full=filmContactWeight(time,136.4+(id==='mother'?.95:id==='guard-1'?.45:0),145.8,.85);
-      cast[id].effort={crouch:full*(.24+.09*cart.sink/.29),lean:full*.22};
+      cast[id].effort={crouch:full*(.24+.09*cart.sink/FILM_WHEEL_SINK),lean:full*.22};
       for(const side of [0,1]){
         const spread=(side?1:-1)*.19*(lateral<0?-1:1);
         filmHand(cast[id],side,cartMark(long+(alongRail?spread:0),lateral+(alongRail?0:spread),
@@ -228,7 +239,7 @@ function filmStagePerformance(time,actors,cart,winch){
     }
   }
   if(time>=131&&time<138){
-    const child=cast.child,guide=cast.scout,point=[child.x*.63+guide.x*.37,child.y*.63+guide.y*.37,child.z+.91];
+    const child=cast.child,guide=cast.scout,point=[child.x*.63+guide.x*.37,child.y*.63+guide.y*.37,child.z*.5+.91];
     grip('child',1,point,131,138);grip('scout',0,point,131,138);
   }
   // Both pegs and both palms use the same drum angle, including the hold

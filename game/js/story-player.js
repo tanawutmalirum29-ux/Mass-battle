@@ -3,7 +3,7 @@
 // Playback, presentation and Studio controls for the authored film. All story
 // positions come from CinematicStory.sample(); rendering never advances time.
 const STORY_ACTION_LABELS = Object.freeze({
-  tap:'เคาะปากชาม', idle:'ยืนฟัง', talk:'พูดพร้อมท่ามือ', point:'ชี้ / ออกคำสั่ง', kneel:'คุกเข่าดูแล',
+  sit:'นั่งริมเกวียน', tap:'เคาะปากชาม', idle:'ยืนฟัง', talk:'พูดพร้อมท่ามือ', point:'ชี้ / ออกคำสั่ง', kneel:'คุกเข่าดูแล',
   work:'ลงมือทำงาน', shield:'ยกโล่ป้องกัน', bow:'คำนับ', wave:'โบกมือ',
   pickup:'ก้มยกถุงเสบียง', setdown:'วางถุงเสบียง', inspect:'ตรวจถังเสบียง', stow:'เก็บดาบและสะพายโล่', ready:'ถือดาบและโล่',
   walk:'เดิน', run:'วิ่ง', carry:'ประคอง / ถือของ', attack:'ปะทะ', pull:'ออกแรงดึง'
@@ -26,7 +26,7 @@ const storyCast = id => storyPlayer.story.cast.find(actor=>actor.id===id) || sto
 const isGearCue = action => action==='stow' || action==='ready';
 function storyActionIsProtected(actor) {
   return !!actor && (actor.moving || Math.abs(Number(actor.speed)||0)>.03 ||
-    actor.treating || actor.contacts || actor.support || actor.heldItem || actor.handWith || ['walk','run','carry','pull','attack','pickup','setdown','tap'].includes(actor.action));
+    actor.treating || actor.contacts || actor.support || actor.heldItem || actor.handWith || ['walk','run','carry','pull','attack','pickup','setdown','tap','sit'].includes(actor.action));
 }
 function storyCueAllowed(actor,action) {
   if(!actor)return false;
@@ -559,7 +559,7 @@ function setupStoryWorkspace() {
     </section>
     <nav id="storyControls" aria-label="ควบคุมภาพยนตร์">
       <section id="storyShotMonitor" aria-label="ข้อมูลและการถ่ายภาพฉากปัจจุบัน">
-        <div class="story-shot-heading"><strong id="storyShotPosition"></strong><label class="story-shot-jump">ไปฉาก <input id="storyShotNumber" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="ไปฉากที่"></label><span class="story-shot-note">1 ฉาก = 1 มุมกล้อง</span>
+        <div class="story-shot-heading"><strong id="storyShotPosition"></strong><label class="story-shot-jump">ไปฉาก <input id="storyShotNumber" type="text" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="ไปฉากที่"></label><span class="story-shot-note">1 หมายเลข = 1 ช่วงอัด</span>
           <div class="story-shot-nav" aria-label="เลื่อนไปทีละฉาก"><button type="button" id="storyShotPrevious" aria-label="ฉากก่อนหน้า" title="ฉากก่อนหน้า">‹</button><button type="button" id="storyShotReplay">ต้นฉากนี้</button><button type="button" id="storyShotNext" aria-label="ฉากถัดไป" title="ฉากถัดไป">›</button></div></div>
         <div class="story-shot-summary"><div><p id="storyShotLabel"></p><p id="storyShotTiming"></p></div>
           <div class="story-export-actions"><label class="story-video-inline"><span>ฉากที่จะอัด</span><input id="storyVideoInline" type="text" maxlength="80" autocomplete="off" placeholder="เช่น 1,3-5" aria-label="เลขฉากที่จะอัด"></label><button type="button" class="primary" id="storyVideoOpen">อัดฉากนี้</button><button type="button" id="storyVideoSelect">รายการฉาก</button><button type="button" id="storySnapshot" title="บันทึกเฟรมนี้เป็น PNG พร้อมข้อมูลฉาก">ภาพนิ่ง</button></div></div>
@@ -776,7 +776,7 @@ function buildStorySceneControls() {
   const toggle=(id,label,read,apply,g=visuals)=>({id,group:g,label,kind:'boolean',read,apply:value=>{apply(value===true);storyPlayer.forcePaint=true;updateStoryControls();}});
   const select=(id,label,options,read,apply,g=direction)=>({id,group:g,label,kind:'select',options,read,apply:value=>{if(!options.some(o=>o.value===value))throw Error('ตัวเลือกไม่ถูกต้อง');apply(value);storyPlayer.forcePaint=true;updateStoryControls();}});
   return [
-    status('shotPosition','ฉากปัจจุบัน · 1 ฉาก = 1 มุมกล้อง',()=>{const shot=storyShotInspector();return shot.position+' · '+shot.label;},monitor),
+    status('shotPosition','ฉากปัจจุบัน',()=>{const shot=storyShotInspector();return shot.position+' · '+shot.label;},monitor),
     status('shotTiming','เวลาในฉาก / ความยาว',()=>storyShotInspector().timing,monitor),
     status('shotCast','ใครอยู่ในกล้อง',()=>storyShotInspector().cast,monitor),
     status('shotActivity','กำลังทำอะไร',()=>storyShotInspector().activity,monitor),

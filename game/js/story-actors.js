@@ -254,6 +254,10 @@ function storyActorPose(actor,time) {
       hipHeight=Math.min(hipHeight,z+Math.sqrt(Math.max(0,.912**2-x*x-dy*dy)));
     }
   }
+  if(action==='sit'&&!movement){
+    hipHeight=.54;lean=.025;
+    feet[0]=[.45,-.15,.10];feet[1]=[.48,.15,.12];
+  }
   if(action==='kneel'&&!movement){
     hipHeight=.54;lean=.15;feet[0]=[-.34,-.15,.10];feet[1]=[.30,.17,.10];
   }
