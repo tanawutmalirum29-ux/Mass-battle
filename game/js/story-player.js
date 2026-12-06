@@ -14,7 +14,7 @@ const storyPlayer = {
   frozenFrame:document.createElement('canvas'), frozenReady:false,
   score:true, camera:'scripted', actor:'queen', tab:0, panelOpen:false, referenceMode:false,
   cues:[], scoreNodes:new Set(), scoreBeat:-1, lastAudioTime:0,
-  lastPaint:NaN, lastUpdate:-Infinity, fps:60, rendered:0, elapsed:0,
+  lastPaint:NaN, lastUpdate:-Infinity, fps:60, rendered:0, elapsed:0, autoLow:false,
   fallback:false, forcePaint:true, lastSubtitle:'', lastScene:-1
 };
 const storyTimeLabel = time => {
@@ -415,6 +415,7 @@ function drawFilmPicture(frame,target,w,h) {
 function renderStoryFilm() {
   if(!filmMode)return;
   const frame=storyDirectionFrame(),cut=storyPlayer.frame?.shotIndex!==frame.shotIndex;storyPlayer.frame=frame;
+  if(cut&&quality==='auto')low=storyPlayer.autoLow;
   const w=canvas.width,h=canvas.height;
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   drawFilmPicture(frame,ctx,w,h);
@@ -486,7 +487,10 @@ function updateStoryLoop(now,dt,raw) {
   if(raw>0){storyPlayer.rendered++;storyPlayer.elapsed+=raw;}
   if(storyPlayer.elapsed>.8){
     storyPlayer.fps=storyPlayer.rendered/storyPlayer.elapsed;storyPlayer.rendered=0;storyPlayer.elapsed=0;
-    if(quality==='auto')low=storyPlayer.fps<27;
+    if(quality==='auto'&&running){
+      if(storyPlayer.fps<24)storyPlayer.autoLow=true;
+      else if(storyPlayer.fps>36)storyPlayer.autoLow=false;
+    }
   }
   if(running&&!document.hidden){
     // Unlike combat this timeline can sample any timestamp directly. Using

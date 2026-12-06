@@ -33,6 +33,38 @@ function worldPoint(actor,point){
   return [actor.x+(point[0]*c-point[1]*s)*scale,actor.y+(point[0]*s+point[1]*c)*scale,(actor.z||0)+point[2]*scale];
 }
 
+test('Sai kneels on one knee with a hanging hem and keeps contact with the hub and rim',()=>{
+  const film=new context.CinematicStory();
+  for(const start of [26.6,120.3]){
+    for(let step=0;step<=45;step++){
+      const time=start+step/24,actor=film.sample(time).actors.find(a=>a.id==='mother');
+      const pose=storyActorPose(actor,time);
+      const knees=pose.feet.map((ankle,i)=>context.storyActorJoint([0,pose.hip[1]+(i?.145:-.145),pose.hip[2]],ankle,.455,.465,[1,0,0]));
+      for(const count of [8,16]){
+        const rings=context.storySkirtRings(pose,knees,time,1,.23,count);
+        for(let i=0;i<count;i++)for(let row=1;row<rings.length;row++){
+          assert.ok(rings[row][i][2]<rings[row-1][i][2],'each fold falls below the previous one');
+          assert.ok(rings[row][i][2]>=.04,'fabric stays above the ground');
+        }
+        if(step===36){
+          const quads=[],mesh=geometryRecorder();
+          mesh.quad=(a,b,c,d,colour)=>{if(colour==='#d4b7a0')quads.push(a,b,c,d);};
+          drawStoryActors(mesh,[{...actor,detail:count===8?0:1}],time);
+          const hem=worldPoint(actor,rings.at(-1)[0]);
+          assert.ok(quads.some(p=>Math.hypot(...p.map((v,j)=>v-hem[j]))<1e-6),'the drawn hem uses the same supporting leg at each LOD');
+        }
+      }
+      if(step>=24){
+        assert.ok(pose.hip[2]>.43&&knees[0][2]<.13&&knees[1][2]>.43);
+        for(const [i,mark] of actor.contacts.entries()){
+          const palm=worldPoint(actor,pose.hands[i]);
+          assert.ok(Math.hypot(...palm.map((v,j)=>v-mark.point[j]))<.006);
+        }
+      }
+    }
+  }
+});
+
 // Retreating behind a shield and carrying supplies must still walk the path.
 // A full-body gesture cannot make a moving actor skate on frozen feet.
 test('moving upper-body actions retain locomotion and never slide in a kneeling pose',()=>{

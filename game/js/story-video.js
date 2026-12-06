@@ -156,7 +156,8 @@ function startStoryLocalVideo() {
     stream=canvas.captureStream(30);
     for(const track of battleAudio.capture?.stream?.getAudioTracks()||[])stream.addTrack(track.clone());
     const mime=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-    recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});
+    const videoBitsPerSecond=Math.round(Math.max(2500000,Math.min(22000000,canvas.width*canvas.height*30*.24)));
+    recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond});
     const state={recorder,failed:false};
     storyVideo.local=state;
     recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};

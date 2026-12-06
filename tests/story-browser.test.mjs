@@ -58,6 +58,26 @@ test('episode, series and home menus go back one level in the player and Studio'
   assert.deepEqual(await choices(),['home','battle','films']);
 });
 
+test('adaptive raster sizes preserve the same actors and costumes in the market and cart shots',async t=>{
+  const page=await open(t);
+  const shots=await page.evaluate(()=>{
+    selectWorkspace('gate-of-dawn');
+    const stage=storyPlayer.stage,film=storyPlayer.film;
+    return [15,23.5,29].map(time=>{
+      const frame=film.sample(time);
+      stage.render(frame,1920,1080,'high');
+      const high=stage.metrics;
+      stage.render(film.sample(time+.25),1920,1080,'low');
+      stage.render(frame,1920,1080,'low');
+      return [high,stage.metrics];
+    });
+  });
+  for(const [high,low] of shots){
+    assert.ok(low.width<high.width);
+    assert.equal(low.dynamicVertices,high.dynamicVertices);
+  }
+});
+
 test('scene PNG downloads contain the displayed film frame and a compact upper-right reference', {timeout:35000},async t=>{
   const page=await open(t,{sdk:true});
   for(const [id,time,ratio,playing] of [['gate-of-dawn',27.375,'1280x720',true],['gate-of-dawn-2',91.625,'1080x1920',false]]){

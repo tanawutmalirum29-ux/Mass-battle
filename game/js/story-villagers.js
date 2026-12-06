@@ -42,21 +42,21 @@ function storyVillageHands(resident,action,age,hip,lean,hands,moving){
   }
 }
 
-function drawStoryVillageClothes(actor,pose,simple,{face,loft,tube,oval,box,chestPoint}){
+function drawStoryVillageClothes(actor,pose,time,knees,simple,{face,loft,tube,oval,box,chestPoint}){
   const {trade,garment,build,palette}=actor.villager;
   const {hip,lean,shoulderZ}=pose,[,y,z]=hip;
   const front=(x,side,h)=>chestPoint([x,y+side*build,h]);
   const shoulder=side=>front(lean+.10,side,shoulderZ+.032);
   const belt=side=>front(lean*.19+.19,side,z+.095);
   const n=simple?5:8;
-  function band(a,b,half,colour){
+  function band(a,b,half,colour,offset=0){
     const edge=(p,d)=>[p[0],p[1]+d,p[2]];
-    face([edge(a,-half),edge(a,half),edge(b,half),edge(b,-half)],colour);
+    face([edge(a,offset-half),edge(a,offset+half),edge(b,offset+half),edge(b,offset-half)],colour);
   }
   // The mid mark follows the front plane of the ribcage as the body leans.
-  function strap(side,opposite,half,colour){
+  function strap(side,opposite,half,colour,offset=0){
     const a=shoulder(side),b=front(lean*.78+.225,(side+opposite)*.5,shoulderZ-.18),c=belt(opposite);
-    band(a,b,half,colour);band(b,c,half,colour);
+    band(a,b,half,colour,offset);band(b,c,half,colour,offset);
   }
 
   if(garment==='vest'){
@@ -72,18 +72,27 @@ function drawStoryVillageClothes(actor,pose,simple,{face,loft,tube,oval,box,ches
     const cloth=trade==='baker'?'#e9dbb9':'#925a41';
     const top=sign=>front(lean*.91+.201,sign*.132,shoulderZ-.102);
     const waist=sign=>front(.226,sign*.191,z+.08);
-    const hem=sign=>[.251+Math.max(0,pose.feet[sign<0?0:1][0])*.15*pose.weight,y+sign*.221*build,z-.36];
     face([top(-1),top(1),waist(1),waist(-1)],cloth);
-    face([waist(-1),waist(1),hem(1),hem(-1)],cloth);
-    for(const sign of [-1,1])band(shoulder(sign*.17),top(sign),.017,palette.trim);
-    if(!simple){
-      const mark=sign=>[.250,y+sign*.12,z-.080];
-      const bottom=sign=>[.261,y+sign*.100,z-.184];
-      face([mark(-1),mark(1),bottom(1),bottom(-1)],trade==='baker'?'#c7b68f':'#764b39');
+    // Sew the pocket into the grid so its face follows the apron on a bent
+    // thigh without a second polygon fighting for the same pixels.
+    const columns=simple?[-1,0,1]:[-1,-.52,.52,1],rows=simple?[0,.5,1]:[0,.35,.61,1];
+    const grid=rows.map(drop=>columns.map(across=>{
+      const knee=storyActorMix(knees[0],knees[1],(across+1)/2);
+      const flutter=storyActorFabric(pose,time,across,drop);
+      const hem=[knee[0]+.137+.045*(1-across*across),
+        y+across*.226*build,Math.max(.07,Math.min(z-.075,knee[2]+.071))];
+      const p=storyActorMix(waist(across),hem,drop);
+      return [p[0]+.025*Math.sin(Math.PI*drop)+flutter[0]*.35,p[1]+flutter[1]*.48,p[2]+flutter[2]];
+    }));
+    for(let r=1;r<rows.length;r++)for(let c=1;c<columns.length;c++){
+      const pocket=!simple&&r===2&&c===2;
+      face([grid[r-1][c-1],grid[r-1][c],grid[r][c],grid[r][c-1]],pocket?(trade==='baker'?'#c7b68f':'#764b39'):cloth);
     }
+    for(const sign of [-1,1])band(shoulder(sign*.17),top(sign),.017,palette.trim);
   }else if(garment==='wrap'){
-    strap(-.209,.125,.080,palette.dark);
-    if(!simple)strap(-.209,.125,.015,palette.trim);
+    strap(-.209,.125,.0325,palette.dark,-.0475);
+    strap(-.209,.125,.015,palette.trim);
+    strap(-.209,.125,.0325,palette.dark,.0475);
   }else if(garment==='straps'){
     for(const sign of [-1,1])strap(sign*.178,sign*.111,.032,palette.trim);
   }else if(garment==='satchel'||garment==='shawl'){

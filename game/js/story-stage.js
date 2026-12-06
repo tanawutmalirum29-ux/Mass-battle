@@ -1033,7 +1033,10 @@ function storyVisibleActors(cast,viewProjection,width,height,fov){
     if(depth+radius<=.12)continue;
     const x=p[0]*actor.x+p[4]*actor.y+p[8]*z+p[12],y=p[1]*actor.x+p[5]*actor.y+p[9]*z+p[13];
     if(Math.abs(x)>depth+radius*sidePlane||Math.abs(y)>depth+radius*topPlane)continue;
-    const screenHeight=2.1*scale*height/(2*halfH*Math.max(depth,.12));
+    // Judge the silhouette in the output composition, independent of the
+    // adaptive framebuffer used to rasterise it.
+    const displayHeight=height*Math.min(1,1600/Math.max(width,height));
+    const screenHeight=2.1*scale*displayHeight/(2*halfH*Math.max(depth,.12));
     visible.push({...actor,screenHeight,detail:screenHeight<48?0:actor.detail});
   }
   return visible;
@@ -1152,8 +1155,9 @@ function createStoryStage() {
       gl.useProgram(sceneProgram);
       const fov=Number.isFinite(frame.camera.fov)?Math.max(24,Math.min(78,frame.camera.fov)):46;
       // Portrait preserves the horizontal composition by increasing vertical FOV.
-      const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
-      lastVP=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),storyStageLookAt(eye,target));
+      const aspect=width/height;
+      const safeFov=aspect<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/aspect)*180/Math.PI):fov;
+      lastVP=storyStageMultiply(storyStagePerspective(aspect,safeFov,storyStageNear(frame.camera)),storyStageLookAt(eye,target));
       gl.uniformMatrix4fv(vpLoc,false,lastVP);gl.uniform3fv(eyeLoc,eye);
       gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
       gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
@@ -1162,7 +1166,7 @@ function createStoryStage() {
       // Reuse a frozen frame, but never quantise live action: seeking to an
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
-      const meshKey=[frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
+      const meshKey=[frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,width,height,actorKey,
         JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
       const cameraKey=[...eye,...target,fov].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
@@ -1170,7 +1174,7 @@ function createStoryStage() {
         dynamicMesh.clear();
         if(!frame.portrait)drawStorySetMotion(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
-          const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov);
+          const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,width,height,safeFov);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
         }
         if(dynamicData.length<dynamicMesh.data.length)dynamicData=new Float32Array(Math.ceil(dynamicMesh.data.length/65536)*65536);
@@ -1235,7 +1239,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait)drawStorySetMotion(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
-    const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov);
+    const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,width,height,safeFov);
     drawStoryActors(dynamic,visible,frame.time||0,cast);
   }
   const triangles=[];

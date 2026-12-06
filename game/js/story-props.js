@@ -220,11 +220,11 @@ function filmStagePerformance(time,actors,cart,winch){
   const cartMark=(long,side,height)=>filmActorMark({x:cart.x,y:cart.y,z:cart.z,heading:cart.rotation},long,side,height);
   const wheel=cartMark(1.15,1.39,.59-cart.sink);
   for(const [start,end] of [[26.6,33.8],[120.3,130.4]]){
-    const weight=filmContactWeight(time,start,end);
+    const weight=filmContactWeight(time,start,end,.95);
     if(weight){
-      cast.mother.effort={crouch:.54*weight,lean:.20*weight};
-      filmHand(cast.mother,0,filmOffset(wheel,[0,.13,.09]),weight);
-      filmHand(cast.mother,1,filmOffset(wheel,[0,-.13,.14]),weight);
+      cast.mother.wheelKneel=weight;
+      filmHand(cast.mother,0,filmOffset(wheel,[0,-.055,.075]),weight);
+      filmHand(cast.mother,1,filmOffset(wheel,[.045,.14,.55]),weight);
     }
   }
   if(strain){
