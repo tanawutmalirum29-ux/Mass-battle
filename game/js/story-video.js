@@ -7,10 +7,22 @@ const storyVideo = { enabled:false, active:false, selected:new Set(), done:false
 function storyVideoIndices() {
   return [...storyVideo.selected].filter(i=>Number.isInteger(i)&&i>=0&&i<storyPlayer.film.shots.length).sort((a,b)=>a-b);
 }
+// The authored timeline is in story seconds; the export runs in wall-clock
+// seconds at the chosen playback rate. The encoder also holds the last frame
+// briefly, so this remains an estimate rather than a promised file duration.
+function storyVideoEstimatedSeconds(indices=storyVideoIndices()) {
+  const shots=storyPlayer.film.shots;
+  const rate=Number.isFinite(speed)&&speed>0?speed:1;
+  return indices.reduce((sum,i)=>sum+shots[i].end-shots[i].start,0)/rate;
+}
+function storyVideoDurationLabel(indices) {
+  const seconds=Math.round(storyVideoEstimatedSeconds(indices)*10)/10;
+  const tenths=Math.round(seconds*10)%10;
+  return 'คลิปประมาณ '+storyTimeLabel(seconds)+(tenths?'.'+tenths:'')+' นาที · '+speed+'×';
+}
 function storyVideoSummary() {
-  const indices=storyVideoIndices(), shots=storyPlayer.film.shots;
-  const seconds=indices.reduce((sum,i)=>sum+shots[i].end-shots[i].start,0);
-  return indices.length?indices.length+' ฉาก · '+storyTimeLabel(seconds)+' นาที'+(storyVideo.done?' · จบชุดฉาก':''):'ยังไม่ได้เลือกฉาก';
+  const indices=storyVideoIndices();
+  return indices.length?indices.length+' ฉาก · '+storyVideoDurationLabel(indices)+(storyVideo.done?' · จบชุดฉาก':''):'ยังไม่ได้เลือกฉาก';
 }
 function storyVideoResetProgress() {
   storyVideo.done=false;storyVideo.stop=null;storyVideo.heldAt=null;storyVideo.lastStopAttempt=-Infinity;
@@ -105,10 +117,14 @@ function storyVideoAdvance(advance) {
 }
 function storyVideoCaptureStart({requestStop}={}) {
   if(filmMode&&storyVideo.enabled&&!storyVideo.local&&typeof requestStop==='function'){
-    if(!storyVideo.active||storyVideo.done){
-      // Also handle a v10 capture started without the optional resume callback.
-      const clean=captureClean;storyVideoBeginTake();resetStoryFilm();setCaptureClean(clean);setPaused(false);
+    // Studio can stop a previous take without telling this game (or start a
+    // new capture in current-scene mode without launch()). A selected range
+    // always describes a fresh clip, never the remainder of an old take.
+    const first=storyPlayer.film.shots[storyVideoIndices()[0]]?.start;
+    if(!storyVideo.active||storyVideo.done||storyPlayer.film.time!==first){
+      const clean=captureClean;storyVideoBeginTake();resetStoryFilm();setCaptureClean(clean);
     }
+    if(!running)setPaused(false);
     storyVideo.stop=requestStop;storyVideo.heldAt=null;storyVideo.lastStopAttempt=-Infinity;
   }
 }
@@ -249,7 +265,7 @@ function updateStoryVideoUI() {
   $('storyVideoOpen').setAttribute('aria-pressed',String(local));
   $('storyVideoSelect').disabled=local;
   $('storyVideoSelect').textContent=count?'รายการ ('+count+')':'รายการฉาก';
-  $('storyVideoSummary').textContent=count?storyVideoSummary():'ยังไม่เลือก · อัดฉากปัจจุบันได้เลย';
+  $('storyVideoSummary').textContent=count?storyVideoSummary():'ฉากปัจจุบัน · '+storyVideoDurationLabel([storyPlayer.film.shotIndex]);
   const inline=$('storyVideoInline'),range=$('storyVideoRange'),dialog=$('storyVideoDialog'),jump=$('storyShotNumber');
   const invalid=inline.validity.customError?inline:dialog.open&&range.validity.customError?range:null;
   $('storyVideoStatus').textContent=invalid?invalid.validationMessage:local?'กำลังอัด · '+storyVideoSummary():storyVideo.message||(count?storyVideoSummary():'');
@@ -287,8 +303,9 @@ function storyVideoStudioControls() {
       read:()=>storyVideo.selected.has(storyPlayer.film.shotIndex),
       apply:value=>storyVideoToggleShot(storyPlayer.film.shotIndex,value===true),lockDuringRecording:true},
     ...(modern?[{id:'shotVideoSelection',group,label:'เลขฉากที่อัด (เช่น 1,3-5)',kind:'text',maxLength:80,
-      read:()=>storyVideoSelectionText(),apply:storyVideoSetSelection,lockDuringRecording:true}]:
-      [{id:'shotVideoSummary',group,label:'ฉากที่อัด',kind:'status',read:()=>storyVideoSelectionText()+' · '+storyVideoSummary()}]),
+      read:()=>storyVideoSelectionText(),apply:storyVideoSetSelection,lockDuringRecording:true}]:[]),
+    {id:'shotVideoSummary',group,label:'ความยาวคลิปโดยประมาณ',kind:'status',
+      read:()=>storyVideoIndices().length?storyVideoSelectionText()+' · '+storyVideoSummary():'ทั้งตอน · เลือกฉากเพื่อคำนวณความยาวคลิป'},
     action('shotVideoClear','ล้างชุดฉาก / เล่นทั้งตอน',()=>storyVideoChange([]))
   ];
 }
