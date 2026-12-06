@@ -86,3 +86,33 @@ test('all actors stay clear of the actual kitchen bench, cooking pedestal and re
       `${person.id} at ${frame.time} crosses kitchen furniture ${solid.x},${solid.y}`);
   }
 });
+
+test('ration tub, lid support and every actor route remain physically separated',()=>{
+  const layout=vm.runInContext('FILM_CAMP_RATION',context),{tub,crate,lidRadius}=layout;
+  const actual=[];
+  api.buildStorySet({box(x,y,z,width,depth,height,colour,rotation=0){
+    if(colour==='#8e7350'&&Math.hypot(x-tub.x,y-tub.y)<3)actual.push({x,y,z,width,depth,height,rotation});
+  },quad(){},tri(){},cylinder(){},ellipsoid(){}});
+  assert.equal(actual.length,1,'capture the crate actually drawn in the set');
+  const support=actual[0];
+  assert.equal(support.x,crate.x);assert.equal(support.y,crate.y);
+  assert.equal(support.width,crate.width);assert.equal(support.depth,crate.depth);
+  const gap=(x,y)=>Math.hypot(Math.max(0,Math.abs(x-support.x)-support.width/2),
+    Math.max(0,Math.abs(y-support.y)-support.depth/2));
+  assert.ok(gap(tub.x,tub.y)>tub.radius+.10,'the crate does not overlap the tub');
+  for(const frame of frames)for(const person of frame.actors){
+    if(person.visible===false)continue;
+    const clearance=.30*(person.scale||1);
+    assert.ok(Math.hypot(person.x-tub.x,person.y-tub.y)>=tub.radius+clearance,
+      `${person.id} at ${frame.time} crosses the ration tub`);
+    assert.ok(gap(person.x,person.y)>=clearance,`${person.id} at ${frame.time} crosses the lid crate`);
+  }
+  const lid=t=>api.filmFrameAt(t).props.find(p=>p.id==='tub-lid').point;
+  const before=lid(70.5),raised=lid(71.72),rest=lid(72.05);
+  assert.ok(Math.hypot(before[0]-tub.x,before[1]-tub.y)<.001);
+  assert.ok(raised[2]>tub.height+.25,'lift clear of the rim before lowering onto the crate');
+  assert.equal(rest[0],support.x);assert.equal(rest[1],support.y);
+  assert.ok(Math.abs(rest[2]-support.z-support.height-.025)<1e-8);
+  assert.ok(Math.hypot(rest[0]-tub.x,rest[1]-tub.y)>tub.radius+lidRadius);
+  assert.deepEqual(Array.from(lid(146)),Array.from(rest));
+});
