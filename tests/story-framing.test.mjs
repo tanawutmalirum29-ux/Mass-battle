@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-film','story-actors','story-stage'])
+for(const file of ['story-gait','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const api=vm.runInContext('({filmFrameAt,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);

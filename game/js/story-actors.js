@@ -177,6 +177,7 @@ function storyActorExpression(actor,time,personality) {
 
 function storyActorPose(actor,time) {
   const action=actor.action||'idle',age=Math.max(0,Number(actor.actionTime)||0);
+  const resident=actor.villager;
   const identity=String(actor.id||actor.role||'person'),personality=storyMotionHash(identity);
   const offset=personality*Math.PI*2;
   const expression=storyActorExpression(actor,time,personality);
@@ -200,6 +201,7 @@ function storyActorPose(actor,time) {
   const armsBeat=(Math.cos(armPhase)+(relaxed?.055*Math.sin(armPhase*2+offset):0))*weight;
   let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*Math.sin(phase)**2-(style==='carry'||style==='retreat'?.035:.012));
   let lean=gait.lean*weight+rest*storyMotionDrift(identity,time,5.9,'posture')*.012,dip=0;
+  if(resident?.age==='elder'){lean+=.055;dip=.025;}
   const feet=track?track.feet.map(p=>p.slice()):[];
   const footPitch=track?track.pitch.slice():[0,0],footYaw=track?track.yaw.slice():[0,0];
   for(let side=0;!track&&side<2;side++){
@@ -247,7 +249,7 @@ function storyActorPose(actor,time) {
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
   const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
   const twist=armsBeat*(style==='carry'?.011:running?.083:.034)+settling*.12+(atEase?.044*expression.gesture:0);
-  const span=actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
+  const span=resident?.build ? .278*resident.build : actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
     ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
   const roll=transfer*(style==='limp'?.045:.018)+settling*.24;
   const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
@@ -272,7 +274,8 @@ function storyActorPose(actor,time) {
   if(movement){
     for(let side=0;side<2;side++){
       const swing=(side?-1:1)*armsBeat*(backward?-1:1);
-      const armSize=relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1;
+      const armSize=(relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1)*
+        (resident?.age==='elder'?.78:resident?.age==='youth'?1.12:1);
       hands[side]=[lean-.02+swing*gait.arms*armSize,sway+(side?1:-1)*(span+.047),hipHeight-.10+weight*(running?.365:style==='march'?.06:.015)+Math.max(0,swing)*.028];
     }
   }else if(rest){
@@ -347,6 +350,9 @@ function storyActorPose(actor,time) {
     hands[1]=[lean+.36,.36,hipHeight+.28];
     headPitch=-.04;if(!movement){feet[0][0]=-.20;feet[1][0]=.23;}
   }
+  if(resident&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
+    storyVillageHands(resident,action,age,hip,lean,hands,movement);
+  }
   for(let side=0;side<2;side++)hands[side]=storyActorReach(shoulders[side],hands[side]);
   headPitch+=expression.nod;
   const result={hip,feet,footPitch,footYaw,lean,shoulderZ,shoulders,hands,cargo,headPitch,headYaw,eyeAim,expression,workLift,movement,running,phase,weight,action,age,offset};
@@ -409,14 +415,16 @@ function drawStoryActor(mesh,actor,time) {
   const officer=role==='commander'||role==='enemyCommander';
   const warrior=officer||role==='soldier'||role==='guard'||role==='archer';
   const female=role==='queen'||role==='mother'||role==='healer';
+  const resident=actor.villager,build=resident?.build??1;
+  const skirted=female||resident?.garment==='wrap'||resident?.garment==='shawl';
   const featured=actor.featured!==false&&(royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
   const detail=actor.detail!==0&&featured&&(actor.screenHeight??Infinity)>=110;
   const sides=detail?8:6;
-  const palette={...(STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
+  const palette={...(resident?.palette||STORY_ACTOR_PALETTES[role]||STORY_ACTOR_PALETTES.civilian)};
   if(rawRole==='enemy'){palette.cloth='#a45b48';palette.dark='#633b34';palette.trim='#c7a579';}
   if(typeof actor.color==='string')palette.cloth=actor.color;
   const variation=storyActorHash(actor.id);
-  if(!featured){
+  if(!featured&&!resident){
     if(variation>.66)palette.skin='#b98061';
     else if(variation<.25)palette.skin='#e1b18b';
   }
@@ -467,7 +475,7 @@ function drawStoryActor(mesh,actor,time) {
   }
 
   function mantle(simple){
-    const cloth=STORY_MANTLES[role];
+    const cloth=resident?.garment==='shawl'?{field:palette.dark,border:palette.trim,drop:.205,bias:.085}:STORY_MANTLES[role];
     if(!cloth)return;
     const {field,border,drop,bias}=cloth;
     const n=simple?8:16;
@@ -480,7 +488,7 @@ function drawStoryActor(mesh,actor,time) {
         const ridge=row*.012*Math.cos(a*6);
         const lag=simple?[0,0,0]:storyActorFabric(pose,time,side,row);
         ring.push(chestPoint([lean+(rx+ridge+(warrior?.050*row:0))*forward+lag[0]*.18,
-          hip[1]+(ry+ridge)*(child?.78:1.05)*side+lag[1]*.22,shoulderZ+.088-row*(.09+length)+lag[2]*.4]));
+          hip[1]+(ry+ridge)*(child?.78:1.05)*side*build+lag[1]*.22,shoulderZ+.088-row*(.09+length)+lag[2]*.4]));
       }
       if(previous)for(let i=0;i<n;i++){
         const j=(i+1)%n;
@@ -585,7 +593,7 @@ function drawStoryActor(mesh,actor,time) {
         const sway=storyActorFabric(pose,time,Math.sin(angle),drop);
         const step=feet[Math.sin(angle)<0?0:1][0]*pose.weight;
         return [x+Math.cos(angle)*rx*fold+sway[0]*.35+step*.18*drop*drop,
-          y+Math.sin(angle)*ry*fold+sway[1],z+sway[2]+Math.abs(step)*.075*drop*drop];
+          y+Math.sin(angle)*ry*build*fold+sway[1],z+sway[2]+Math.abs(step)*.075*drop*drop];
       });
       if(previous)for(let i=0;i<count;i++){
         const j=(i+1)%count;
@@ -624,8 +632,9 @@ function drawStoryActor(mesh,actor,time) {
     const breadth=(shoulders[1][1]-shoulders[0][1])/2;
     loft([[hip[2]-.15,.21,breadth*.90,0,hip[1]],[hip[2]+.14,.16,breadth*.77,lean*.3,hip[1]],
       [shoulderZ-.06,.20,breadth*1.06,lean,hip[1]],[shoulderZ+.04,.12,breadth*.68,lean,hip[1]]],warrior?iron:palette.cloth,5);
-    if(female)loft([[.15,.32,.35],[hip[2]+.04,.17,.23]],palette.cloth,5);
+    if(skirted)loft([[resident?.garment==='wrap'?.30:.15,.32,.35*build],[hip[2]+.04,.17,.23*build]],palette.cloth,5);
     mantle(true);
+    if(resident)drawStoryVillageClothes(actor,pose,true,{face,loft,tube,oval,box,chestPoint});
     drawStoryHead(mesh,actor,pose,role,palette,0,point,time);
     if(royal){
       panel([[lean-.19,-.31,shoulderZ],[lean-.19,.31,shoulderZ],[-.38,.38,.37],[-.38,-.38,.37]],palette.dark);
@@ -650,7 +659,7 @@ function drawStoryActor(mesh,actor,time) {
     const lateral=side===0?-.145:.145;
     const top=[hip[0],hip[1]+lateral,hip[2]],ankle=feet[side];
     const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
-    const thigh=child?.107:warrior?.136:.121;
+    const thigh=(child?.107:warrior?.136:.121)*build;
     shapedLimb(top,knee,.28,thigh*.90,thigh,thigh*.70,palette.dark);
     shapedLimb(knee,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
     if(warrior)oval([knee[0]+.04,knee[1],knee[2]],[.087,.094,.095],iron,detail?6:5);
@@ -659,8 +668,8 @@ function drawStoryActor(mesh,actor,time) {
   }
 
   // Clothing has separate hem, waist, breast and shoulder volumes.
-  const bodyFront=warrior?.22:female?.18:.20;
-  const width=child?.199:warrior?.286:role==='scout'?.228:female?.242:.256;
+  const bodyFront=(warrior?.22:female?.18:.20)*Math.sqrt(build);
+  const width=(child?.199:warrior?.286:role==='scout'?.228:female?.242:.256)*build;
   const shirtColor=warrior?darkIron:palette.cloth;
   loft([[hip[2]-.10,bodyFront*.92,width,0,hip[1]],[hip[2]+.13,bodyFront*.76,width*.82,lean*.30,hip[1]],
     [shoulderZ-.18,bodyFront*1.05,width*1.05,lean*.81,hip[1]],[shoulderZ-.055,bodyFront*.99,width*1.12,lean*.94,hip[1]],
@@ -681,8 +690,8 @@ function drawStoryActor(mesh,actor,time) {
     }
     loft([[hip[2]-.32,.22,.29],[hip[2]+.04,.18,.23]],palette.cloth,6);
     if(detail)for(let k=-1;k<=1;k++)panel([[.223,k*.14-.045,hip[2]-.29],[.223,k*.14+.045,hip[2]-.29],[.20,k*.12+.04,hip[2]-.02],[.20,k*.12-.04,hip[2]-.02]],darkIron);
-  } else if(female){
-    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'?.35:.23;
+  } else if(skirted){
+    const hem=pose.action==='kneel'&&!pose.movement?.20:role==='healer'||resident?.garment==='wrap'?.35:.23;
     const spread=.12*Math.abs(feet[0][0]-feet[1][0]);
     drapedSkirt(hem,spread);
     if(role==='queen'){
@@ -752,11 +761,12 @@ function drawStoryActor(mesh,actor,time) {
     }
   }
   mantle(!detail);
+  if(resident)drawStoryVillageClothes(actor,pose,false,{face,loft,tube,oval,box,chestPoint});
 
   for(let side=0;side<2;side++){
     const shoulder=shoulders[side],hand=hands[side];
     const limb=storyActorArm(shoulder,hand,side),{elbow,wrist}=limb;
-    const arm=child?.076:warrior?.104:.091;
+    const arm=(child?.076:warrior?.104:.091)*build;
     shapedLimb(shoulder,elbow,.26,arm*.90,arm*1.06,arm*.74,warrior?iron:palette.cloth);
     shapedLimb(elbow,wrist,.32,arm*.72,arm*.85,arm*.43,warrior?darkIron:skin);
     if(warrior){

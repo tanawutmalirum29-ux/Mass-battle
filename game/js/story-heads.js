@@ -16,13 +16,19 @@ const STORY_HEAD_SHAPES = {
   civilian:       {width:.177,jaw:.87,nose:.055,iris:'#6c5541'}
 };
 
+const STORY_VILLAGE_FACES = [
+  {width:.166,jaw:.82,nose:.049,iris:'#684e37'}, {width:.184,jaw:1.01,nose:.063,iris:'#534c40'},
+  {width:.193,jaw:.89,nose:.042,iris:'#795740'}, {width:.173,jaw:.94,nose:.074,iris:'#655946'}
+];
+
 function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
   const child=role==='child',far=level===0,fine=level===2;
-  const shape=STORY_HEAD_SHAPES[role]||STORY_HEAD_SHAPES.civilian;
+  const resident=actor.villager,young=resident?.age==='youth';
+  const shape=STORY_VILLAGE_FACES[resident?.face]||STORY_HEAD_SHAPES[role]||STORY_HEAD_SHAPES.civilian;
   const {skin,hair}=palette,{width,jaw,nose,iris}=shape;
   const expression=pose.expression;
   const scale=Number.isFinite(actor.scale)?actor.scale:(child?.62:1);
-  const size=scale*(child?1.17:1);
+  const size=scale*(child?1.17:young?1.08:1);
   const origin=worldPoint([pose.lean+.015,pose.hip[1]*.72,pose.shoulderZ+.30]);
   const turn=(Number.isFinite(actor.heading)?actor.heading:0)+pose.headYaw;
   const cy=Math.cos(turn),sy=Math.sin(turn),cp=Math.cos(pose.headPitch),sp=Math.sin(pose.headPitch);
@@ -50,7 +56,7 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     [.087,.99,.180,.188,-.004],[.154,.93,.170,.179,-.014],
     [.205,.73,.134,.143,-.022],[.233,.38,.073,.09,-.023]
   ];
-  if(child)for(const row of profile)if(row[0]<.035)row[0]=.035+(row[0]-.035)*.86;
+  if(child||young)for(const row of profile)if(row[0]<.035)row[0]=.035+(row[0]-.035)*.86;
   const sections=far?[profile[0],profile[2],profile[4],profile[6],profile[9]]:profile;
   const surface=sections.map(([z,w,front,back,x])=>ring(a=>{
     const c=Math.cos(a);return [x+c*(c>=0?front:back),width*w*Math.sin(a),z];
@@ -148,7 +154,7 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     }
   }
 
-  if(role==='king'||role==='enemyCommander'||role==='engineer'){
+  if(role==='king'||role==='enemyCommander'||role==='engineer'||resident?.beard){
     // The beard follows the cheeks and under-chin, leaving the lips exposed.
     const upper=[],lower=[],ridge=[];
     for(let i=0;i<=8;i++){
@@ -165,15 +171,15 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
       onFace(side*.080,-.098,.020),onFace(side*.035,-.078,.019),onFace(side*.004,-.071,.018)],hair);
   }
 
-  const costume=storyHeadCostume(role,palette,level);
+  const costume=storyHeadCostume(role,palette,level,width,resident?.hat);
   const mounted=costume.points.map(point);
   for(const polygon of costume.faces){
     const [a,b,c,d]=polygon.indices;
     if(d===undefined)mesh.tri(mounted[a],mounted[b],mounted[c],polygon.colour);
     else mesh.quad(mounted[a],mounted[b],mounted[c],mounted[d],polygon.colour);
   }
-  if(role==='mother'||child){
-    const tie=child?'#cb6545':palette.cloth;
+  if(role==='mother'||child||resident?.hat==='braid'){
+    const tie=child?'#cb6545':resident?palette.trim:palette.cloth;
     const side=child?-1:1;
     const lag=storyActorFabric(pose,time,side,1);
     for(let i=0;i<(child?2:3);i++){
@@ -208,11 +214,11 @@ function storyHeadPrimitives(face,count,far){
 // These surfaces stay rigid in head space. Index shared ring vertices once so
 // every visible hood, crown or helmet only transforms each vertex once a frame.
 const storyHeadCostumes=new Map();
-function storyHeadCostume(role,palette,level){
+function storyHeadCostume(role,palette,level,width,hat){
   const far=level===0,child=role==='child',royal=role==='king'||role==='queen';
   const officer=role==='commander'||role==='enemyCommander',helmet=officer||role==='soldier'||role==='guard';
   const {hair,trim}=palette;
-  const key=[role,level,hair,trim,palette.dark,role==='mother'?palette.cloth:''].join('|');
+  const key=[role,level,width,hat,hair,trim,palette.dark,role==='mother'?palette.cloth:''].join('|');
   if(storyHeadCostumes.has(key))return storyHeadCostumes.get(key);
   const points=[],faces=[],index=new Map();
   function face(vertices,colour){
@@ -224,7 +230,6 @@ function storyHeadCostume(role,palette,level){
     else for(let i=1;i<ids.length-1;i++)faces.push({indices:[ids[0],ids[i],ids[i+1]],colour});
   }
   const count=far?6:level===2?16:10;
-  const {width}=STORY_HEAD_SHAPES[role]||STORY_HEAD_SHAPES.civilian;
   const {ring,ellipse,join,shell,oval}=storyHeadPrimitives(face,count,far);
   // A changing hairline exposes the forehead, wraps the temples and reaches
   // the nape. Even a bare head has a front and a back in a wide shot.
@@ -236,7 +241,40 @@ function storyHeadCostume(role,palette,level){
   shell([hairline,ellipse(-.024,0,.155,.184,width+.011),ellipse(-.030,0,.221,.147,width*.82),
     ellipse(-.036,0,.258,.070,width*.45)],hair);
 
-  if(royal){
+  if(hat){
+    const band=(z,rx,ry)=>ellipse(-.02,0,z,rx,ry);
+    if(hat==='straw'){
+      const brim=ring(a=>[-.018+.342*Math.cos(a),.319*Math.sin(a),.105-.025*Math.cos(2*a)]);
+      const rim=brim.map(([x,y,z])=>[x,y,z+.016]);
+      join(brim,rim,'#a4814d');
+      const base=band(.161,.209,width+.032);
+      join(rim,base,'#dcb973');
+      shell([base,band(.199,.202,width+.026)],palette.dark);
+      shell([band(.199,.202,width+.026),band(.289,.125,.12),band(.316,.068,.063)],'#e1bf7e');
+    }else if(hat==='baker'){
+      const base=band(.111,.20,width+.024),top=band(.171,.204,width+.028);
+      join(base,top,'#c7b995');
+      const pleats=ring((a,i)=>{const r=i%2?.216:.239;return [-.044+r*Math.cos(a),r*Math.sin(a),.247+.016*Math.cos(a)];});
+      shell([top,pleats,ellipse(-.066,.022,.311,.155,.158),ellipse(-.077,.025,.330,.061,.066)],'#f1e5c8');
+    }else if(hat==='headwrap'||hat==='kerchief'){
+      const tied=hat==='kerchief',colour=tied?trim:palette.dark;
+      const base=ring(a=>[-.018+.204*Math.cos(a),(width+.023)*Math.sin(a),.073+.044*Math.cos(a)+.018*Math.sin(a)]);
+      const fold=base.map(([x,y,z])=>[x*1.018,y*1.028,z+.048]);
+      join(base,fold,colour);
+      shell([fold,band(.191,.213,width+.034),band(.253,.158,.153),band(.278,.085,.080)],tied?colour:trim);
+      face([[-.188,-.07,.121],[-.205,.076,.112],[-.241,.069,tied?-.198:-.095]],colour);
+      face([[-.188,-.07,.121],[-.241,.069,tied?-.198:-.095],[-.236,-.101,-.065]],colour);
+    }else if(hat==='knit'||hat==='sidecap'){
+      const cap=hat==='sidecap',base=band(.093,.202,width+.018),roll=band(.154,.213,width+.031);
+      join(base,roll,cap?trim:palette.dark);
+      shell([roll,ellipse(-.046,cap?.042:0,.232,.193,.188),
+        ellipse(cap?-.092:-.037,cap?.061:0,.290,.108,.099)],palette.dark);
+      if(cap)face([[.132,-.137,.128],[.241,-.084,.104],[.247,.085,.105],[.130,.143,.138]],trim);
+    }else if(hat==='bun'){
+      oval([-.177,0,.116],[.109,.114,.106],hair,far?6:8);
+      join(band(.125,.197,width+.015),band(.149,.198,width+.016),trim);
+    }
+  }else if(royal){
     if(role==='queen')oval([-.185,0,.074],[.091,.120,.116],hair,far?6:10);
     const queen=role==='queen',n=far?8:12;
     const band=(z,rx,ry)=>ellipse(-.007,0,z,rx,ry,n);
@@ -302,7 +340,7 @@ function storyHeadCostume(role,palette,level){
     }
   }
   const model={points,faces};
-  if(storyHeadCostumes.size>=96)storyHeadCostumes.clear();
+  if(storyHeadCostumes.size>=128)storyHeadCostumes.delete(storyHeadCostumes.keys().next().value);
   storyHeadCostumes.set(key,model);
   return model;
 }

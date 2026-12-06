@@ -203,6 +203,41 @@ function filmOngoingRoute(points,speed,preRoll) {
   return path;
 }
 
+const FILM_TRADES = {
+  grower:   {name:'ชาวสวน',          garment:'vest',    hats:['straw']},
+  weaver:   {name:'ช่างทอผ้า',       garment:'wrap',    hats:['braid','headwrap']},
+  potter:   {name:'ช่างปั้นหม้อ',      garment:'apron',   hats:['kerchief','bun']},
+  baker:    {name:'คนทำขนมปัง',      garment:'apron',   hats:['baker']},
+  herbalist:{name:'คนเก็บสมุนไพร',    garment:'shawl',   hats:['bun','braid']},
+  fisher:   {name:'ชาวประมง',        garment:'vest',    hats:['knit']},
+  courier:  {name:'คนส่งสาร',        garment:'satchel', hats:['sidecap','kerchief']},
+  porter:   {name:'คนขนเสบียง',      garment:'straps',  hats:['headwrap','knit']}
+};
+
+const FILM_DYES = [
+  ['#b56c47','#624335','#e5bc85'],['#527f80','#304d57','#d0ba85'],
+  ['#808649','#49593d','#e0c68e'],['#9b5264','#5c3d53','#e9bc9e'],
+  ['#bc9349','#665336','#f0d4a2'],['#5c749c','#383f60','#cbb8a1'],
+  ['#876d92','#4f465f','#d4bd96'],['#a75d45','#563e3d','#ddb67d']
+];
+
+// Cast a resident once, before planning footsteps. Each appearance channel
+// uses the resident's permanent ID, independent of shot, draw order and LOD.
+function filmVillager(id,trade,age='adult'){
+  const job=FILM_TRADES[trade];
+  const sample=channel=>storyMotionHash(id+':'+channel);
+  const pick=(items,channel)=>items[Math.floor(sample(channel)*items.length)];
+  const [cloth,dark,trim]=pick(FILM_DYES,'dye');
+  const skin=pick(['#ae7657','#c48a66','#d59d77','#e1b38b','#bc805e'],'skin');
+  const hair=pick(age==='elder'?['#afa598','#837c76','#b8ae9e']:['#40302d','#574033','#684c36','#352d2e'],'hair');
+  const palette=Object.freeze({cloth,dark,trim,skin,hair});
+  const scale=(age==='youth'?.80:age==='elder'?.95:1)*(.94+.13*sample('height'));
+  const build=(age==='youth'?.86:.92)+.19*sample('build');
+  const villager=Object.freeze({trade,age,build,garment:job.garment,hat:pick(job.hats,'hat'),
+    face:Math.floor(sample('face')*4),beard:age!=='youth'&&sample('beard')>.74,palette});
+  return {id,name:job.name,role:'civilian',scale,color:cloth,villager};
+}
+
 function filmActorDefinitions() {
   const actors=STORY_FILM.cast.map(c=>({...c,path:FILM_PATHS[c.id],actions:FILM_ACTIONS[c.id]||[],scale:c.role==='child'?.62:1,heading:c.id==='king'?-Math.PI/2:Math.PI/2}));
   // Each gear mark starts a continuous hand-to-belt/back transfer, sampled by film time.
@@ -224,11 +259,11 @@ function filmActorDefinitions() {
     {pace:1.16,lead:9.8,route:[[-.75,-79.4],[-2.85,-69.5],[-2.95,-65.6],[-2.95,-58.2],[-1.55,-49.5],[-1.45,-40],[-1.45,-32],[-1.45,-25],[-1.1,-17],[-5.6,-12.8],[-23,-12.8],[-23,-11.5]]},
     {pace:1.09,lead:7.9,route:[[1.45,-81.7],[2.2,-72.6],[2.45,-66],[2.6,-57.8],[.2,-50],[.35,-41],[.15,-32],[.1,-25],[.1,-18],[5.5,-14.6],[23,-14.6],[23,-11.5]]}
   ];
+  const roadTrades=['grower','herbalist','courier','fisher','potter','weaver','baker','porter','weaver','grower'];
   for(const [i,walk] of refugees.entries()) {
     const path=filmOngoingRoute(walk.route,walk.pace,walk.lead),arrival=path.at(-2)[0];
     const boxed=[0,4,7].includes(i),friend=walk.friend===undefined?null:'citizen-'+walk.friend;
-    actors.push({id:'citizen-'+i,name:'ชาวเมือง',role:'civilian',scale:i===2?.75:1,
-      color:['#b87b50','#9675a7','#7e9f74','#be9f66'][i%4],path,heading:Math.PI/2,
+    actors.push({...filmVillager('citizen-'+i,roadTrades[i],i===2?'youth':i===1||i===9?'elder':'adult'),path,heading:Math.PI/2,
       actions:[...(boxed?[{start:-walk.lead,end:arrival,action:'carry',heldItem:'box'},
         {start:arrival,end:arrival+2,action:'setdown',heldItem:'box'}]:[]),
         {start:arrival+2.6,end:arrival+7.3,action:friend?'talk':'inspect',lookAt:friend||[0,-28,1.5]}],
@@ -265,7 +300,7 @@ function filmActorDefinitions() {
       continue;
     }
     const x=-15+i*1.3,depart=45.3+i*2.2,pickup=depart+3.4,carry=pickup+2.2,unload=carry+3.7;
-    actors.push({id:'porter-'+i,name:'คนขนเสบียง',role:'civilian',scale:1,
+    actors.push({...filmVillager('porter-'+i,'porter'),
       path:[[0,x,16],[depart,x,16],[pickup,x,18,0,'stop'],[carry,x,18],[unload,x,16,0,'stop'],
         [240,x,16],...approach,...convoy],
       actions:[{start:pickup,end:carry,action:'pickup',heldItem:'sack'},
@@ -288,11 +323,11 @@ function filmActorDefinitions() {
     {y:-3.4,to:-1.4,depart:-1.8,arrive:1.8,returnAt:4.3,homeAt:8.6,again:18.9,stopAt:22.6,rest:-4.6,clear:51.7},
     {y:-.9,to:1.9,depart:-5.6,arrive:-.9,returnAt:5.9,homeAt:9.7,again:25.0,stopAt:29.2,rest:-3.9,clear:65.2}
   ];
+  const marketTrades=['potter','weaver','baker','grower','herbalist','courier','fisher','porter'];
   for(const [i,errand] of market.entries()){
     const x=-22.5+[0,.88,1.69,2.54,3.38,4.32,5.15,5.96][i],drift=i%2?.07:-.07,friend='town-'+(i%2?i-1:i+1);
     const boxed=i===0||i===4,settled=errand.clear+6.5+(i%3)*.7,resume=279+i*1.13;
-    actors.push({id:'town-'+i,name:boxed?'คนจัดร้าน':i%2?'ชาวตลาด':'พ่อค้าแม่ค้า',role:'civilian',scale:.96+(i%4)*.025,
-      color:['#7e9d74','#c1a06f','#ab7786','#7798a2'][i%4],heading:i%2?Math.PI:0,
+    actors.push({...filmVillager('town-'+i,marketTrades[i],i===1?'elder':i===5?'youth':'adult'),heading:i%2?Math.PI:0,
       path:[...(errand.depart>0?[[-8.4,x,errand.y]]:[]),[errand.depart,x,errand.y],[errand.arrive,x+drift,errand.to,0,'stop'],
         [errand.returnAt,x+drift,errand.to],[errand.homeAt,x,errand.y,0,'stop'],
         [errand.again,x,errand.y],[errand.stopAt,x+drift,errand.to,0,'stop'],
@@ -301,7 +336,7 @@ function filmActorDefinitions() {
       actions:[{start:-9,end:errand.depart,action:boxed?'work':i%3===0?'talk':'idle',lookAt:friend},
         ...(boxed?[{start:errand.depart,end:errand.arrive,action:'carry',heldItem:'box'},
           {start:errand.arrive,end:errand.arrive+2,action:'setdown',heldItem:'box'}]:[]),
-        {start:errand.arrive+2.2,end:errand.arrive+5.7,action:i%3===1?'inspect':'talk',lookAt:friend},
+        {start:errand.arrive+2.2,end:errand.arrive+5.7,action:i===2?'work':i%3===1?'inspect':'talk',lookAt:i===2?[-25,errand.to,1.1]:friend},
         {start:errand.homeAt+.6,end:errand.homeAt+3.8,action:i%2?'talk':'work',lookAt:i%2?friend:[-25,errand.y,1]},
         {start:errand.stopAt+.4,end:errand.stopAt+4.1,action:boxed?'work':'inspect',lookAt:friend},
         {start:settled+.4,end:settled+4.6,action:'idle',lookAt:[0,-28,2]},
@@ -312,6 +347,8 @@ function filmActorDefinitions() {
   }
   // Residents inhabit the new outer districts. Each stays on a short, clear
   // neighbourhood route; errands do not flood the central dramatic action.
+  const westTrades=['grower','weaver','porter','herbalist','potter'];
+  const eastTrades=['fisher','baker','courier','weaver','potter'];
   for(const side of [-1,1])for(let i=0;i<6;i++){
     const id='district-'+(side<0?'west':'east')+'-'+i,x=side*43+(i%2?1:-1)*.95;
     const distance=i===0?9.3:i===2?10.8:3+(i%3)*.45,longErrand=i===0||i===2;
@@ -320,8 +357,9 @@ function filmActorDefinitions() {
     const home=pause+(longErrand?distance*2/(1.32+(i%3)*.05):5.3),second=home+13.7+i*.8;
     const secondSpan=longErrand?distance*2/1.35:5.5,finalSpan=longErrand?distance*2/1.4:6.4;
     const final=Math.min(280+(i*2.3+(side>0?1.1:0))%11,299.2-finalSpan);
-    actors.push({id,name:i===4?'ช่างประจำย่าน':'ชาวย่านพักอาศัย',role:i===5?'guard':'civilian',scale:.95+(i%3)*.04,
-      color:['#a47e5c','#758b92','#8f9a6b','#aa7d8a'][i%4],heading:side<0?Math.PI:0,
+    const resident=i===5?{id,name:'ชาวย่านพักอาศัย',role:'guard',scale:1.03,color:'#758b92'}:
+      filmVillager(id,(side<0?westTrades:eastTrades)[i],i===3?'elder':i===1&&side>0?'youth':'adult');
+    actors.push({...resident,heading:side<0?Math.PI:0,
       path:[[depart,x,y],[arrive,x,otherY,0,'stop'],[pause,x,otherY],[home,x,y,0,'stop'],
         [second,x,y],[second+secondSpan,x,otherY,0,'stop'],[final,x,otherY],[final+finalSpan,x,y,0,'stop'],[300,x,y]],
       actions:[{start:arrive+.5,end:pause-.8,action:i%3===0?'talk':i%3===1?'inspect':'work',lookAt:[side*49,otherY,1.2]},
@@ -330,10 +368,10 @@ function filmActorDefinitions() {
         ...(i===2?[{start:depart,end:arrive,action:'carry',heldItem:'box'}]:[])],
       attention:[{start:depart,end:arrive,lookAt:[side*49,otherY,1.2]}]});
   }
+  const promenadeTrades=['herbalist','potter','grower','courier'];
   for(const [i,x] of [-61,-28,28,61].entries()){
     const depart=[-3.1,-1.4,-9.6,-4.7][i],y=68+(i%2?.85:-.85),destination=x+(i%2?1:-1)*4.2;
-    actors.push({id:'promenade-'+i,name:'คนเดินถนนสายเหนือ',role:'civilian',scale:.96+(i%2)*.06,
-      color:['#8c9c75','#b2956b','#7b96a3','#ab817e'][i],heading:i%2?0:Math.PI,
+    actors.push({...filmVillager('promenade-'+i,promenadeTrades[i],i===0?'elder':'adult'),heading:i%2?0:Math.PI,
       path:[[depart,x,y],[depart+6.2,destination,y,0,'stop'],[depart+18.7,destination,y],
         [depart+25.4,x,y,0,'stop'],[282+i*1.7,x,y],[292+i*.9,destination,y,0,'stop'],[300,destination,y]],
       actions:[{start:depart+7,end:depart+15,action:i%2?'talk':'inspect',lookAt:[destination,74,1.4]}]});
@@ -517,7 +555,7 @@ function filmFrameAt(value) {
     const previous=pose.start>0&&pose.actionTime<.28?filmActionAt(def,Math.max(0,pose.start-.001)):null;
     const blend=previous&&previous.action!==pose.action?{previousAction:previous.action,previousActionTime:previous.actionTime}:{};
     const handholdWeight=clip?.handWith?filmEase(filmClamp(Math.min((time-clip.start)/.45,(clip.end-time)/.35),0,1)):undefined;
-    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,visible:true,speaking,performance,lookAt,gazeTarget,gazeWeight,formation:filmFormationAt(def,time),heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
+    return {id:def.id,name:def.name,role:def.role,x:pos.x,y:pos.y,z:pos.z,heading,action:pose.action,actionTime:pose.actionTime,travel:pos.travel,gaitCycles:pos.gaitCycles,stride:pos.stride,footwork,gear:filmGearAt(def.gear,time),moving:pos.moving,speed:pos.speed,backpedal:pos.moving&&Math.cos(heading-pos.heading)<-.2,handWith:clip?.handWith,handSide:clip?.handSide,handholdWeight,scale:def.scale,color:def.color,villager:def.villager,visible:true,speaking,performance,lookAt,gazeTarget,gazeWeight,formation:filmFormationAt(def,time),heldItem:clip?.heldItem,bandaged:def.id==='woundedEnemy'&&time>=224,...blend};
   });
   const shotIndex=filmShotIndex(time),shot=FILM_SHOTS[shotIndex];
   const p=filmEase(filmClamp((time-shot.start)/(shot.end-shot.start),0,1));
