@@ -77,10 +77,11 @@ function storyActorJoint(a,b,lengthA,lengthB,bend) {
 
 // The contact mark is the palm centre. Solve a forearm plus half a hand,
 // then put the wrist on that same axis: the wrist cannot kink independently.
-function storyActorArm(shoulder,hand,side) {
+function storyActorArm(shoulder,hand,side,running=false) {
   const sign=side?1:-1;
   const lowered=hand[2]<shoulder[2]-.53&&Math.abs(hand[1]-shoulder[1])<.17;
-  const elbow=storyActorJoint(shoulder,hand,.32,.37,lowered?[-.36,sign*.13,-.88]:[-.24,sign*.30,-.88]);
+  const bend=running?[-1,sign*.035,-.30]:lowered?[-.36,sign*.13,-.88]:[-.24,sign*.30,-.88];
+  const elbow=storyActorJoint(shoulder,hand,.32,.37,bend);
   const forward=storyActorUnit(hand.map((v,i)=>v-elbow[i]));
   const wrist=storyActorAdd(hand,storyActorScale(forward,-.055));
   let palm=[0,-sign,.16];
@@ -199,7 +200,8 @@ function storyActorPose(actor,time) {
   // rigid lever. The legs still read their exact world-space contact plan.
   const armPhase=phase+(relaxed?(personality-.5)*.14:0);
   const armsBeat=(Math.cos(armPhase)+(relaxed?.055*Math.sin(armPhase*2+offset):0))*weight;
-  let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*Math.sin(phase)**2-(style==='carry'||style==='retreat'?.035:.012));
+  const rise=running?Math.cos(phase):Math.sin(phase);
+  let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*rise*rise-(style==='carry'||style==='retreat'?.035:.012));
   let lean=gait.lean*weight+rest*storyMotionDrift(identity,time,5.9,'posture')*.012,dip=0;
   if(resident?.age==='elder'){lean+=.055;dip=.025;}
   const feet=track?track.feet.map(p=>p.slice()):[];
@@ -211,9 +213,9 @@ function storyActorPose(actor,time) {
     if(movement){
       if(p<stance)x=stride*stance*.5-p*stride;
       else {
-        const u=(p-stance)/(1-stance),arc=Math.sin(u*Math.PI);
-        x=(storyActorEase(u)-.5)*stride*stance;z+=arc*arc*gait.lift;
-        footPitch[side]=-Math.min(.31,gait.lift/.43)*Math.sin(u*2*Math.PI)*arc*(backward?-1:1);
+        const swing=storyFootSwing((p-stance)/(1-stance),style);
+        x=(swing.progress-.5)*stride*stance;z+=swing.lift*gait.lift;
+        footPitch[side]=Math.min(.31,gait.lift/.43)*swing.pitch*(backward?-1:1);
       }
     }
     feet.push([backward?-x:x,(side?1:-1)*(movement?gait.width:storyRestWidth(actor.role)),z]);
@@ -248,10 +250,11 @@ function storyActorPose(actor,time) {
   if(atEase)lean+=expression.gesture*(actor.performance?.tone==='question'?.052:.034);
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
   const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
-  const twist=armsBeat*(style==='carry'?.011:running?.083:.034)+settling*.12+(atEase?.044*expression.gesture:0);
+  const runDrive=running?storyActorClamp((feet[1][0]-feet[0][0])/gait.step,-1,1):0;
+  const twist=(running?runDrive*weight*.042:armsBeat*(style==='carry'?.011:.034))+settling*.12+(atEase?.044*expression.gesture:0);
   const span=resident?.build ? .278*resident.build : actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
     ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
-  const roll=transfer*(style==='limp'?.045:.018)+settling*.24;
+  const roll=transfer*(style==='limp'?.045:running?.009:.018)+settling*.24;
   const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
   const hands=[[lean+.015,-span-.035+sway,hipHeight-.105],[lean+.015,span+.035+sway,hipHeight-.105]];
   let headPitch=(action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0)+weight*(style==='limp'?.12:running?-.07:0);
@@ -273,10 +276,20 @@ function storyActorPose(actor,time) {
   headPitch+=rest*storyMotionDrift(identity,time,4.8,'nod')*.024;
   if(movement){
     for(let side=0;side<2;side++){
+      if(running){
+        // Swing from the shoulder opposite the advancing thigh. Folding the
+        // forearm brings the hand up in front and back down beside the hip.
+        const drive=(side?-1:1)*runDrive,upper=-.28+.68*drive,fore=upper+1.48+.14*drive;
+        const shoulder=shoulders[side];
+        const target=[shoulder[0]+.32*Math.sin(upper)+.37*Math.sin(fore),shoulder[1]+(side?.026:-.026),
+          shoulder[2]-.32*Math.cos(upper)-.37*Math.cos(fore)];
+        hands[side]=storyActorMix(hands[side],target,weight);
+        continue;
+      }
       const swing=(side?-1:1)*armsBeat*(backward?-1:1);
       const armSize=(relaxed?.91+storyMotionHash(identity+':arm:'+side)*.17:1)*
         (resident?.age==='elder'?.78:resident?.age==='youth'?1.12:1);
-      hands[side]=[lean-.02+swing*gait.arms*armSize,sway+(side?1:-1)*(span+.047),hipHeight-.10+weight*(running?.365:style==='march'?.06:.015)+Math.max(0,swing)*.028];
+      hands[side]=[lean-.02+swing*gait.arms*armSize,sway+(side?1:-1)*(span+.047),hipHeight-.10+weight*(style==='march'?.06:.015)+Math.max(0,swing)*.028];
     }
   }else if(rest){
     for(let side=0;side<2;side++){
@@ -634,7 +647,7 @@ function drawStoryActor(mesh,actor,time) {
       const knee=storyActorJoint(top,ankle,.455,.465,[1,0,0]);
       tube(top,knee,.12,palette.dark,.10,3);tube(knee,ankle,.09,leather,.075,3);
       boot(side,true);
-      const {elbow,wrist}=storyActorArm(shoulders[side],hands[side],side);
+      const {elbow,wrist}=storyActorArm(shoulders[side],hands[side],side,pose.running);
       tube(shoulders[side],elbow,.105,warrior?iron:palette.cloth,.075,3);
       tube(elbow,wrist,.070,warrior?darkIron:skin,.045,3);
       tube(wrist,hands[side],.045,skin,.040,3);
@@ -775,7 +788,7 @@ function drawStoryActor(mesh,actor,time) {
 
   for(let side=0;side<2;side++){
     const shoulder=shoulders[side],hand=hands[side];
-    const limb=storyActorArm(shoulder,hand,side),{elbow,wrist}=limb;
+    const limb=storyActorArm(shoulder,hand,side,pose.running),{elbow,wrist}=limb;
     const arm=(child?.076:warrior?.104:.091)*build;
     shapedLimb(shoulder,elbow,.26,arm*.90,arm*1.06,arm*.74,warrior?iron:palette.cloth);
     shapedLimb(elbow,wrist,.32,arm*.72,arm*.85,arm*.43,warrior?darkIron:skin);
@@ -867,7 +880,7 @@ function drawStoryActor(mesh,actor,time) {
     if(actor.heldItem==='box')box(pose.cargo,[.44,.53,.44],'#ab8559');
   }
   function drawBandage(simple){
-    const {elbow,wrist,thumb,palm}=storyActorArm(shoulders[0],hands[0],0);
+    const {elbow,wrist,thumb,palm}=storyActorArm(shoulders[0],hands[0],0,pose.running);
     const wrap=t=>storyActorMix(elbow,wrist,t);
     tube(wrap(.27),wrap(.79),.085,'#f4e5c8',.074,simple?4:8);
     if(simple)return;

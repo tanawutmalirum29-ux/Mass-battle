@@ -13,6 +13,7 @@
 }
 /* The film and battle workspaces share one recording canvas. */
 body.story-mode { background:#0c141a; }
+body.story-mode #stage { min-height:min(20dvh,120px); }
 body.story-mode #ui { display:none !important; }
 body.story-mode #coach { display:none; }
 #storyUI { display:none; }
@@ -59,14 +60,20 @@ body.story-mode #storyUI { display:contents; }
 .story-cue button:first-child { flex:1; text-align:left; font-size:11px; }
 #storyClearCues { margin:8px 0; }
 #storyNotice { flex:none; font-size:11px; color:#e2c588; width:100%; max-width:1280px; margin:0 auto; padding:6px 0; min-height:27px; border-top:1px solid #d2bb8b22; }
+#storyNotice:empty { display:none; }
 #storyControls { order:3; flex:none; background:#111f28; padding:11px max(24px,env(safe-area-inset-right)) max(11px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left)); border-top:1px solid #e2c58c22; }
 #storyShotMonitor { max-width:1040px; min-width:0; margin:0 auto 10px; padding-bottom:8px; border-bottom:1px solid #d2bb8b22; }
-.story-shot-heading { display:flex; align-items:center; gap:10px; min-width:0; }
+.story-shot-heading { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-width:0; }
 #storyShotPosition { color:#f1d598; font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .story-shot-note { color:#91a7ad; font-size:10px; }
 .story-shot-nav { display:flex; gap:5px; margin-left:auto; flex:none; }
 .story-shot-nav button { min-height:34px; padding:4px 9px; font-size:11px; }
 .story-shot-nav button:first-child,.story-shot-nav button:last-child { min-width:34px; font-size:20px; line-height:1; }
+.story-reference { display:flex; flex:none; align-items:center; gap:5px; min-height:34px; cursor:pointer; color:#c5d3d2; font-size:12px; }
+.story-reference input { margin:0; padding:0; accent-color:var(--gold); }
+#storySnapshot { min-height:34px; padding:4px 10px; color:#f2d69b; border-color:#ccb37a66; font-size:12px; }
+.story-shot-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+#storySnapshotStatus { color:#c5d3d2; font-size:11px; }
 #storyShotLabel { margin:3px 0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; color:#d4dfdc; }
 #storyShotTiming { margin:2px 0 4px; font-size:11px; color:#e2c589; font-variant-numeric:tabular-nums; }
 .story-shot-details { display:grid; grid-template-columns:1fr 1fr; gap:1px 16px; max-height:53px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; font-size:11px; color:#b5c8ca; }
@@ -126,8 +133,9 @@ body.studio-hosted #storyRestore { display:none !important; }
   .story-timeline { margin:7px 0 0; }
 }
 @media(max-width:680px) and (max-height:480px) and (orientation:landscape) {
+  .story-shot-heading { gap:3px; }.story-reference { font-size:11px; }.story-shot-nav button { padding-inline:6px; }
   #storyControls { gap:12px; padding-inline:10px; }
-  .story-playback { flex-basis:285px; }.story-transport { min-width:0; }
+  .story-playback { flex-basis:clamp(220px,44vw,285px); }.story-transport { min-width:0; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

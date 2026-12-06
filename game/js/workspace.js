@@ -1,9 +1,14 @@
 'use strict';
 
-const filmLibrary = [
-  {story:STORY_FILM,shots:FILM_SHOTS,create:()=>new CinematicStory()},
-  ...PLANNED_EPISODES.map(story=>({story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)}))
-];
+const filmSeries = [{
+  id:'series-gate-of-dawn', title:STORY_FILM.series,
+  episodes:[
+    {story:STORY_FILM,shots:FILM_SHOTS,create:()=>new CinematicStory()},
+    ...PLANNED_EPISODES.map(story=>({story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)}))
+  ]
+}];
+const filmLibrary = filmSeries.flatMap(series=>series.episodes);
+const seriesForStory = story=>filmSeries.find(series=>series.episodes.some(entry=>entry.story===story));
 const filmBookmarks=new Map();
 const episodeLabel=story=>'ตอนที่ '+story.episode+' · '+story.title;
 let battlePlayback;
@@ -13,16 +18,10 @@ let filmSpeed = 1;
 function setupLauncher() {
   $('openBattle').onclick = () => selectWorkspace('battle');
   $('openLibrary').onclick = () => selectWorkspace('films');
-  $('libraryBack').onclick = () => selectWorkspace('home');
-  for (const {story,shots} of filmLibrary) {
-    const card = storyElement('button');
-    card.type = 'button';
-    card.dataset.film = story.id;
-    card.append(storyElement('strong',null,episodeLabel(story)),
-      storyElement('span',null,storyTimeLabel(story.duration)+' นาที · '+
-        (story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก'));
-    card.onclick = () => selectWorkspace(story.id);
-    $('filmChoices').append(card);
+  $('libraryBack').onclick = () => selectWorkspace(menuPage==='films'?'home':'films');
+  for (const series of filmSeries) {
+    const card = libraryCard(series.id,series.title,series.episodes.length+' ตอน');
+    $('seriesChoices').append(card);
   }
   const artwork = storyElement('canvas');
   artwork.id = 'menuArtwork'; artwork.width = 1280; artwork.height = 720;
@@ -38,14 +37,33 @@ function restoreCanvasSize(value) {
   $('resolution').value = value;
 }
 
-function showModeMenu(library) {
-  $('menuTitle').textContent = library ? STORY_FILM.series : 'Mass Battle';
-  $('launcher').classList.toggle('episode-library',library);
-  $('modeChoices').hidden = library;
-  $('libraryBack').hidden = !library;
-  $('filmChoices').hidden = !library;
+function libraryCard(target,title,detail) {
+  const card=storyElement('button');
+  card.type='button';
+  card.append(storyElement('strong',null,title),storyElement('span',null,detail));
+  card.onclick=()=>selectWorkspace(target);
+  return card;
+}
+
+function showModeMenu(series) {
+  const home=menuPage==='home';
+  $('menuTitle').textContent = series ? series.title : home ? 'Mass Battle' : 'เลือกเรื่อง';
+  $('launcher').classList.toggle('episode-library',!!series);
+  $('modeChoices').hidden = !home;
+  $('libraryBack').hidden = home;
+  $('libraryBack').textContent = series ? '‹ กลับไปเลือกเรื่อง' : '‹ กลับหน้าแรก';
+  $('seriesChoices').hidden = menuPage!=='films';
+  $('filmChoices').hidden = !series;
+  if(series){
+    $('filmChoices').replaceChildren(...series.episodes.map(({story,shots})=>{
+      const detail=storyTimeLabel(story.duration)+' นาที · '+(story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก';
+      const card=libraryCard(story.id,episodeLabel(story),detail);
+      card.dataset.film=story.id;
+      return card;
+    }));
+  }
   document.title = 'Mass Battle · SimVerse';
-  (library ? $('filmChoices').firstElementChild : $('openBattle')).focus();
+  (series ? $('filmChoices').firstElementChild : home ? $('openBattle') : $('seriesChoices').firstElementChild).focus();
 }
 
 function openFilm(entry) {
@@ -104,11 +122,13 @@ function openBattleWorkspace() {
 
 function selectWorkspace(target) {
   const entry = filmLibrary.find(item => item.story.id === target);
-  if (!entry && !['home','films','battle'].includes(target)) throw Error('ไม่มีโหมดหรือภาพยนตร์นี้');
+  const series = filmSeries.find(item => item.id === target);
+  if (!entry && !series && !['home','films','battle'].includes(target)) throw Error('ไม่มีโหมดหรือภาพยนตร์นี้');
   if (target === (menuPage || (filmMode ? storyPlayer.story.id : 'battle'))) return;
   if (filmMode) {
     filmResolution = $('resolution').value;
     filmSpeed = speed;
+    storyPlayer.referenceMode = false;
   } else flushArmyEdit();
   running = false;
   recordingPrepared = false;
@@ -120,10 +140,10 @@ function selectWorkspace(target) {
   brush = gesture = null;
   pointers.clear();
   keys.clear();
-  menuPage = target === 'home' || target === 'films' ? target : null;
+  menuPage = series || target === 'home' || target === 'films' ? target : null;
   document.body.classList.toggle('choosing-mode', !!menuPage);
   $('launcher').hidden = !menuPage;
-  if (menuPage) showModeMenu(menuPage === 'films');
+  if (menuPage) showModeMenu(series);
   else if (entry) openFilm(entry);
   else openBattleWorkspace();
   refreshStudioControls();

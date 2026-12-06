@@ -115,6 +115,8 @@ test('actual Studio bridge switches between exact army placement and film contro
   assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,7]);
   await command('undo',null);
   assert.deepEqual(await frame.evaluate(()=>[...sim.count]),[10,0]);
+  await command('workspace','films');
+  await command('workspace','series-gate-of-dawn');
   await command('workspace','gate-of-dawn');
   const initial = await frame.evaluate(() => ({
     count: storyPlayer.frame.actors.length, time: storyPlayer.film.time,
@@ -328,6 +330,13 @@ test('actual Studio bridge switches between exact army placement and film contro
   await command('chapter',4);
   assert.equal(await frame.evaluate(()=>storyPlayer.frame.board.location),'ปลายแผงเครื่องปั้น');
   assert.equal((await hostValues()).chapter,4);
+  await command('storyReference',true);
+  const download=page.waitForEvent('download');
+  await command('storySnapshot',null);
+  assert.match((await download).suggestedFilename(),/^gate-of-dawn-12-ep12-shot04-\d+ms\.png$/);
+  await command('restart',null);
+  assert.equal(await frame.evaluate(()=>storyPlayer.film.time===storyPlayer.frame.shot.start && storyPlayer.frame.shot.number===4),true);
+  await command('storyReference',false);
   await command('restart',null);
   assert.equal(await frame.evaluate(()=>storyPlayer.film.time),0);
   assert.deepEqual(errors, []);

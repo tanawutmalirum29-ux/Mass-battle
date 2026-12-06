@@ -35,9 +35,116 @@ async function open(t,{viewport={width:1280,height:800},sdk=false,noGL=false}={}
 }
 async function chooseFilm(page){
   await page.locator('#openLibrary').click();
+  assert.equal(await page.getByRole('button',{name:/ตอนที่ 1 · ชามใบบิ่น/}).count(),0);
+  await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ.*12 ตอน/}).click();
   await page.getByRole('button',{name:/ตอนที่ 1 · ชามใบบิ่น/}).click();
   await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
 }
+
+test('episode, series and home menus go back one level in the player and Studio',async t=>{
+  const page=await open(t,{sdk:true});
+  const choices=()=>page.evaluate(()=>filmRegistration.scene.controls.find(c=>c.id==='workspace').options.map(o=>o.value));
+  await page.locator('#storyPanelToggle').click();
+  await page.locator('#storyLibrary').click();
+  assert.equal(await page.getByRole('group',{name:'เลือกตอน'}).getByRole('button').count(),12);
+  assert.ok((await choices()).includes('gate-of-dawn-12'));
+  await page.locator('#libraryBack').click();
+  assert.equal(await page.locator('#menuTitle').textContent(),'เลือกเรื่อง');
+  assert.equal(await page.locator('#filmChoices').isVisible(),false);
+  assert.ok((await choices()).includes('series-gate-of-dawn'));
+  assert.ok(!(await choices()).includes('gate-of-dawn'));
+  await page.locator('#libraryBack').click();
+  assert.equal(await page.locator('#openLibrary').isVisible(),true);
+  assert.deepEqual(await choices(),['home','battle','films']);
+});
+
+test('scene PNG downloads contain the displayed film frame and a compact upper-right reference', {timeout:35000},async t=>{
+  const page=await open(t,{sdk:true});
+  for(const [id,time,ratio,playing] of [['gate-of-dawn',27.375,'1280x720',true],['gate-of-dawn-2',91.625,'1080x1920',false]]){
+    const downloaded=page.waitForEvent('download');
+    const expected=await page.evaluate(({id,time,ratio,playing})=>{
+      selectWorkspace(id);setResolution(ratio);seekStoryFilm(time);
+      if(playing)setPaused(false);
+      const {story,frame}=storyPlayer;
+      window.photoPixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const texts=[],prototype=CanvasRenderingContext2D.prototype,fill=prototype.fillText;
+      try{
+        prototype.fillText=function(text,...args){if(this.canvas!==canvas)texts.push(text);return fill.call(this,text,...args);};
+        if(playing)$('storySnapshot').click();
+        else filmRegistration.scene.controls.find(c=>c.id==='storySnapshot').apply();
+      }finally{prototype.fillText=fill;}
+      const state={time:storyPlayer.film.time,running};
+      const live=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      const liveUnchanged=live.every((value,i)=>value===photoPixels.data[i]);
+      // Change cuts before the encoder callback delivers the download.
+      chooseStoryScene(frame.shot.index+1);
+      return {series:story.series,episode:story.episode,title:story.title,shot:frame.shot,texts,state,liveUnchanged};
+    },{id,time,ratio,playing});
+    const file=await downloaded;
+    assert.equal(file.suggestedFilename(),id+'-ep'+expected.episode+'-shot'+String(expected.shot.number).padStart(2,'0')+'-'+time*1000+'ms.png');
+    assert.deepEqual(expected.state,{time,running:playing});assert.ok(expected.liveUnchanged);
+    const compact=text=>text.replace(/\s/g,'');
+    const text=compact(expected.texts.join(''));
+    for(const label of [expected.series,'ตอนที่ '+expected.episode,expected.title,'ฉาก '+expected.shot.number+'/'+expected.shot.total,expected.shot.label,playing?'0:27.375':'1:31.625']){
+      assert.ok(text.includes(compact(label)),label);
+    }
+    const bytes=await readFile(await file.path());
+    const pixels=await page.evaluate(async encoded=>{
+      const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+encoded)).blob());
+      const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;
+      const g=image.getContext('2d');g.drawImage(bitmap,0,0);bitmap.close();
+      const {width,height,data}=g.getImageData(0,0,image.width,image.height);
+      let changed=0,minX=width,maxY=0;
+      for(let i=0;i<data.length;i+=4){
+        if(data[i]===photoPixels.data[i] && data[i+1]===photoPixels.data[i+1] && data[i+2]===photoPixels.data[i+2])continue;
+        const pixel=i/4;changed++;minX=Math.min(minX,pixel%width);maxY=Math.max(maxY,Math.floor(pixel/width));
+      }
+      return {size:width+'x'+height,changed,left:minX/width,bottom:maxY/height,area:changed/(width*height)};
+    },bytes.toString('base64'));
+    assert.equal(pixels.size,ratio);
+    assert.ok(pixels.changed>100 && pixels.left>.58 && pixels.bottom<.20 && pixels.area<.06,JSON.stringify(pixels));
+  }
+});
+
+test('single-shot mode restarts and holds the selected cut even when a playback tick spans several shots',{timeout:30000},async t=>{
+  const page=await open(t,{sdk:true});
+  await page.locator('#storyReference').check();
+  const result=await page.evaluate(()=>{
+    const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
+    const recording=filmRegistration.recording;
+    const reports=[];
+    for(const [id,chapter] of [['gate-of-dawn',5],['gate-of-dawn-12',4]]){
+      selectWorkspace(id);
+      const initial=control('storyReference').read();
+      control('chapter').apply(chapter);control('storyReference').apply(true);
+      const {start,end,total}=storyPlayer.frame.shot;
+      const range=[+$('storySeek').min,+$('storySeek').max,control('storyTime').min,control('storyTime').max];
+      $('storySeek').value=end;$('storySeek').dispatchEvent(new Event('input'));
+      const sliderLast=storyPlayer.film.time;
+      control('storyTime').apply(end);const hostLast=storyPlayer.film.time;
+      seekStoryFilm(start+.25);recording.prepareRestart();
+      const prepared=storyPlayer.film.time;
+      recording.launch();updateStoryLoop(performance.now(),.1,200);
+      const held=storyPlayer.film.time,index=storyPlayer.frame.shot.number,stopped=!running;
+      updateStoryLoop(performance.now(),.1,200);
+      const frozen=storyPlayer.film.time===held;
+      recording.launch();const replay=storyPlayer.film.time;
+      control('storyReference').apply(false);seekStoryFilm(end-.05);
+      recording.launch();updateStoryLoop(performance.now(),.1,.1);setPaused(true);
+      reports.push({initial,start,end,total,range,sliderLast,hostLast,prepared,held,index,stopped,frozen,replay,next:storyPlayer.frame.shot.number,chapter});
+    }
+    return reports;
+  });
+  assert.equal(result[0].initial,true);assert.equal(result[1].initial,false);
+  for(const shot of result){
+    assert.equal(shot.prepared,shot.start);assert.equal(shot.replay,shot.start);
+    assert.deepEqual(shot.range,[shot.start,shot.end,shot.start,shot.end]);
+    assert.equal(shot.held,shot.sliderLast);assert.equal(shot.held,shot.hostLast);
+    assert.equal(shot.index,shot.chapter);assert.ok(shot.stopped && shot.frozen && shot.held<shot.end && shot.held>shot.end-.002);
+    assert.equal(shot.next,Math.min(shot.total,shot.chapter+1));
+  }
+});
+
 test('film is reachable by its Thai title and keeps the battle editor off screen on mobile',{timeout:45000},async t=>{
   for(const [width,height]of [[1280,800],[320,640],[768,1024],[844,390],[568,320]]) {
     const page=await open(t,{viewport:{width,height}});
@@ -393,7 +500,7 @@ test('offline mobile build plays the market in both renderers and records later 
       seekStoryFilm(309);
       const gesture=storyPlayer.frame.actors.find(a=>a.id==='child').action;
       const episodeCount=$('filmChoices').children.length;
-      selectWorkspace('films');$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
+      $('storyLibrary').click();$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
       const art=storyPlayer.stage.render,boardIDs=[],outOfFrame=[];
       let paints=0,copied='',expected='';
       storyPlayer.stage.render=function(...args){paints++;return art.apply(this,args);};

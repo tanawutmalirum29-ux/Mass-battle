@@ -245,9 +245,11 @@ function buildBattleSceneControls() {
 }
 
 function buildSceneControls() {
-  const workspace = { id:'workspace', group:'00 · Mass Battle', label:'เลือกโหมดหรือภาพยนตร์', kind:'select',
-    options:[{value:'home',label:'หน้าแรก'},{value:'battle',label:'จัดทัพและสู้รบ'},
-      {value:'films',label:'เลือกภาพยนตร์'}, ...filmLibrary.map(({story})=>({value:story.id,label:episodeLabel(story)}))],
+  const series = filmMode && !menuPage ? seriesForStory(storyPlayer.story) : filmSeries.find(item=>item.id===menuPage);
+  const options = [{value:'home',label:'หน้าแรก'},{value:'battle',label:'จัดทัพและสู้รบ'},{value:'films',label:'เลือกภาพยนตร์'}];
+  if (menuPage==='films') options.push(...filmSeries.map(item=>({value:item.id,label:item.title})));
+  if (series) options.push({value:series.id,label:series.title},...series.episodes.map(({story})=>({value:story.id,label:episodeLabel(story)})));
+  const workspace = { id:'workspace', group:'00 · Mass Battle', label:series?'เลือกตอน':menuPage==='films'?'เลือกเรื่อง':'เลือกโหมดหรือภาพยนตร์', kind:'select', options,
     read:()=>menuPage || (filmMode ? storyPlayer.story.id : 'battle'), apply:selectWorkspace, lockDuringRecording:true };
   const controls=menuPage ? [] : filmMode ? buildStorySceneControls() : buildBattleSceneControls();
   if (controls.length >= 96) throw Error('Scene controls exceed the SimVerse SDK limit');
@@ -258,7 +260,7 @@ function refreshStudioControls() {
   if (!studioControls) return;
   let controls=buildSceneControls();
   if (legacyStudio) {
-    const ids=new Set(['workspace','start','pause','restart','clear','speed','resolution','seed','auto','fit','hud','numbers','intro','outro','introLength','order0','order1','chapter']);
+    const ids=new Set(['workspace','start','pause','restart','clear','speed','resolution','seed','auto','fit','hud','numbers','intro','outro','introLength','order0','order1','chapter','storyReference','storySnapshot']);
     controls=controls.filter(c=>ids.has(c.id)).map(({group,disabled,...control})=>control);
   }
   // Studio reads this same array after each command, including a mode change.
