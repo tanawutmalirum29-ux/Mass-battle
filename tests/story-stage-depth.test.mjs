@@ -101,3 +101,13 @@ test('aerial depth precision separates water highlights through the opening came
     if(camera.eye[2]<44)assert.equal(api.storyStageNear(camera),.12,'street and interior views retain the close near plane');
   }
 });
+
+test('camera zoom and capture resolution do not change actor mesh tiers between frames',()=>{
+  const actor={id:'mother',role:'civilian',x:0,y:0,z:0,scale:1};
+  const crowd={...actor,id:'guard-3',role:'soldier'};
+  const render=(distance,height)=>context.storyVisibleActors([actor,crowd],
+    api.storyStageMultiply(api.storyStagePerspective(16/9,46),api.storyStageLookAt([distance,0,1.5],[0,0,1])),
+    height*16/9,height,46).map(a=>a.detail);
+  assert.deepEqual(Array.from(render(6,1080)),[1,0]);
+  assert.deepEqual(Array.from(render(50,240)),[1,0]);
+});
