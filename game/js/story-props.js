@@ -94,6 +94,15 @@ const FILM_KITCHEN_TRACKS=[
 const FILM_BOWL_SHOW=[-22.84,-4.80,1.16];
 const FILM_DRESSING_TABLE=[17.24,5.55,.82];
 const FILM_CAMP_POT=[.46,-83.39,.83];
+// Shared physical layout for the ration station, lid marks and route checks.
+const FILM_CAMP_RATION=Object.freeze({
+  tub:Object.freeze({x:-3.6,y:-86.25,radius:.555,height:.54}),
+  crate:Object.freeze({x:-4.77,y:-86.65,z:.035,width:.95,depth:.85,height:.46}),
+  lidRadius:.54,
+  stance:Object.freeze([-3.85,-87.42])
+});
+const FILM_CAMP_LID_REST=Object.freeze([FILM_CAMP_RATION.crate.x,FILM_CAMP_RATION.crate.y,
+  FILM_CAMP_RATION.crate.z+FILM_CAMP_RATION.crate.height+.025]);
 const FILM_PROP_TRACKS=[
   {id:'saved-bowl',kind:'bowl',name:'ชามใบบิ่น',keys:[[0,FILM_BOWL_HOME],[16.3,FILM_BOWL_HOME],[17.72,FILM_BOWL_SHOW],
     [20.75,FILM_BOWL_SHOW],[22.35,FILM_BOWL_HOME]],grips:[
@@ -113,8 +122,8 @@ const FILM_PROP_TRACKS=[
     [63.5,['ward-orderly',.29,-.13,1.14]],[65.15,['ward-orderly',.29,-.13,1.14]],[66.45,[21.63,6.72,.77]]],
     grips:[['ward-orderly',0,61.5,66.95,[0,0,.19]]]},
   {id:'tub-lid',kind:'lid',name:'ฝาถังข้าว',keys:[[0,[-3.6,-86.25,.56]],[70.5,[-3.6,-86.25,.56]],
-    [71.22,[-3.75,-86.43,.86]],[72.05,[-4.17,-86.49,.52]]],
-    grips:[['woundedEnemy',1,69.95,72.4,[-.06,-.23,.045]]]},
+    [71.22,[-3.75,-86.43,.86]],[71.72,[FILM_CAMP_LID_REST[0],FILM_CAMP_LID_REST[1],.86]],[72.05,FILM_CAMP_LID_REST]],
+    grips:[['woundedEnemy',1,69.95,72.4,[.16,-.23,.045]]]},
   {id:'camp-measure',kind:'measure',name:'กระบวยตวงข้าว',keys:[[0,[-3.75,-86.75,.55]],[71.7,[-3.75,-86.75,.55]],
     [72.55,[-3.63,-86.40,.14]],[73,[-3.63,-86.40,.14]],[74.6,['woundedEnemy',.31,-.15,1.19]],
     [78.9,['woundedEnemy',.31,-.15,1.19]],[80,[-.55,-83.1,1.29]],[81.15,[-.55,-83.1,1.29]],

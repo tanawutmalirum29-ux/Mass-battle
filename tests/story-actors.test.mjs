@@ -460,3 +460,30 @@ test('the guard places and retrieves the bag without driving his knees through t
     }
   }
 });
+
+test('ration station inspection and troop movement keep knees and boots clear while preserving hand contact',()=>{
+  const film=new context.CinematicStory();
+  const {tub,crate}=vm.runInContext('FILM_CAMP_RATION',context);
+  for(const [start,end] of [[70,80],[95,146]])for(let i=0;i<=(end-start)*20;i++){
+    const time=start+i/20,frame=film.sample(time);
+    for(const person of frame.actors.filter(p=>Math.hypot(p.x-tub.x,p.y-tub.y)<2.1)){
+      const pose=storyActorPose(person,time);
+      for(let side=0;side<2;side++){
+        const top=[pose.hip[0],pose.hip[1]+(side?.145:-.145),pose.hip[2]];
+        const knee=context.storyActorJoint(top,pose.feet[side],.455,.465,[1,0,0]);
+        const toe=[pose.feet[side][0]+.15,pose.feet[side][1],pose.feet[side][2]];
+        for(const [mark,radius] of [[knee,.14],[toe,.10]]){
+          const [x,y,z]=worldPoint(person,mark);
+          if(z<tub.height+radius)assert.ok(Math.hypot(x-tub.x,y-tub.y)>tub.radius+radius,
+            `${person.id} intersects tub at ${time}`);
+          if(z<crate.z+crate.height+radius)assert.ok(Math.hypot(
+            Math.max(0,Math.abs(x-crate.x)-crate.width/2),Math.max(0,Math.abs(y-crate.y)-crate.depth/2))>radius,
+            `${person.id} intersects crate at ${time}`);
+        }
+        const contact=person.contacts?.[side];
+        if(contact?.weight>.99)assert.ok(Math.hypot(...worldPoint(person,pose.hands[side]).map((v,j)=>v-contact.point[j]))<.03,
+          `${person.id} loses grip at ${time}`);
+      }
+    }
+  }
+});

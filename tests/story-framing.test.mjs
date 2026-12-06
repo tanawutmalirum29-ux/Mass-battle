@@ -129,3 +129,28 @@ test('the escort tracking shot clears guard bodies and the hospital tree through
     }
   }
 });
+
+test('shot eleven keeps the queen facing the water courier with her face visible to camera',()=>{
+  let previous;
+  for(let tick=0;tick<160;tick++){
+    const time=66+tick/40,frame=api.filmFrameAt(time);
+    const queen=frame.actors.find(p=>p.id==='queen'),runner=frame.actors.find(p=>p.id==='ward-runner');
+    const pose=api.storyActorPose(queen,time),head=worldPoint(queen,[pose.lean+.015,pose.hip[1]*.72,pose.shoulderZ+.67]);
+    const cameraBearing=Math.atan2(frame.camera.eye[1]-queen.y,frame.camera.eye[0]-queen.x);
+    assert.ok(Math.cos(queen.heading+pose.headYaw-cameraBearing)>.60,'keep her face in a front three-quarter angle');
+    assert.ok(Math.hypot(queen.x-runner.x,queen.y-runner.y)>1.6,'do not walk past or through the courier');
+    assert.equal(rayHitsActor(frame.camera.eye,head,runner),false,'courier must not hide the queen');
+    if(previous!==undefined)assert.ok(Math.abs(Math.atan2(Math.sin(queen.heading-previous),Math.cos(queen.heading-previous)))<.12,
+      'body heading should not snap or spin');
+    previous=queen.heading;
+    if(time>=67.2){
+      assert.equal(queen.moving,false,'queen holds her speaking mark before proceeding');
+      const towards=Math.atan2(runner.y-queen.y,runner.x-queen.x);
+      assert.ok(Math.cos(queen.heading-towards)>.96,'queen addresses the courier');
+    }
+    for(const actor of [queen,runner]){
+      const point=project([actor.x,actor.y,actor.z+1.75*actor.scale],frame.camera,16/9);
+      assert.ok(point.depth>.12&&point.x>.12&&point.x<.88&&point.y>.12&&point.y<.80,'keep both actors in the shot');
+    }
+  }
+});
