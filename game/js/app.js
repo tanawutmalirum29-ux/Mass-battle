@@ -1343,7 +1343,7 @@ function redesignWorkspace() {
     show = $('show');
   const top = document.createElement('header');
   top.id = 'topDeck';
-  top.innerHTML = '<button type="button" id="brand" aria-label="กลับหน้าแรก Mass Battle">‹ Mass Battle<small>SIMVERSE · v3.8.0</small></button><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
+  top.innerHTML = '<button type="button" id="brand" aria-label="กลับหน้าแรก Mass Battle">‹ Mass Battle<small>SIMVERSE · v3.8.1</small></button><div id="liveDeck"><span id="liveBlue"></span><span id="liveState"></span><span id="liveRed"></span><div id="liveMeter"><i></i></div></div>';
   ui.prepend(top);
   const monitor = document.createElement('section');
   monitor.id = 'battleMonitor';

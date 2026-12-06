@@ -35,8 +35,8 @@ function storyCueAllowed(actor,action) {
 }
 function storyFilmStatus() {
   const film=storyPlayer.film, shot=film.shots[film.shotIndex];
-  const ready=storyPlayer.referenceMode?'เตรียมฉากแล้ว':'เตรียมเรื่องแล้ว';
-  return (storyPlaybackEnded()?(storyPlayer.referenceMode?'จบฉาก':'จบตอน'):recordingPrepared?ready+' · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
+  const ready=storyVideo.enabled?'เตรียมชุดฉากแล้ว':storyPlayer.referenceMode?'เตรียมฉากแล้ว':'เตรียมเรื่องแล้ว';
+  return (storyPlaybackEnded()?(storyVideo.enabled?'จบชุดฉาก':storyPlayer.referenceMode?'จบฉาก':'จบตอน'):recordingPrepared?ready+' · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
     ' · ฉาก '+(film.shotIndex+1)+' / '+storyPlayer.film.shots.length+' · '+shot.label;
 }
 function storyToast(message) {
@@ -542,6 +542,7 @@ function setupStoryWorkspace() {
           <label>คุณภาพ<select id="storyQuality"><option value="auto">ปรับตามอุปกรณ์</option><option value="high">ละเอียด</option><option value="low">ประหยัด</option></select></label>
           <button type="button" id="storyCaptions">บทสนทนา: เปิด</button>
           <button type="button" id="storyMusic">ดนตรี: เปิด</button>
+          <label class="story-reference"><input type="checkbox" id="storyReference">ดูเฉพาะฉากนี้ (ไม่บันทึก)</label>
           <button type="button" id="storyFull">เต็มจอ</button>
         </div><p class="story-help">บทสนทนาภาษาไทยแสดงบนภาพและติดไปกับคลิป · เสียงบรรยากาศและดนตรี ไม่มีเสียงพากย์</p>
         <p id="storyAudioState" class="story-help"></p><p id="storyRenderState" class="story-help"></p>
@@ -551,10 +552,9 @@ function setupStoryWorkspace() {
     <nav id="storyControls" aria-label="ควบคุมภาพยนตร์">
       <section id="storyShotMonitor" aria-label="ข้อมูลและการถ่ายภาพฉากปัจจุบัน">
         <div class="story-shot-heading"><strong id="storyShotPosition"></strong><span class="story-shot-note">1 ฉาก = 1 มุมกล้อง</span>
-          <label class="story-reference" title="แสดงข้อมูลอ้างอิงสำหรับ AI และหยุดที่ท้ายฉาก"><input type="checkbox" id="storyReference">เฉพาะฉากนี้</label>
           <div class="story-shot-nav" aria-label="เลื่อนไปทีละฉาก"><button type="button" id="storyShotPrevious" aria-label="ฉากก่อนหน้า" title="ฉากก่อนหน้า">‹</button><button type="button" id="storyShotReplay">ต้นฉากนี้</button><button type="button" id="storyShotNext" aria-label="ฉากถัดไป" title="ฉากถัดไป">›</button></div></div>
         <div class="story-shot-summary"><div><p id="storyShotLabel"></p><p id="storyShotTiming"></p></div>
-          <div class="story-export-actions"><button type="button" class="primary" id="storyVideoOpen">ถ่ายวิดีโอฉาก</button><button type="button" id="storySnapshot" title="บันทึกเฟรมนี้เป็น PNG พร้อมข้อมูลฉาก">ภาพนิ่ง PNG</button></div></div>
+          <div class="story-export-actions"><button type="button" class="primary" id="storyVideoOpen">อัดฉากนี้</button><button type="button" id="storyVideoSelect">เลือกหลายฉาก</button><button type="button" id="storySnapshot" title="บันทึกเฟรมนี้เป็น PNG พร้อมข้อมูลฉาก">ภาพนิ่ง</button></div></div>
         <output id="storyVideoStatus" aria-live="polite"></output>
         <output id="storySnapshotStatus" aria-live="polite"></output>
         <div class="story-shot-details" tabindex="0" aria-label="ตัวละคร การกระทำ และสิ่งที่อยู่ในกล้อง"><p id="storyShotCast"></p><p id="storyShotActivity"></p><p id="storyShotContext"></p></div>
@@ -566,14 +566,12 @@ function setupStoryWorkspace() {
       </div>
     </nav>
     <dialog id="storyVideoDialog" aria-labelledby="storyVideoTitle">
-      <header class="story-video-head"><h2 id="storyVideoTitle">ถ่ายวิดีโอฉาก</h2><button type="button" id="storyVideoClose" aria-label="ปิด">×</button></header>
-      <p>เลือกมุมกล้องที่จะบันทึก · ข้ามฉากที่ไม่เลือก · ต่อกันตามลำดับเรื่อง</p>
-      <output id="storyVideoSummary" aria-live="polite"></output>
-      <div class="story-video-actions"><button type="button" id="storyVideoCurrent">ฉากปัจจุบันเท่านั้น</button><button type="button" id="storyVideoAll">เลือกทั้งหมด</button><button type="button" id="storyVideoClear">ล้าง</button></div>
-      <div class="story-video-range"><label>จากฉาก <input id="storyVideoRangeStart" type="number" min="1" step="1"></label><label>ถึงฉาก <input id="storyVideoRangeEnd" type="number" min="1" step="1"></label><button type="button" id="storyVideoAddRange">เพิ่มช่วง</button></div>
+      <header class="story-video-head"><h2 id="storyVideoTitle">เลือกฉากที่จะอัด</h2><button type="button" id="storyVideoClose" aria-label="ปิด">×</button></header>
+      <p>แตะเลือกได้เลย · ข้ามฉากที่ไม่เลือก · ไม่ต้องยืนยัน</p>
+      <div class="story-video-toolbar"><output id="storyVideoSummary" aria-live="polite"></output><button type="button" id="storyVideoClear">ล้าง</button></div>
+      <label class="story-video-range">เลือกด้วยหมายเลข (ไม่บังคับ)<input id="storyVideoRange" type="text" maxlength="80" autocomplete="off" placeholder="เช่น 1,3-5 หรือ ทั้งหมด"></label>
       <div id="storyVideoList" aria-label="ฉากที่ต้องการบันทึก"></div>
-      <div class="story-video-actions"><button type="button" id="storyVideoUse">ใช้ชุดฉาก / ดูก่อน</button><button type="button" id="storyVideoFull">เล่นทั้งตอน</button><button type="button" class="primary" id="storyVideoRecord">เริ่มบันทึกวิดีโอ</button></div>
-      <small>คลิปเดียวรวมฉากที่เลือก พร้อมป้ายฉากและเวลา · รูปแบบไฟล์ขึ้นกับเบราว์เซอร์</small>
+      <button type="button" class="primary" id="storyVideoRecord">อัดฉากนี้</button>
     </dialog>`;
   document.body.append(ui);
   const film=storyPlayer.story;
@@ -708,7 +706,7 @@ function updateStoryControls() {
   const scene=storyPlayer.story.scenes[film.sceneIndex],monitor=storyShotInspector();
   document.body.classList.toggle('battle-active',running);
   $('storyPanel').hidden=!storyPlayer.panelOpen;$('storyPanelToggle').setAttribute('aria-expanded',String(storyPlayer.panelOpen));
-  $('storyPanelToggle').textContent=storyPlayer.panelOpen?'ปิดรายละเอียด':'เลือกฉาก';
+  $('storyPanelToggle').textContent=storyPlayer.panelOpen?'ปิดรายละเอียด':'รายละเอียด';
   $('storyPlay').textContent=running?'หยุดชั่วคราว':storyPlaybackEnded()?'ดูอีกครั้ง':started?'เล่นต่อ':storyPlayer.referenceMode?'เล่นฉากนี้':'เริ่มเรื่อง';
   $('storyReference').checked=storyPlayer.referenceMode;
   $('storyStatus').textContent=storyFilmStatus();$('storyTime').textContent=storyTimeLabel(film.time);
@@ -768,8 +766,8 @@ function buildStorySceneControls() {
     action('shotPrevious','ฉากก่อนหน้า',()=>moveStoryShot(-1),monitor),
     action('shotReplay','กลับต้นฉากนี้',()=>moveStoryShot(0),monitor),
     action('shotNext','ฉากถัดไป',()=>moveStoryShot(1),monitor),
-    {id:'storyReference',group:monitor,label:'เฉพาะฉากนี้ · แสดงข้อมูลอ้างอิงสำหรับ AI',kind:'boolean',read:()=>storyPlayer.referenceMode,apply:v=>setStoryReferenceMode(v===true)},
-    action('storySnapshot','ถ่ายภาพฉากนี้ให้ AI (PNG)',saveStorySnapshot,monitor),
+    {id:'storyReference',group:group,label:'ดูเฉพาะฉากนี้ (ไม่บันทึก)',kind:'boolean',read:()=>storyPlayer.referenceMode,apply:v=>setStoryReferenceMode(v===true)},
+    action('storySnapshot','ภาพนิ่ง (PNG)',saveStorySnapshot,monitor),
     ...storyVideoStudioControls(),
     status('storyStatus','สถานะเนื้อเรื่อง',storyFilmStatus),
     action('start','เริ่ม / พัก / เล่นต่อ',start),toggle('pause','หยุดชั่วคราว',()=>!running,setPaused,group),
