@@ -724,7 +724,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     storyStageBarrel(mesh,x+3.8,y,0,.8);
   }
   // An open ration tub: slatted sides, a visible bottom and the last few grains.
-  const tubX=-3.6,tubY=-86.25;
+  const {tub,crate}=FILM_CAMP_RATION,tubX=tub.x,tubY=tub.y;
   mesh.cylinder([tubX,tubY,.05],[tubX,tubY,.11],.47,'#725637',12);
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
@@ -732,7 +732,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     mesh.quad(rim(a,.46,.08),rim(b,.46,.08),rim(b,.53,.54),rim(a,.53,.54),i%2?'#9a764c':'#89683f');
     mesh.cylinder(rim(a,.52,.44),rim(b,.52,.44),.025,'#515955',4);
   }
-  mesh.box(-4.17,-86.49,.035,.73,.52,.46,'#8e7350');
+  mesh.box(crate.x,crate.y,crate.z,crate.width,crate.depth,crate.height,'#8e7350');
   mesh.box(.02,-83.48,.03,1.02,.62,.86,'#826342');
   mesh.cylinder([.46,-83.39,.04],[.46,-83.39,.56],.29,'#795f47',8);
   storyStageBowl(mesh,.46,-83.39,.55,.32,.37,'#4c5754');
