@@ -552,7 +552,7 @@ function setupStoryWorkspace() {
           <button type="button" id="storyMusic">ดนตรี: เปิด</button>
           <label class="story-reference"><input type="checkbox" id="storyReference">ดูเฉพาะฉากนี้ (ไม่บันทึก)</label>
           <button type="button" id="storyFull">เต็มจอ</button>
-        </div><p class="story-help">บทสนทนาและเสียงพากย์ที่นำเข้าจะติดไปกับคลิป · สร้างชุดเสียงด้วย Local Voice Lab นอกกรอบเกม แล้วนำเข้าไฟล์ .json</p>
+        </div><p class="story-help">บทสนทนาและเสียงพากย์จะติดไปกับคลิป · บน SimVerse ใช้เมนูพากย์ AI ในแผงควบคุมเกม · หากเล่นเว็บเดี่ยว นำเข้าชุดเสียง .json ได้</p>
         <label>นำเข้าชุดเสียง AI ของตอนนี้<input id="storyVoiceImport" type="file" accept=".json,application/json"></label><div class="story-direction-grid"><button id="storyVoiceToggle" type="button">เสียงพากย์: เปิด</button><button id="storyVoiceClear" type="button">ล้างชุดเสียง</button></div><p id="storyVoiceState" class="story-help" role="status"></p><p id="storyAudioState" class="story-help"></p><p id="storyRenderState" class="story-help"></p>
       </div>
       <p id="storyNotice" role="status" aria-live="polite"></p>
@@ -812,6 +812,9 @@ function buildStorySceneControls() {
     toggle('storyCaptions','แสดงบทสนทนา',()=>storyPlayer.captions,v=>{storyPlayer.captions=v;}),
     toggle('storyMusic','ดนตรีบรรยากาศ',()=>storyPlayer.score,v=>{storyPlayer.score=v;storyPlayer.scoreBeat=-1;if(!v)stopStoryScore();}),
     toggle('cleanView','ซ่อนเมนู',()=>captureClean,setCaptureClean),
+    status('storyVoiceEpisode','ตอนสำหรับพากย์ AI',()=>storyPlayer.story.id,visuals),
+    status('storyVoiceState','ชุดเสียงพากย์',()=>storyVoice.status(storyPlayer.story),visuals),
+    toggle('storyVoiceEnabled','เปิดเสียงพากย์ AI',()=>storyVoice.enabled,v=>{storyVoice.enabled=v;storyVoice.stop();}),
     status('audioStatus','สถานะเสียง',audioStatus,visuals),
     status('storyNotice','ข้อความ',()=>$('storyNotice').textContent||'พร้อม',visuals)
   ] .filter(item=>!storyPlayer.story.storyboard||item.group!==direction).map(item=>['chapter','shotPrevious','shotReplay','shotNext','storyReference','storyTime','restart','speed','storyCamera','resolution'].includes(item.id)?{...item,lockDuringRecording:true}:item);

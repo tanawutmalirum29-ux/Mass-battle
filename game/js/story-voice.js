@@ -2,11 +2,69 @@
 
 // Same cue list drives the offline voice lab and the movie. Sound effects are
 // not speech. IDs include the exact authored text and timing to reject stale packs.
+
+const STORY_VOICE_DIRECTIONS=Object.freeze({
+  neutral:'พูดเป็นธรรมชาติ เว้นช่องให้คู่สนทนา',
+  warm:'อ่อนโยน มีความเอาใจใส่ ไม่เร่ง',
+  question:'ถามอย่างเป็นธรรมชาติ มีจังหวะรอฟังคำตอบ',
+  urgent:'รีบแต่พูดชัด มีแรงกดดัน ไม่ตะโกนทุกคำ',
+  firm:'หนักแน่น มั่นคง ออกคำสั่งให้เข้าใจง่าย',
+  concern:'กังวล เก็บความกลัวไว้ในเสียง หยุดคิดเล็กน้อย',
+  relief:'โล่งใจ ค่อยผ่อนแรงเมื่อปลอดภัย',
+  sorrow:'เศร้าและกลั้นอารมณ์ เว้นจังหวะหายใจ',
+  tender:'ใกล้ชิด พูดเบาลงอย่างอ่อนโยน',
+  wonder:'ประหลาดใจ ตั้งใจฟังสิ่งที่ยังไม่เข้าใจ'
+});
+// The premiere already has actor blocking/delivery. Refine individual dramatic
+// beats without changing text, shot durations, or the authored knocking cues.
+const STORY_VOICE_BEATS=Object.freeze({
+  23:'concern',29:'tender',36:'urgent',40:'firm',74:'concern',82:'concern',
+  123:'urgent',131:'tender',160:'concern',168:'warm',181:'relief',
+  188:'urgent',196:'urgent',213:'relief',224:'relief',231:'concern',
+  247:'concern',272:'relief',281:'sorrow',290:'tender',301:'firm',
+  312:'tender',322:'wonder',327:'tender'
+});
+const STORY_VOICE_CAST=Object.freeze({
+  'มะลิ':'leda','สาย':'achernar','เดช':'iapetus','อัคริน':'orus','มาลินี':'kore',
+  'ศรัณย์':'iapetus','คราม':'orus','ริน':'puck','ธาม':'iapetus','พิม':'achernar',
+  'เมฆ':'puck','ป้าแป้น':'kore','ยายอุ่น':'achernar','ฝ้าย':'leda',
+  'ทหารคลังเสบียง':'orus','ช่างขนมปัง':'puck','แม่เมฆ':'kore'
+});
+function storyBoardDelivery(text,description) {
+  if(/ตะโกน|รีบ|อันตราย|น้ำกำลัง|จะท่วม|ไม่ทัน/.test(text+' '+description)&&/!|รีบ|ต้อง|เร็ว|หยุด|ช่วย/.test(text))return 'urgent';
+  if(/โล่งใจ|ปลอดภัยแล้ว|ดีใจ|หัวเราะ|ยิ้ม/.test(description))return 'relief';
+  if(/ร้องไห้|เสียใจ|สูญเสีย|กลั้นน้ำตา/.test(description))return 'sorrow';
+  if(/กลัว|กังวล|ไม่ไหว|เจ็บ|ยังไม่รู้/.test(text))return 'concern';
+  if(/ไหม|หรือ|ใช่ไหม|อย่างไร|ที่ไหน|ทำไม|หรือเปล่า|\?/.test(text))return 'question';
+  if(/ลูก|แม่จ๋า|พ่อจ๋า|ขอบใจ|ขอบคุณ/.test(text))return 'tender';
+  if(/ขอให้|ต้อง|ห้าม|จง|อย่า/.test(text))return 'firm';
+  return 'neutral';
+}
+function storyVoiceScript(story){
+  const lines=storyVoiceLines(story).map(line=>{
+    const actor=storyVoiceIdentity(line.name),delivery=STORY_VOICE_DIRECTIONS[line.delivery]?line.delivery:'neutral';
+    return {...line,actor,delivery,direction:STORY_VOICE_DIRECTIONS[delivery],
+      voice:STORY_VOICE_CAST[actor]||''};
+  });
+  return {schema:1,episodeId:story.id,title:story.series+' · ตอน '+story.episode+' '+story.title,lines};
+}
+function storyVoiceStudioRead(){
+  if(!filmMode||menuPage||running||recordingPrepared||storyVideo.local)throw Error('พักภาพยนตร์ก่อนพากย์');
+  return storyVoiceScript(storyPlayer.story);
+}
+function storyVoiceStudioApply(pack){
+  if(!filmMode||menuPage||running||recordingPrepared||storyVideo.local)throw Error('พักภาพยนตร์ก่อนใช้เสียงพากย์');
+  const parsed=parseStoryVoicePack(pack,storyPlayer.story);
+  if(parsed.clips.length!==storyVoiceLines(storyPlayer.story).length)throw Error('ชุดเสียงไม่ครบทั้งตอน');
+  storyVoice.clear();storyVoice.pack=parsed;storyVoice.enabled=true;
+  storyPlayer.forcePaint=true;updateStoryControls();
+}
+
 function storyVoiceLines(story) {
   if (story.storyboard) return story.scenes.flatMap(scene=>scene.moments)
-    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,name:beat.subtitle.speaker}));
+    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,name:beat.subtitle.speaker,delivery:storyBoardDelivery(beat.subtitle.text,beat.description)}));
   const names=new Map([...story.cast,...(story.supportingCast||[])].map(a=>[a.id,a.name]));
-  return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,delivery,name:names.get(speaker)||speaker}));
+  return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,delivery:STORY_VOICE_BEATS[start]||delivery,name:names.get(speaker)||speaker}));
 }
 function storyVoiceKey(line){return JSON.stringify([line.start,line.end,line.speaker,line.text]);}
 function storyVoiceIdentity(name){
