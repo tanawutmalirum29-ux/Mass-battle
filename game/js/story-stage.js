@@ -1034,7 +1034,11 @@ function storyVisibleActors(cast,viewProjection,width,height,fov){
     const x=p[0]*actor.x+p[4]*actor.y+p[8]*z+p[12],y=p[1]*actor.x+p[5]*actor.y+p[9]*z+p[13];
     if(Math.abs(x)>depth+radius*sidePlane||Math.abs(y)>depth+radius*topPlane)continue;
     const screenHeight=2.1*scale*height/(2*halfH*Math.max(depth,.12));
-    visible.push({...actor,screenHeight,detail:screenHeight<48?0:actor.detail});
+    // Explicit low detail is respected; anonymous non-featured formations
+    // have a stable cheap rig. Do not pop between meshes as camera distance
+    // or recording resolution crosses a pixel threshold.
+    const crowd=actor.featured===false||(!actor.featured&&/^(guard-|enemy-|rank-)/.test(actor.id||''));
+    visible.push({...actor,screenHeight,detail:actor.detail??(crowd?0:1)});
   }
   return visible;
 }
