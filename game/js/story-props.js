@@ -259,6 +259,7 @@ function filmStagePerformance(time,actors,cart,winch){
   }
   // Both pegs and both palms use the same drum angle, including the hold
   // while the wedge is still in the rail.
+  grip('engineer',0,filmWinchPeg(winch.angle),107.55,114.18);
   grip('engineer',0,filmTimberGrip(winch.timber,.42),199,211.45);
   grip('engineer',1,filmTimberGrip(winch.timber,.19),200.5,211.38);
   if(time>=166&&time<174){
