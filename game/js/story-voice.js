@@ -1,0 +1,81 @@
+'use strict';
+
+// Same cue list drives the offline voice lab and the movie. Sound effects are
+// not speech. IDs include the exact authored text and timing to reject stale packs.
+function storyVoiceLines(story) {
+  if (story.storyboard) return story.scenes.flatMap(scene=>scene.moments)
+    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,name:beat.subtitle.speaker}));
+  const names=new Map([...story.cast,...(story.supportingCast||[])].map(a=>[a.id,a.name]));
+  return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,delivery,name:names.get(speaker)||speaker}));
+}
+function storyVoiceKey(line){return JSON.stringify([line.start,line.end,line.speaker,line.text]);}
+function storyVoiceIdentity(name){
+  return ({'ราชาอัคริน':'อัคริน','ราชินีมาลินี':'มาลินี','แม่ทัพศรัณย์':'ศรัณย์','แม่ทัพคราม':'คราม','ทหารเหนือ':'เมฆ'})[name]||name;
+}
+const STORY_VOICE_MAX_BYTES=24*1024*1024;
+function parseStoryVoicePack(pack,story) {
+  if(!pack||pack.schema!==1||pack.episodeId!==story.id||!['makham','pizza'].includes(pack.engine)||!Array.isArray(pack.lines))
+    throw Error('ชุดเสียงไม่ตรงกับตอนหรือรูปแบบที่รองรับ');
+  const authored=storyVoiceLines(story), allowed=new Map(authored.map(l=>[storyVoiceKey(l),l]));
+  if(!pack.lines.length||pack.lines.length>authored.length)throw Error('จำนวนประโยคเสียงไม่ถูกต้อง');
+  const seen=new Set();let total=0;
+  const clips=pack.lines.map(line=>{
+    const key=storyVoiceKey(line),cue=allowed.get(key);
+    if(!cue||seen.has(key)||line.sampleRate!==24000||typeof line.pcm!=='string'||
+      line.pcm.length>1920000||!/^[A-Za-z0-9+/]*={0,2}$/.test(line.pcm))throw Error('ชุดเสียงไม่ตรงกับบทปัจจุบัน');
+    seen.add(key);
+    const raw=atob(line.pcm);
+    if(!raw.length||raw.length%2||(total+=raw.length)>STORY_VOICE_MAX_BYTES)throw Error('ไฟล์เสียงไม่ถูกต้องหรือใหญ่เกินไป');
+    const samples=new Float32Array(raw.length/2);
+    for(let i=0;i<samples.length;i++){
+      const value=raw.charCodeAt(2*i)|(raw.charCodeAt(2*i+1)<<8);
+      samples[i]=(value>32767?value-65536:value)/32768;
+    }
+    return {...cue,key,samples};
+  });
+  return {episodeId:story.id,engine:pack.engine,clips:clips.sort((a,b)=>a.start-b.start)};
+}
+
+class StoryVoiceTrack {
+  constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;}
+  stop(){
+    if(this.source){try{this.source.stop();}catch{}try{this.source.disconnect();}catch{}}
+    try{this.gain?.disconnect();}catch{}
+    this.source=null;this.gain=null;this.activeKey=null;this.anchor=null;
+  }
+  clear(){this.loading++;this.stop();this.pack=null;}
+  async load(file,story){
+    if(!file||file.size>36*1024*1024)throw Error('ชุดเสียงต้องมีขนาดไม่เกิน 36 MiB');
+    const request=++this.loading;
+    const parsed=parseStoryVoicePack(JSON.parse(await file.text()),story);
+    if(request!==this.loading)return false;
+    this.stop();this.pack=parsed;this.enabled=true;return true;
+  }
+  status(story){
+    if(this.pack?.episodeId!==story.id)return 'ยังไม่ได้โหลดชุดเสียง AI ของตอนนี้';
+    return (this.enabled?'เปิด':'ปิด')+' · '+this.pack.engine+' · '+this.pack.clips.length+'/'+storyVoiceLines(story).length+' ประโยค';
+  }
+  tick(story,time,playing,speed,context,mix){
+    if(!playing||!this.enabled||!mix||context?.state!=='running'||this.pack?.episodeId!==story.id||!(speed>0)){
+      if(this.activeKey!==null)this.stop();return;
+    }
+    const clip=this.pack.clips.find(c=>time>=c.start&&time<c.end);
+    if(!clip){if(this.activeKey!==null)this.stop();return;}
+    const duration=clip.samples.length/24000;
+    const fit=Math.max(1,duration/(clip.end-clip.start)),rate=fit*speed;
+    const drift=this.anchor?Math.abs(time-(this.anchor.time+(context.currentTime-this.anchor.clock)*speed)):0;
+    if(this.activeKey===clip.key&&this.rate===rate&&drift<.3)return;
+    this.stop();this.activeKey=clip.key;this.rate=rate;this.anchor={time,clock:context.currentTime};
+    const offset=(time-clip.start)*fit;
+    if(offset>=duration)return;
+    const buffer=context.createBuffer(1,clip.samples.length,24000);
+    buffer.getChannelData(0).set(clip.samples);
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=.8;
+    source.connect(gain);gain.connect(mix);
+    this.source=source;this.gain=gain;
+    source.onended=()=>{if(this.source===source){source.disconnect();gain.disconnect();this.source=null;this.gain=null;}};
+    source.start(0,offset);
+  }
+}
+const storyVoice=new StoryVoiceTrack();

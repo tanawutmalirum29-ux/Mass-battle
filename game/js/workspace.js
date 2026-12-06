@@ -134,6 +134,7 @@ function selectWorkspace(target) {
   running = false;
   recordingPrepared = false;
   last = acc = 0;
+  storyVoice.stop();
   stopStoryScore();
   battleAudio.reset(seed);
   setCaptureClean(false);

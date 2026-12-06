@@ -53,7 +53,7 @@ function resetStoryFilm() {
   film.seek(storyVideo.active?storyVideoFirstTime():storyPlayer.referenceMode?film.shots[film.shotIndex].start:0);
   storyPlayer.lastScene=-1;storyPlayer.lastPaint=NaN;storyPlayer.forcePaint=true;
   storyPlayer.lastAudioTime=film.time;storyPlayer.scoreBeat=-1;
-  stopStoryScore();battleAudio.reset(seed);
+  storyVoice.stop();stopStoryScore();battleAudio.reset(seed);
   setCaptureClean(false);
   brush=gesture=null;pointers.clear();keys.clear();
   updateStoryControls();renderStoryFilm();
@@ -66,7 +66,7 @@ function seekStoryFilm(value,preserveTake=false) {
   running=false;recordingPrepared=false;intro=null;acc=0;last=0;
   storyPlayer.film.seek(Math.max(0,Math.min(storyPlayer.story.duration,Number(value))));
   started=storyPlayer.film.time>0;
-  stopStoryScore();battleAudio.reset(seed);
+  storyVoice.stop();stopStoryScore();battleAudio.reset(seed);
   storyPlayer.scoreBeat=-1;storyPlayer.lastAudioTime=storyPlayer.film.time;
   storyPlayer.forcePaint=true;
   updateStoryControls();renderStoryFilm();
@@ -456,6 +456,7 @@ function updateStoryAudio() {
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
     story:true,hush:!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+  storyVoice.tick(storyPlayer.story,storyPlayer.film.time,running&&!document.hidden,speed,battleAudio.context,battleAudio.mix);
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
   const t=storyPlayer.film.time,beat=Math.floor(t/2.4);
@@ -551,8 +552,8 @@ function setupStoryWorkspace() {
           <button type="button" id="storyMusic">ดนตรี: เปิด</button>
           <label class="story-reference"><input type="checkbox" id="storyReference">ดูเฉพาะฉากนี้ (ไม่บันทึก)</label>
           <button type="button" id="storyFull">เต็มจอ</button>
-        </div><p class="story-help">บทสนทนาภาษาไทยแสดงบนภาพและติดไปกับคลิป · เสียงบรรยากาศและดนตรี ไม่มีเสียงพากย์</p>
-        <p id="storyAudioState" class="story-help"></p><p id="storyRenderState" class="story-help"></p>
+        </div><p class="story-help">บทสนทนาและเสียงพากย์ที่นำเข้าจะติดไปกับคลิป · สร้างชุดเสียงด้วย Local Voice Lab นอกกรอบเกม แล้วนำเข้าไฟล์ .json</p>
+        <label>นำเข้าชุดเสียง AI ของตอนนี้<input id="storyVoiceImport" type="file" accept=".json,application/json"></label><div class="story-direction-grid"><button id="storyVoiceToggle" type="button">เสียงพากย์: เปิด</button><button id="storyVoiceClear" type="button">ล้างชุดเสียง</button></div><p id="storyVoiceState" class="story-help" role="status"></p><p id="storyAudioState" class="story-help"></p><p id="storyRenderState" class="story-help"></p>
       </div>
       <p id="storyNotice" role="status" aria-live="polite"></p>
     </section>
@@ -636,6 +637,20 @@ function setupStoryWorkspace() {
   $('storyQuality').onchange=event=>{quality=event.target.value;low=quality==='low';storyPlayer.forcePaint=true;};
   $('storyCaptions').onclick=()=>{storyPlayer.captions=!storyPlayer.captions;storyPlayer.forcePaint=true;updateStoryControls();};
   $('storyMusic').onclick=()=>{storyPlayer.score=!storyPlayer.score;storyPlayer.scoreBeat=-1;if(!storyPlayer.score)stopStoryScore();updateStoryControls();};
+  $('storyVoiceImport').onchange=async event=>{
+    const input=event.target,file=input.files?.[0];if(!file)return;
+    try{
+      if(running||storyVideo.local||recordingPrepared)throw Error('กรุณาพักการฉายก่อนนำเข้าเสียง');
+      const selected=storyPlayer.story;
+      if(await storyVoice.load(file,selected)){
+        if(storyPlayer.story!==selected){storyVoice.clear();return;}
+        storyToast('นำเข้าชุดเสียง AI แล้ว');updateStoryControls();
+      }
+    }catch(error){storyToast(error.message||'นำเข้าชุดเสียงไม่ได้');}
+    finally{input.value='';}
+  };
+  $('storyVoiceToggle').onclick=()=>{storyVoice.enabled=!storyVoice.enabled;storyVoice.stop();updateStoryControls();};
+  $('storyVoiceClear').onclick=()=>{storyVoice.clear();updateStoryControls();};
   $('storyClean').onclick=()=>setCaptureClean(true);
   $('storyFull').onclick=()=>$('full').click();
   $('storyAddCue').onclick=addStoryCue;
@@ -738,6 +753,9 @@ function updateStoryControls() {
   $('storyCaptions').textContent='บทสนทนา: '+(storyPlayer.captions?'เปิด':'ปิด');$('storyCaptions').setAttribute('aria-pressed',String(storyPlayer.captions));
   $('storyMusic').textContent='ดนตรี: '+(storyPlayer.score?'เปิด':'ปิด');$('storyMusic').setAttribute('aria-pressed',String(storyPlayer.score));
   $('storyObjective').textContent='เป้าหมายฉากนี้ · '+(scene.objective||frame.objective||'');
+  $('storyVoiceState').textContent=storyVoice.status(storyPlayer.story);
+  $('storyVoiceToggle').textContent='เสียงพากย์: '+(storyVoice.enabled?'เปิด':'ปิด');
+  $('storyVoiceToggle').setAttribute('aria-pressed',String(storyVoice.enabled));
   $('storyAudioState').textContent=battleAudio.status();
   $('storyRenderState').textContent=frame.board?'ฉากดำพร้อมคำบรรยาย':(storyPlayer.fallback?'ภาพสำรอง':'ภาพสามมิติ')+' · '+Math.round(storyPlayer.fps)+' FPS · '+frame.camera.label;
   for(const button of $('storyChapters').children){const active=Number(button.dataset.scene)===monitor.shot.index;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'step':'false');}
@@ -800,7 +818,7 @@ function buildStorySceneControls() {
 }
 
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)stopStoryScore();
+  if(document.hidden){storyVoice.stop();stopStoryScore();}
   storyPlayer.forcePaint=true;
 });
 document.fonts?.ready.then(()=>{storyPlayer.forcePaint=true;});
