@@ -276,7 +276,7 @@ function register() {
   if (!legacyStudio) {
     sdk.register({
       canvas, ...audioRegistration(),
-      recording: { prepareRestart: recordingPrepare, launch: recordingLaunch },
+      recording: { prepareRestart: recordingPrepare, launch: recordingLaunch, onCaptureStart(ctx) { if(typeof storyVideoCaptureStart==='function')storyVideoCaptureStart(ctx); } },
       scene: {
         setHostedUI(enabled) {
           // Visibility only. Do not touch the simulation, pointer mode or audio.

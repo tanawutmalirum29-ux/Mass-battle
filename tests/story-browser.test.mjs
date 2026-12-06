@@ -540,3 +540,37 @@ test('offline mobile build plays the market in both renderers and records later 
     assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
   }
 });
+
+
+test('selected shot video plays only chosen cuts and requests scoped Studio stop after final paint', {timeout:35000},async t=>{
+  const page=await open(t,{sdk:true});
+  await page.locator('#storyVideoOpen').click();
+  assert.equal(await page.locator('#storyVideoDialog').isVisible(),true);
+  await page.locator('#storyVideoClear').click();
+  await page.locator('#storyVideoList input[data-shot="1"]').check();
+  await page.locator('#storyVideoList input[data-shot="3"]').check();
+  await page.locator('#storyVideoUse').click();
+  const result=await page.evaluate(()=>{
+    const control=id=>filmRegistration.scene.controls.find(c=>c.id===id);
+    const registration=filmRegistration.recording,shots=storyPlayer.film.shots;
+    const selected=storyVideoIndices();
+    registration.prepareRestart();const first=storyPlayer.film.time;
+    registration.launch();let stops=0;registration.onCaptureStart({requestStop:()=>{stops++;return true;}});
+    updateStoryLoop(1000,.1,shots[1].end-shots[1].start+.2);
+    const jumped=storyPlayer.film.shotIndex,time=storyPlayer.film.time;
+    updateStoryLoop(2000,.1,10000);const last=storyPlayer.film.time,ended=storyVideo.done,stopped=!running;
+    const before=stops;updateStoryLoop(2300,.1,.1);updateStoryLoop(2600,.1,.1);
+    const after=stops;
+    control('shotVideoMode').apply(false);control('shotVideoClear').apply();
+    control('shotVideoFrom').apply(2);control('shotVideoTo').apply(4);control('shotVideoRange').apply();
+    const range=storyVideoIndices();control('shotVideoMode').apply(true);
+    registration.prepareRestart();registration.launch();
+    updateStoryLoop(3000,.1,shots[1].end-shots[1].start+.1);
+    return {selected,first,firstExpected:shots[1].start,jumped,time,nextStart:shots[3].start,last,end:shots[3].end,ended,stopped,before,after,range,continuous:storyPlayer.film.shotIndex};
+  });
+  assert.deepEqual(result.selected,[1,3]);assert.equal(result.first,result.firstExpected);
+  assert.equal(result.jumped,3);assert.ok(result.time>result.nextStart && result.time<result.nextStart+.3);
+  assert.ok(result.last<result.end&&result.last>result.end-.002);assert.ok(result.ended&&result.stopped);
+  assert.equal(result.before,0);assert.equal(result.after,1);
+  assert.deepEqual(result.range,[1,2,3]);assert.equal(result.continuous,2);
+});
