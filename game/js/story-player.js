@@ -12,7 +12,7 @@ const STORY_EDIT_ACTIONS = ['idle','talk','point','kneel','work','shield','bow',
 const storyPlayer = {
   story:STORY_FILM, film: new CinematicStory(), stage:null, frame:null, captions:true,
   frozenFrame:document.createElement('canvas'), frozenReady:false,
-  score:true, camera:'scripted', actor:'queen', tab:0, panelOpen:false,
+  score:true, camera:'scripted', actor:'queen', tab:0, panelOpen:false, referenceMode:false,
   cues:[], scoreNodes:new Set(), scoreBeat:-1, lastAudioTime:0,
   lastPaint:NaN, lastUpdate:-Infinity, fps:60, rendered:0, elapsed:0,
   fallback:false, forcePaint:true, lastSubtitle:'', lastScene:-1
@@ -35,7 +35,8 @@ function storyCueAllowed(actor,action) {
 }
 function storyFilmStatus() {
   const film=storyPlayer.film, shot=film.shots[film.shotIndex];
-  return (film.finished?'จบตอน':recordingPrepared?'เตรียมเรื่องแล้ว · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
+  const ready=storyPlayer.referenceMode?'เตรียมฉากแล้ว':'เตรียมเรื่องแล้ว';
+  return (storyPlaybackEnded()?(storyPlayer.referenceMode?'จบฉาก':'จบตอน'):recordingPrepared?ready+' · รอเริ่มบันทึก':running?'กำลังฉาย':started?'หยุดพัก':'พร้อมฉาย')+
     ' · ฉาก '+(film.shotIndex+1)+' / '+storyPlayer.film.shots.length+' · '+shot.label;
 }
 function storyToast(message) {
@@ -47,9 +48,10 @@ function resetStoryFilm() {
   cancelArmyEdit();
   recordingPrepared=false;
   running=false;started=false;intro=null;acc=0;last=0;resultElapsed=0;
-  storyPlayer.film.seek(0);
+  const film=storyPlayer.film;
+  film.seek(storyPlayer.referenceMode?film.shots[film.shotIndex].start:0);
   storyPlayer.lastScene=-1;storyPlayer.lastPaint=NaN;storyPlayer.forcePaint=true;
-  storyPlayer.lastAudioTime=0;storyPlayer.scoreBeat=-1;
+  storyPlayer.lastAudioTime=film.time;storyPlayer.scoreBeat=-1;
   stopStoryScore();battleAudio.reset(seed);
   setCaptureClean(false);
   brush=gesture=null;pointers.clear();keys.clear();
@@ -57,6 +59,7 @@ function resetStoryFilm() {
 }
 function seekStoryFilm(value) {
   if(!Number.isFinite(Number(value)))throw Error('เวลาไม่ถูกต้อง');
+  const previousShot=storyPlayer.film.shotIndex;
   running=false;recordingPrepared=false;intro=null;acc=0;last=0;
   storyPlayer.film.seek(Math.max(0,Math.min(storyPlayer.story.duration,Number(value))));
   started=storyPlayer.film.time>0;
@@ -64,6 +67,7 @@ function seekStoryFilm(value) {
   storyPlayer.scoreBeat=-1;storyPlayer.lastAudioTime=storyPlayer.film.time;
   storyPlayer.forcePaint=true;
   updateStoryControls();renderStoryFilm();
+  if(storyPlayer.referenceMode && previousShot!==storyPlayer.film.shotIndex)refreshStudioControls();
 }
 function chooseStoryScene(index) {
   const number=Number(index),shot=storyPlayer.film.shots[number];
@@ -332,7 +336,7 @@ function drawStoryCaptions(frame,w,h) {
     g.globalAlpha=1;
   }
   if(frame.board&&ending){
-    const next=filmLibrary[storyPlayer.story.episode]?.story;
+    const next=seriesForStory(storyPlayer.story).episodes.find(entry=>entry.story.episode===storyPlayer.story.episode+1)?.story;
     g.textAlign='center';g.textBaseline='middle';g.fillStyle='#dfc394';
     g.font='500 '+Math.min(w*.044,h*.038)+'px "Story Thai", system-ui, sans-serif';
     g.fillText(next?'ตอนต่อไป · '+next.title:'จบเรื่อง · '+storyPlayer.story.series,w/2,h*.78,w*.84);
@@ -410,6 +414,7 @@ function renderStoryFilm() {
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   drawFilmPicture(frame,ctx,w,h);
   drawStoryCaptions(frame,w,h);
+  if(storyPlayer.referenceMode)drawStoryReference(ctx,storyPlayer.story,frame);
   const frozen=storyPlayer.frozenFrame;
   if(frozen.width!==w||frozen.height!==h){frozen.width=w;frozen.height=h;}
   frozen.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
@@ -474,8 +479,10 @@ function updateStoryLoop(now,dt,raw) {
   if(running&&!document.hidden){
     // Unlike combat this timeline can sample any timestamp directly. Using
     // wall time preserves the authored running time on slower renderers.
-    storyPlayer.film.step(Math.max(0,Number.isFinite(raw)?raw:dt)*speed);
-    if(storyPlayer.film.finished){running=false;recordingPrepared=false;stopStoryScore();}
+    const film=storyPlayer.film,advance=Math.max(0,Number.isFinite(raw)?raw:dt)*speed;
+    if(storyPlayer.referenceMode && film.time+advance>=storyShotLastTime(film))film.seek(storyShotLastTime(film));
+    else film.step(advance);
+    if(storyPlaybackEnded()){running=false;recordingPrepared=false;stopStoryScore();}
   }
   if(storyPlayer.forcePaint||storyPlayer.lastPaint!==storyPlayer.film.time)renderStoryFilm();
   else if(storyPlayer.frozenReady) {
@@ -536,10 +543,13 @@ function setupStoryWorkspace() {
       <p id="storyNotice" role="status" aria-live="polite"></p>
     </section>
     <nav id="storyControls" aria-label="ควบคุมภาพยนตร์">
-      <section id="storyShotMonitor" aria-label="ข้อมูลฉากปัจจุบัน ไม่ติดไปกับคลิป">
-        <div class="story-shot-heading"><strong id="storyShotPosition"></strong><span class="story-shot-note">1 ฉาก = 1 มุมกล้อง · ข้อมูลไม่ติดคลิป</span>
+      <section id="storyShotMonitor" aria-label="ข้อมูลและการถ่ายภาพฉากปัจจุบัน">
+        <div class="story-shot-heading"><strong id="storyShotPosition"></strong><span class="story-shot-note">1 ฉาก = 1 มุมกล้อง</span>
+          <label class="story-reference" title="แสดงข้อมูลอ้างอิงสำหรับ AI และหยุดที่ท้ายฉาก"><input type="checkbox" id="storyReference">เฉพาะฉากนี้</label>
           <div class="story-shot-nav" aria-label="เลื่อนไปทีละฉาก"><button type="button" id="storyShotPrevious" aria-label="ฉากก่อนหน้า" title="ฉากก่อนหน้า">‹</button><button type="button" id="storyShotReplay">ต้นฉากนี้</button><button type="button" id="storyShotNext" aria-label="ฉากถัดไป" title="ฉากถัดไป">›</button></div></div>
-        <p id="storyShotLabel"></p><p id="storyShotTiming"></p>
+        <div class="story-shot-summary"><div><p id="storyShotLabel"></p><p id="storyShotTiming"></p></div>
+          <button type="button" id="storySnapshot" title="บันทึกเฟรมนี้เป็น PNG พร้อมข้อมูลฉาก">ถ่ายภาพให้ AI</button></div>
+        <output id="storySnapshotStatus" aria-live="polite"></output>
         <div class="story-shot-details" tabindex="0" aria-label="ตัวละคร การกระทำ และสิ่งที่อยู่ในกล้อง"><p id="storyShotCast"></p><p id="storyShotActivity"></p><p id="storyShotContext"></p></div>
       </section>
       <div class="story-playback">
@@ -552,14 +562,13 @@ function setupStoryWorkspace() {
   const film=storyPlayer.story;
   $('storyHome').onclick=()=>selectWorkspace('home');
   $('playingTitle').textContent=$('synopsisTitle').textContent=episodeLabel(film);
-  $('storyLibrary').onclick=()=>selectWorkspace('films');
+  $('storyLibrary').onclick=()=>selectWorkspace(seriesForStory(film).id);
   if(film.storyboard){
     $('storyTab1').hidden=$('storyTab2').hidden=true;
     $('storyCamera').parentElement.hidden=true;
     $('storyShotMonitor').querySelector('.story-shot-note').textContent='บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
   }
   $('filmLength').textContent=`${film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
-  $('filmEnd').textContent=storyTimeLabel(film.duration);
   $('filmSynopsis').textContent=film.synopsis || film.subtitle;
   const restore=storyElement('button',null,'แสดงเมนู');restore.id='storyRestore';restore.type='button';restore.onclick=()=>hideUI(false);document.body.append(restore);
   for(let i=0;i<4;i++){
@@ -590,12 +599,14 @@ function setupStoryWorkspace() {
   $('storyActor').value=storyPlayer.actor;
   $('storyActor').onchange=()=>{storyPlayer.actor=$('storyActor').value;storyPlayer.forcePaint=true;updateStoryControls();};
   $('storyPlay').onclick=start;
-  $('storyRestart').onclick=()=>{resetStoryFilm();storyToast('กลับไปต้นเรื่องแล้ว · คิวการแสดงที่เพิ่มไว้ยังอยู่');};
+  $('storyRestart').onclick=()=>{resetStoryFilm();storyToast(storyPlayer.referenceMode?'กลับไปต้นฉากแล้ว':'กลับไปต้นเรื่องแล้ว · คิวการแสดงที่เพิ่มไว้ยังอยู่');};
   $('storyShotPrevious').onclick=()=>moveStoryShot(-1);
   $('storyShotReplay').onclick=()=>moveStoryShot(0);
   $('storyShotNext').onclick=()=>moveStoryShot(1);
+  $('storyReference').onchange=event=>setStoryReferenceMode(event.target.checked);
+  $('storySnapshot').onclick=saveStorySnapshot;
   $('storyPanelToggle').onclick=()=>{storyPlayer.panelOpen=!storyPlayer.panelOpen;updateStoryControls();};
-  $('storySeek').max=String(storyPlayer.story.duration);$('storySeek').oninput=event=>seekStoryFilm(Number(event.target.value));
+  $('storySeek').oninput=event=>seekStoryTimeline(Number(event.target.value));
   $('storySpeed').onchange=event=>{speed=Number(event.target.value);updateStoryControls();};
   $('storyCamera').onchange=event=>{storyPlayer.camera=event.target.value;storyPlayer.forcePaint=true;renderStoryFilm();updateStoryControls();};
   $('storyResolution').onchange=event=>setResolution(event.target.value);
@@ -680,8 +691,13 @@ function updateStoryControls() {
   document.body.classList.toggle('battle-active',running);
   $('storyPanel').hidden=!storyPlayer.panelOpen;$('storyPanelToggle').setAttribute('aria-expanded',String(storyPlayer.panelOpen));
   $('storyPanelToggle').textContent=storyPlayer.panelOpen?'ปิดรายละเอียด':'เลือกฉาก';
-  $('storyPlay').textContent=running?'หยุดชั่วคราว':film.finished?'ดูอีกครั้ง':started?'เล่นต่อ':'เริ่มเรื่อง';
+  $('storyPlay').textContent=running?'หยุดชั่วคราว':storyPlaybackEnded()?'ดูอีกครั้ง':started?'เล่นต่อ':storyPlayer.referenceMode?'เล่นฉากนี้':'เริ่มเรื่อง';
+  $('storyReference').checked=storyPlayer.referenceMode;
   $('storyStatus').textContent=storyFilmStatus();$('storyTime').textContent=storyTimeLabel(film.time);
+  const end=storyPlayer.referenceMode?monitor.shot.end:film.duration;
+  $('storySeek').min=String(storyPlayer.referenceMode?monitor.shot.start:0);
+  $('storySeek').max=String(end);$('storySeek').step=storyPlayer.referenceMode?'0.01':'0.1';
+  $('filmEnd').textContent=storyTimeLabel(end);
   $('storySeek').value=String(film.time);$('storySeek').setAttribute('aria-valuetext',storyTimeLabel(film.time)+' '+monitor.position+' '+monitor.shot.label);
   $('storyShotMonitor').dataset.shot=String(monitor.shot.index);
   $('storyShotPosition').textContent=monitor.position;
@@ -711,7 +727,8 @@ function updateStoryControls() {
 }
 
 function buildStorySceneControls() {
-  const monitor='01 · ฉากในกล้อง · ไม่ติดคลิป',group='02 · เล่นภาพยนตร์',direction='03 · กล้องและการแสดง',visuals='04 · ภาพและเสียง';
+  const monitor='01 · ฉากในกล้อง',group='02 · เล่นภาพยนตร์',direction='03 · กล้องและการแสดง',visuals='04 · ภาพและเสียง';
+  const range=storyPlayer.referenceMode?storyPlayer.film.shots[storyPlayer.film.shotIndex]:{start:0,end:storyPlayer.film.duration};
   const action=(id,label,apply,g=group)=>({id,group:g,label,kind:'action',apply});
   const status=(id,label,read,g=group)=>({id,group:g,label,kind:'status',read:()=>String(read()).slice(0,240)});
   const toggle=(id,label,read,apply,g=visuals)=>({id,group:g,label,kind:'boolean',read,apply:value=>{apply(value===true);storyPlayer.forcePaint=true;updateStoryControls();}});
@@ -732,10 +749,12 @@ function buildStorySceneControls() {
     action('shotPrevious','ฉากก่อนหน้า',()=>moveStoryShot(-1),monitor),
     action('shotReplay','กลับต้นฉากนี้',()=>moveStoryShot(0),monitor),
     action('shotNext','ฉากถัดไป',()=>moveStoryShot(1),monitor),
+    {id:'storyReference',group:monitor,label:'เฉพาะฉากนี้ · แสดงข้อมูลอ้างอิงสำหรับ AI',kind:'boolean',read:()=>storyPlayer.referenceMode,apply:v=>setStoryReferenceMode(v===true)},
+    action('storySnapshot','ถ่ายภาพฉากนี้ให้ AI (PNG)',saveStorySnapshot,monitor),
     status('storyStatus','สถานะเนื้อเรื่อง',storyFilmStatus),
     action('start','เริ่ม / พัก / เล่นต่อ',start),toggle('pause','หยุดชั่วคราว',()=>!running,setPaused,group),
     action('restart','เริ่มเรื่องใหม่',resetStoryFilm),
-    {id:'storyTime',group,label:'เวลาในเรื่อง (วินาที)',kind:'number',min:0,max:storyPlayer.story.duration,step:.5,read:()=>storyPlayer.film.time,apply:seekStoryFilm},
+    {id:'storyTime',group,label:'เวลาในเรื่อง (วินาที)',kind:'number',min:range.start,max:range.end,step:storyPlayer.referenceMode?.01:.5,read:()=>storyPlayer.film.time,apply:seekStoryTimeline},
     select('speed','ความเร็ว',[{value:'0.5',label:'0.5×'},{value:'1',label:'1×'},{value:'2',label:'2×'}],()=>String(speed),v=>{speed=Number(v);},group),
     status('storyGoal','เป้าหมายฉาก',()=>storyPlayer.film.sample().objective),
     select('storyCamera','กล้อง',[{value:'scripted',label:'ตามบทภาพยนตร์'},{value:'overview',label:'มุมกว้างของเมือง'},{value:'follow',label:'ติดตามตัวละคร'}],()=>storyPlayer.camera,v=>{storyPlayer.camera=v;$('storyCamera').value=v;}),

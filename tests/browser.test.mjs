@@ -228,6 +228,7 @@ test('single-file build opens offline with no runtime network dependencies', { t
     await page.goto(archiveURL);
   }
   await page.locator('#openLibrary').click();
+  await page.getByRole('button', { name: /ประตูแห่งรุ่งอรุณ.*12 ตอน/ }).click();
   await page.getByRole('button', { name: /ตอนที่ 1 · ชามใบบิ่น/ }).click();
   await page.locator('#storyPlay').click();
   await page.waitForFunction(() => storyPlayer.film.time > .1);

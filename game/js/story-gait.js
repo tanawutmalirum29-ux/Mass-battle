@@ -5,7 +5,7 @@
 const STORY_GAITS = {
   walk:    {step:.55, width:.121, lift:.087, lean:.024, sway:.026, arms:.177, bob:.017},
   march:   {step:.61, width:.151, lift:.19,  lean:.012, sway:.026, arms:.275, bob:.029},
-  run:     {step:.86, width:.111, lift:.30,  lean:.165, sway:.027, arms:.37,  bob:.055},
+  run:     {step:.94, width:.112, lift:.23,  lean:.082, sway:.014, bob:.030},
   retreat: {step:.35, width:.181, lift:.083, lean:.059, sway:.044, arms:.09,  bob:.015},
   carry:   {step:.38, width:.177, lift:.079, lean:-.067,sway:.044, arms:.06,  bob:.012},
   child:   {step:.50, width:.127, lift:.16,  lean:.052, sway:.039, arms:.25,  bob:.033},
@@ -88,7 +88,8 @@ function storyPlanSteps(path,role,scale,firstFoot,sample,identity=role) {
       const support=style==='limp'?(side===0?1.22:.73):1;
       const variation=style==='march'||style==='limp'?1:personality.stride*
         (1+(storyMotionHash(identity+':step:'+start+':'+styles.length)-.5)*.07);
-      const step=Math.min(gait.step*scale,Math.max(.14*scale,state.speed*.54))*support*variation;
+      const stepSeconds=style==='run'?.37:.54;
+      const step=Math.min(gait.step*scale,Math.max(.14*scale,state.speed*stepSeconds))*support*variation;
       const remaining=length-distance;
       let next=distance+step;
       if(!styles.length)next=Math.min(distance+.48*step,length/2);
@@ -112,7 +113,7 @@ function storyPlanSteps(path,role,scale,firstFoot,sample,identity=role) {
       const natural=style!=='march'&&style!=='limp';
       const to=plant(target,side,final?rest:gait.width*(natural?personality.width:1));
       const flight=style==='run'&&i>0&&!final;
-      const mid=(t0+t1)/2,half=Math.min(duration*(flight?.57:natural?personality.swing:.43),style==='limp'?.32:.37);
+      const mid=(t0+t1)/2,half=Math.min(duration*(flight?.61:natural?personality.swing:.43),style==='limp'?.32:.37);
       const advance=Math.hypot(to[0]-last[side][0],to[1]-last[side][1]);
       const lift=gait.lift*scale*Math.min(1,advance/(gait.step*scale))*(style==='limp'&&side===0?.46:1)*(natural?personality.lift:1);
       swings[side].push({start:mid-half,end:mid+half,from:last[side],to,lift,style});
@@ -132,6 +133,14 @@ function storyGaitIndex(events,time) {
   return low-1;
 }
 
+function storyFootSwing(u,style) {
+  // After push-off the heel folds up behind the hip, then the lower leg
+  // unfolds for contact. Both ends still meet the exact planted footprint.
+  const recovery=style==='run'?u*(1-u):0;
+  const reach=u-.42*recovery,arc=Math.sin(Math.PI*(u+.52*recovery));
+  return {progress:reach*reach*(3-2*reach),lift:arc*arc,pitch:-Math.sin(2*Math.PI*u)*arc};
+}
+
 function storyStepsAt(bouts,time,pos,heading,scale) {
   const bout=bouts[storyGaitIndex(bouts,time)];
   if(!bout||time>=bout.end)return null;
@@ -143,13 +152,13 @@ function storyStepsAt(bouts,time,pos,heading,scale) {
     let point=bout.initial[side],angle=0;
     if(step){
       const u=Math.min(1,(time-step.start)/(step.end-step.start));
-      const blend=u*u*(3-2*u),arc=Math.sin(Math.PI*u);
+      const swing=storyFootSwing(u,step.style),blend=swing.progress;
       point=step.from.slice(0,3).map((v,i)=>v+(step.to[i]-v)*blend);
       const turn=step.to[3]-step.from[3];
       point[3]=step.from[3]+Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-      point[2]+=step.lift*arc*arc;
+      point[2]+=step.lift*swing.lift;
       const flex=Math.min(.31,step.lift/(.43*scale));
-      angle=(step.style==='retreat'?1:-1)*flex*Math.sin(2*Math.PI*u)*arc;
+      angle=(step.style==='retreat'?-1:1)*flex*swing.pitch;
     }
     const dx=point[0]-pos.x,dy=point[1]-pos.y;
     feet.push([(c*dx+s*dy)/scale,(-s*dx+c*dy)/scale,.10+(point[2]-pos.z)/scale]);

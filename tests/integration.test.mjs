@@ -26,7 +26,7 @@ function fixture(version = '9') {
   const s = {
     window: { SimVerse: { version, register: value => registrations.push(value) } },
     document: { body: { classList: { toggle(name, value) { value ? classes.add(name) : classes.delete(name); } } } },
-    $: element, canvas: {}, menuPage:null, filmMode:false, filmLibrary:[], selectWorkspace(){},
+    $: element, canvas: {}, menuPage:null, filmMode:false, filmSeries:[], selectWorkspace(){},
     TYPES: Array.from({ length: 6 }, (_, i) => ({ name: 'Unit ' + i, role: 'Role ' + i })), MAX: 10000,
     sim: { count: [10, 10], initial: [10, 10], winner: null, time: 17.5, damageNumbers: false, shots: { n: 0 } },
     running: false, started: false, introEnabled: true, introDuration: 5, intro: null, acc: 0, last: 0,

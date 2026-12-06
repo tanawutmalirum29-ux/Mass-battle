@@ -62,6 +62,29 @@ test('generic carrying does not invent a sack while escorting a child or a patie
   }
 });
 
+test('Rin runs with tucked elbows, opposite arm drive and a brief flight between foot plants',()=>{
+  const film=new context.CinematicStory(),plants=[0,0];
+  let previous=null,flight=0,lowest=Infinity,highest=-Infinity;
+  for(let i=0;i<=150;i++){
+    const time=121+i/100,actor=film.sample(time).actors.find(person=>person.id==='scout');
+    const pose=storyActorPose(actor,time);
+    assert.ok(pose.running);
+    lowest=Math.min(lowest,pose.hip[2]);highest=Math.max(highest,pose.hip[2]);
+    const legLead=pose.feet[0][0]-pose.feet[1][0],armLead=pose.hands[0][0]-pose.hands[1][0];
+    assert.ok(legLead*armLead<=0,'the opposite hand leads the forward leg');
+    if(pose.feet.every(foot=>foot[2]>.104))flight++;
+    const feet=pose.feet.map(foot=>worldPoint(actor,foot));
+    for(let side=0;side<2;side++){
+      const shoulder=pose.shoulders[side],arm=context.storyActorArm(shoulder,pose.hands[side],side,true);
+      assert.ok(Math.abs(arm.elbow[1]-shoulder[1])<.07,'elbows swing fore and aft, close to the body');
+      if(previous && Math.hypot(...feet[side].map((v,j)=>v-previous[side][j]))<.000001)plants[side]++;
+    }
+    previous=feet;
+  }
+  assert.ok(plants.every(count=>count>20) && flight>0);
+  assert.ok(highest-lowest<.085,'support and recovery keep the pelvis steady');
+});
+
 test('adult and child stance feet stay planted in world space as their bodies travel',()=>{
   for(const scale of [1,.62]){
     const base={id:'walker',role:scale===1?'scout':'child',action:'walk',moving:true,speed:1.3,scale,heading:.61,y:4,z:0};

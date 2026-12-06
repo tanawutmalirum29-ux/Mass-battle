@@ -7,6 +7,7 @@ const { writeFileSync } = require('node:fs');
     page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
     await page.goto('http://127.0.0.1:3000/');
     await page.locator('#openLibrary').click();
+    await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ/}).click();
     await page.locator('[data-film="gate-of-dawn"]').click();
     await page.waitForFunction(()=>storyPlayer.frame&&filmMode);
     const images=await page.evaluate(()=>{
