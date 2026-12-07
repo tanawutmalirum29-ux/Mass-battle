@@ -7,6 +7,9 @@ const filmSeries = [{
     ...PLANNED_EPISODES.map(story=>({story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)}))
   ]
 }];
+filmSeries.push({id:'series-still-alive',title:DRAMA_PREVIEW_TITLE,preview:true,episodes:DRAMA_PREVIEW_EPISODES.map(story=>({
+  story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)
+}))});
 const filmLibrary = filmSeries.flatMap(series=>series.episodes);
 const seriesForStory = story=>filmSeries.find(series=>series.episodes.some(entry=>entry.story===story));
 const filmBookmarks=new Map();
@@ -20,7 +23,7 @@ function setupLauncher() {
   $('openLibrary').onclick = () => selectWorkspace('films');
   $('libraryBack').onclick = () => selectWorkspace(menuPage==='films'?'home':'films');
   for (const series of filmSeries) {
-    const card = libraryCard(series.id,series.title,series.episodes.length+' ตอน');
+    const card = libraryCard(series.id,series.title,series.episodes.length+' ตอน'+(series.preview?' · พรีวิวบท':''));
     $('seriesChoices').append(card);
   }
   const artwork = storyElement('canvas');
