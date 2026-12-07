@@ -639,3 +639,24 @@ test('Still Alive episode eleven uses two separate names and keeps responsibilit
   assert.deepEqual(Array.from(r.sample,q=>q[1]),['registrar','board-chair','teera','lada','napha','mala','ploen','lada','board-secretary','mala']);
   for(let i=0;i<r.lines.length;i++){assert.equal(r.sample[i][0],r.lines[i].text);assert.ok(r.sample[i][2]);}
 });
+
+test('all 55 Still Alive scenes are illustrated and the finale keeps both family names',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[11]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const starts=s.scenes.map(scene=>scene.start);
+    const stages=starts.map(t=>f.sample(t+.2).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const sample=lines.map(line=>{const fr=f.sample(line.start+.17);return [fr.subtitle.text,fr.actors.find(a=>a.speaking)?.id,fr.camera.eye.every(Number.isFinite)];});
+    const seam=f.sample(starts[4]+4),staff=f.sample(starts[5]+3).actors.filter(a=>a.id.startsWith('final-staff')).length;
+    const final=f.sample(s.duration-.001);
+    return {stages,lines,sample,staff,gap:Math.min(...seam.actors.map(a=>a.y)),props:final.props.map(p=>p.id),shot:final.shot.number,
+      count:DRAMA_PREVIEW_EPISODES.reduce((x,e)=>x+dramaFuneralEpisode(e).illustratedShots,0),duration:s.duration};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-inheritance-office','drama-office-hall','drama-perfume-archive','drama-morning-bank','drama-staff-lounge','drama-temple-empty']);
+  assert.equal(r.count,55);assert.equal(r.duration,121);assert.equal(r.shot,7);assert.equal(r.lines.length,14);
+  assert.ok(r.gap>2&&r.staff===3);
+  assert.deepEqual(Array.from(r.props),['drama-empty-ribbon']);
+  assert.match(r.lines.at(-1).text,/พวกเรายังไม่ตาย/);
+  assert.deepEqual(Array.from(r.sample,q=>q[1]),['board-chair','lada','teera','lada','mala','teera','napha','lada','lada','serm','lada','ploen','flower-vendor','lada']);
+  for(let i=0;i<r.lines.length;i++){assert.equal(r.sample[i][0],r.lines[i].text);assert.ok(r.sample[i][2]);}
+});
