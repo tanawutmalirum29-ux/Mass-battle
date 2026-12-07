@@ -122,3 +122,23 @@ test('the opening ward bed is beside the entrance and a wide stretcher path stay
   assert.ok(start.camera.eye[1]<3,'start outside the threshold');
   assertSeen(start,'medic');
 });
+
+test('market stock on the west edge leaves the travel aisle, pottery stall and named cast clear',()=>{
+  const result=vm.runInContext(`(()=>{
+    const edge=STORY_MARKET_EDGE,goods=new StoryMesh();storyStageMarketEdge(goods);
+    const safe=edge.every(e=>e.x+e.w*.5<=-24.1&&e.y-e.d*.5>-8.5&&e.y+e.d*.5<8.5);
+    const noIntersections=edge.every(e=>STORY_MARKET_STALLS.every(([x,y])=>
+      Math.abs(x-e.x)>1.91+e.w*.5 || Math.abs(y-e.y)>.99+e.d*.5));
+    const tracked=['child','mother','town-0','town-1','town-2','scout'];
+    let near=Infinity;
+    for(const [lo,hi] of [[5,23],[89,96],[257,302]])for(let t=lo;t<=hi;t+=.26)
+      for(const a of filmFrameAt(t).actors.filter(x=>tracked.includes(x.id)))
+        for(const e of edge){
+          const dx=Math.max(0,Math.abs(a.x-e.x)-e.w*.5),dy=Math.max(0,Math.abs(a.y-e.y)-e.d*.5);
+          near=Math.min(near,Math.hypot(dx,dy));
+        }
+    return {safe,noIntersections,near,faces:goods.data.length/27,finite:goods.data.every(Number.isFinite)};
+  })()`,context);
+  assert.ok(result.safe&&result.noIntersections&&result.near>.44,JSON.stringify(result));
+  assert.ok(result.finite&&result.faces<850,'the market edge stays cheap: '+JSON.stringify(result));
+});

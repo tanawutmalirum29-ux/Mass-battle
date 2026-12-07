@@ -310,6 +310,44 @@ function storyStageMarketGoods(mesh,x,y,trade) {
     }
   }
 }
+// Stock is kept behind the stalls on the west edge. These measured marks
+// are separate from the cross-aisle and the actors' cooking/market paths.
+const STORY_MARKET_EDGE=[
+  {x:-27.12,y:-5.84,w:1.02,d:.69,kind:'crate'},
+  {x:-27.67,y:-2.08,w:.81,d:.68,kind:'basket'},
+  {x:-27.06,y:.72,w:.82,d:.66,kind:'basket'},
+  {x:-26.80,y:5.81,w:1.13,d:.63,kind:'textiles'},
+  {x:-26.74,y:7.15,w:.98,d:.68,kind:'crate'},
+  {x:-24.56,y:-5.13,w:.72,d:.49,kind:'low textile'},
+  {x:-24.52,y:1.08,w:.79,d:.63,kind:'crate'}
+];
+function storyStageMarketEdge(mesh){
+  for(const [i,p] of STORY_MARKET_EDGE.entries()){
+    const {x,y,w,d,kind}=p;
+    if(kind==='basket'){
+      mesh.cylinder([x,y,.04],[x,y,.31],w*.35,'#987b50',8,w*.47);
+      mesh.cylinder([x,y,.30],[x,y,.352],w*.49,'#b89b69',8);
+      for(let j=0;j<4;j++){
+        const a=j*Math.PI/2,dx=Math.cos(a)*w*.22,dy=Math.sin(a)*d*.25;
+        const xx=x+dx,yy=y+dy,ring=[[xx-.106,yy,.341],[xx,yy-.108,.341],[xx+.106,yy,.341],[xx,yy+.108,.341]];
+        const colour=(j+i)%3?'#8c9b63':'#b09561';
+        for(let k=0;k<4;k++)mesh.tri([xx,yy,.410],ring[k],ring[(k+1)%4],colour);
+      }
+    }else{
+      mesh.box(x,y,.025,w,d,.40,'#926f46');
+      for(const side of [-1,1])mesh.box(x+side*w*.44,y,.042,.061,d+.034,.38,'#755a3d');
+      mesh.box(x,y,.39,w+.04,d+.03,.05,'#ac895a');
+      for(const row of [-1,1])mesh.box(x,y+row*d*.47,.094,w,.035,.05,'#ac895a');
+      if(kind==='textiles'||kind==='low textile'){
+        for(const [j,colour] of ['#657e80','#aa745f','#ba985f'].entries()){
+          const z=.442+j*.056;
+          mesh.box(x+(j-1)*.034,y-.021,z,w*.79,d*.76,.045,colour);
+          mesh.box(x+(j-1)*.034,y-d*.407,z+.007,w*.79,.012,.022,'#c5ac83');
+        }
+      }else if(i===0)storyStageSack(mesh,x+.035,y,.433,.58,'#bea882');
+    }
+  }
+}
 function storyStageBarrel(mesh, x, y, z=0, scale=1) {
   mesh.cylinder([x,y,z+.05],[x,y,z+.9*scale],.38*scale,'#966d43',10);
   mesh.cylinder([x,y,z+.09],[x,y,z+.17],.4*scale,'#526061',10);
@@ -805,6 +843,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
       [x+2.1,y+yy,yy<0?2.35:2.95],.035,'#75553a',4);
     storyStageMarketGoods(mesh,x,y,trade);
   }
+  storyStageMarketEdge(mesh);
   mesh.cylinder([-19,-8,.02],[-19,-8,.32],1.4,'#b4b39b',12);
   mesh.cylinder([-19,-8,.3],[-19,-8,.6],1.15,'#d0c6a6',12);
   mesh.cylinder([-19,-8,.61],[-19,-8,.63],.98,'#5d9190',14);
