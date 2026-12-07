@@ -507,7 +507,7 @@ function storyStageHospital(mesh) {
     mesh.box(15.2,y+(y<5?.28:-.28),.05,1.1,.16,3.24,'#6a8076');
     mesh.box(23.2,y+(y<5?.28:-.28),.05,1.1,.16,3.24,'#6a8076');
   }
-  for(const [x,y] of [[15.65,7.3],[24.1,7.3],[27.3,7.3]]) {
+  for(const [x,y] of [[15.65,7.3],FILM_WARD_NEAR.bed,[27.3,7.3]]) {
     mesh.box(x,y,.34,1.2,2.25,.19,'#795a42');
     mesh.box(x,y,.53,1.13,2.18,.16,'#ded6b4');
     mesh.box(x,y+.7,.7,.9,.5,.18,'#eee4c5');
@@ -782,7 +782,10 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   furniture(reserve,'#886d47');
   for(let i=0;i<5;i++)mesh.box(reserve.x-.98+i*.49,reserve.y,.19,.03,.60,.01,'#715737');
   storyStageBowl(mesh,-14.12,12.12,.52,.35,.34,'#585f54');
-  mesh.box(21.63,6.72,.04,.64,.58,.72,'#9d8965');
+  const [jugX,jugY,jugTop]=FILM_WARD_NEAR.water;
+  mesh.box(jugX,jugY,jugTop-.08,.52,.45,.08,'#9d8965');
+  for(const dx of [-.18,.18])for(const dy of [-.15,.15])
+    mesh.box(jugX+dx,jugY+dy,.04,.07,.08,jugTop-.11,'#846c54');
   mesh.box(17.24,5.55,.04,.50,.46,.72,'#99805d');
   mesh.box(-18.15,-3.26,.04,.64,.66,.58,'#a68055');
   for(let k=0;k<10;k++)storyStageSack(mesh,-26+(k%5)*.72,18.7-Math.floor(k/5)*.65,0,.9);
