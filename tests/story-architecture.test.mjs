@@ -142,3 +142,18 @@ test('market stock on the west edge leaves the travel aisle, pottery stall and n
   assert.ok(result.safe&&result.noIntersections&&result.near>.44,JSON.stringify(result));
   assert.ok(result.finite&&result.faces<850,'the market edge stays cheap: '+JSON.stringify(result));
 });
+
+test('the granary walkway links the loading patch to the kitchen approach without a raised threshold',()=>{
+  const a=vm.runInContext(`(()=>{
+    const mesh=new StoryMesh();storyStageStockLink(mesh);
+    const base=STOCK_LINK_MAIN[0],end=STOCK_LINK_MAIN.at(-1),pad=STOCK_LINK_MAIN[3];
+    let top=-Infinity,bottom=Infinity;
+    mesh.data.forEach((x,i)=>{if(i%9===2){top=Math.max(top,x);bottom=Math.min(bottom,x);}});
+    const guard=filmFrameAt(52.1).actors.find(x=>x.id==='store-guard');
+    return {base,end,top,bottom,count:mesh.data.length/27,
+      padGap:Math.hypot(pad[0]-guard.x,pad[1]-guard.y),threshold:Math.abs(end[1]-14.85)};
+  })()`,context);
+  assert.ok(Math.hypot(a.base[0]+22.55,a.base[1]-20.08)<.34);
+  assert.ok(a.padGap<.30 && a.threshold<.15);
+  assert.ok(a.bottom>=.02&&a.top<.038&&a.count<120,JSON.stringify(a));
+});

@@ -722,6 +722,24 @@ function storyStageDyerYard(mesh) {
   for(const dx of [-.64,.68])mesh.box(boatX+dx,boatY,-.37,.33,.87,.09,'#a4866d');
   mesh.cylinder([boatX-2.03,boatY,-.20],[pierX+.69,-40.1,.42],.024,'#bda78a',4);
 }
+// Worn flat stones connect the existing granary approach to the kitchen side
+// of the cross-street. Geometry stays below all hand and performing marks.
+const STOCK_LINK_MAIN=[[-22.55,19.83],[-20.31,18.80],[-17.37,17.42],[-15.10,16.77],[-15.04,14.90]];
+function storyStageStockLink(mesh){
+  for(let i=0;i<STOCK_LINK_MAIN.length-1;i++){
+    const a=STOCK_LINK_MAIN[i],b=STOCK_LINK_MAIN[i+1],dx=b[0]-a[0],dy=b[1]-a[1];
+    const d=Math.hypot(dx,dy),nx=-dy/d,ny=dx/d,count=Math.ceil(d/.46);
+    for(let j=0;j<count;j++){
+      const u=j/count+.012,v=(j+1)/count-.012;
+      for(const side of [-1,1]){
+        const p=(t,w)=>[a[0]+dx*t+nx*w,a[1]+dy*t+ny*w,.029+i*.001];
+        const o=side*.022,r=side*(.63+(j%3)*.035);
+        mesh.quad(p(u,o),p(u,r),p(v,r),p(v,o),
+          ['#a79c83','#b4a68d','#ac9d85'][(i+j+(side>0?1:0))%3]);
+      }
+    }
+  }
+}
 function buildStorySet(mesh,{partitionFloors=true}={}) {
   const grass='#738360',stone='#b9b49c';
   // The river bed stays below the entire landscape. All walkable surfaces are
@@ -811,6 +829,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   mesh.box(-22.55,20.08,.77,1.82,.35,.10,'#866548');
   for(const x of [-23.39,-21.71])mesh.box(x,20.06,.8,.12,.18,2.06,'#856341');
   for(const x of [-22.92,-22.22])mesh.ellipsoid(x,20.12,1.08,.27,.10,.22,'#cdb183',7);
+  storyStageStockLink(mesh);
   // Market kitchen receiving bench, pot and ladle. The sac arrives on top.
   const {bench,pot,reserve}=FILM_KITCHEN;
   const furniture=(part,colour)=>mesh.box(part.x,part.y,part.z,part.width,part.depth,part.height,colour);
