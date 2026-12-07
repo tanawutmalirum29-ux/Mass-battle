@@ -1692,10 +1692,10 @@ function drawStorySoftware(ctx,frame,width,height) {
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
   const near=storyStageNear(frame.camera);
-  // The low pottery close-up exposes the one place where long, overlapping
-  // shelf triangles swallow the prop. Depth-check just this small patch.
+  // The three low pottery close-ups expose overlapping shelf triangles
+  // that can swallow the bowl. Depth-check just the small patch around it.
   let focus=null;
-  if(!drama&&!frame.portrait&&frame.shot?.number===31) {
+  if(!drama&&!frame.portrait&&[31,33,34].includes(frame.shot?.number)) {
     const prop=(frame.props||[]).find(x=>x.id==='saved-bowl');
     if(prop){
       const corners=[];
