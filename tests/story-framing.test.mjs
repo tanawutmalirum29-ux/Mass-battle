@@ -279,7 +279,17 @@ test('Tham grips the winch while speaking but waits without turning the drum',()
 test('the palace response insert keeps Saran and Rin visible until they leave together',()=>{
   const before=api.filmFrameAt(40);
   assert.equal(before.shot.number,6);
-  assert.deepEqual(Array.from(before.camera.eye),[4,20,3.6]);
+  assert.ok(before.camera.eye[2]<1.9,'the decision uses a low eye line');
+  for(const t of [40.05,40.6,41.4,42.1]) {
+    const f=api.filmFrameAt(t),king=f.actors.find(a=>a.id==='king');
+    const head=landmarks(f,king).find(mark=>mark.name==='head').p;
+    for(const other of f.actors.filter(a=>a.id==='commander'||a.id==='scout'))
+      assert.equal(rayHitsActor(f.camera.eye,head,other),false,'the king is not hidden by a listener');
+    for(const aspect of [16/9,9/16]){
+      const mark=project(head,f.camera,aspect);
+      assert.ok(mark.depth>.12&&mark.x>.12&&mark.x<.90&&mark.y>.13&&mark.y<.69,'king face in '+aspect+' at '+t);
+    }
+  }
   for(let i=0;i<77;i++){
     const frame=api.filmFrameAt(42.15+i*.05);
     assert.equal(frame.shot.number,6);
@@ -460,3 +470,20 @@ test('the granary opening holds the queen and the hatch before revealing the rec
   }
 });
 function axis({x,y}){return x.toFixed(2)+','+y.toFixed(2);}
+
+test('Rin reports visibly and turns to point out the road without a listener masking the view',()=>{
+  for(const t of [36.05,36.65,37.75,38.15,38.47,38.75,39.10,39.72]){
+    const f=api.filmFrameAt(t),rin=f.actors.find(a=>a.id==='scout');
+    const head=landmarks(f,rin).find(m=>m.name==='head').p;
+    const pose=api.storyActorPose(rin,t),heading=rin.heading+pose.headYaw;
+    const dx=f.camera.eye[0]-rin.x,dy=f.camera.eye[1]-rin.y;
+    assert.ok((dx*Math.cos(heading)+dy*Math.sin(heading))/Math.hypot(dx,dy)>.34,'Rin face at '+t);
+    for(const a of f.actors.filter(x=>x.id==='king'||x.id==='commander'))
+      assert.equal(rayHitsActor(f.camera.eye,head,a),false,'Rin visible at '+t);
+    for(const a of [16/9,9/16]){
+      const mark=project(head,f.camera,a);
+      assert.ok(mark.depth>.12&&mark.x>.12&&mark.x<.86&&mark.y>.13&&mark.y<.76,`Rin framing at ${t} ratio ${a}: ${JSON.stringify(mark)}`);
+    }
+    assert.equal(f.subtitle?.speaker,'scout');
+  }
+});
