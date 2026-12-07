@@ -561,7 +561,9 @@ test('offline mobile build plays the market in both renderers and records later 
       $('storyLibrary').click();$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
       const art=storyPlayer.stage.render,boardIDs=[],dramaIDs=[],outOfFrame=[];
       let paints=0,copied='',expected='';
-      storyPlayer.stage.render=function(...args){paints++;return art.apply(this,args);};
+      // The hybrid episode may draw its illustrated opener on selection;
+      // none of the textual cards themselves should invoke the 3D stage.
+      storyPlayer.stage.render=function(...args){if(args[0]?.board)paints++;return art.apply(this,args);};
       try{
         // Traverse storyboard entries across both series without assuming library order.
         for(const entry of filmLibrary.filter(({story})=>story.storyboard)){
@@ -777,4 +779,34 @@ test('direct shot number and next-take range stay independent without opening an
   assert.deepEqual(await page.evaluate(()=>storyVideoIndices()),[1,4,5,6,7,11]);
   await page.evaluate(()=>{filmRegistration.recording.prepareRestart();});
   assert.deepEqual(await page.evaluate(()=>({shot:storyPlayer.film.shotIndex,active:storyVideo.active})),{shot:1,active:true});
+});
+
+test('Still Alive opens a real memorial scene in both renderers before returning to its storyboard', {timeout:35000},async t=>{
+  for(const noGL of [false,true]){
+    const page=await open(t,{sdk:true,noGL,viewport:{width:390,height:844}});
+    const report=await page.evaluate(()=>{
+      selectWorkspace('still-alive-ep01');setResolution('720x1280');seekStoryFilm(2.5);
+      const f=storyPlayer.frame,metric=storyPlayer.stage?.metrics||null;
+      // The front-lit, upright portrait replaces the black storyboard canvas.
+      const c=ctx.getImageData(canvas.width*.5,canvas.height*.4,1,1).data;
+      const first={shot:f.shot.number,set:f.setId,board:!!f.board,pixel:c[0]+c[1]+c[2],mode:storyPlayer.fallback,metric};
+      seekStoryFilm(16.55);
+      const voicePhase=storyPlayer.frame;
+      const cue=voicePhase.subtitle.text,who=voicePhase.actors.filter(a=>a.speaking).map(a=>a.name);
+      const other=storyPlayer.film.shots[1].start+.1;
+      seekStoryFilm(other);
+      const tail={board:!!storyPlayer.frame.board,shot:storyPlayer.frame.shot.number};
+      selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
+      return {first,tail,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
+    });
+    assert.equal(report.first.shot,1);assert.equal(report.first.set,'drama-funeral');
+    assert.equal(report.first.board,false);assert.ok(report.first.pixel>70);assert.equal(report.first.mode,noGL);
+    if(!noGL){
+      assert.ok(report.first.metric.staticVertices<36000);
+      assert.ok(report.cityStage.staticVertices>report.first.metric.staticVertices);
+    }
+    assert.equal(report.cue,'ธีร... ทำไมมาลาถึงยืนอยู่ข้างคุณ');assert.deepEqual(report.who,['ลดา']);
+    assert.deepEqual(report.tail,{board:true,shot:2});assert.ok(report.city>10);
+    await page.close();
+  }
 });

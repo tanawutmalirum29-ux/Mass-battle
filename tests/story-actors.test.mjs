@@ -537,3 +537,32 @@ test('ward linen and water reach the visible palms without an overextended arm',
     assert.ok(miss<.03,id+' at '+t+' misses by '+miss.toFixed(3)+' m');
   }
 });
+
+test('the new drama leads have different facial meshes even with identical colour, pose and wardrobe',()=>{
+  vm.runInContext(readFileSync(new URL('../game/js/story-drama-funeral.js',import.meta.url),'utf8'),context);
+  const {heads,models}=vm.runInContext('({heads:drawStoryHead,models:DRAMA_FACIAL_GEOMETRY})',context);
+  const base={id:'neutral-face',role:'civilian',x:0,y:0,z:0,heading:0,scale:1,action:'idle',actionTime:0,
+    villager:{face:0,garment:'plain',trade:'guest',age:'adult',build:1}};
+  const pose=storyActorPose(base,0),palette={hair:'#28252b',skin:'#ce9d81',trim:'#554c4b',dark:'#34373b'};
+  const render=(m,level)=>{
+    const mesh=geometryRecorder(),points=[],tri=mesh.tri,quad=mesh.quad,surface=mesh.surfaceQuad;
+    mesh.tri=function(a,b,c){points.push(...a,...b,...c);return tri.call(this,a,b,c);};
+    mesh.quad=function(a,b,c,d){points.push(...a,...b,...c,...d);return quad.call(this,a,b,c,d);};
+    mesh.surfaceQuad=function(ps,ns){for(const p of ps)points.push(...p);return surface.call(this,ps,ns);};
+    heads(mesh,{...base,facialGeometry:m},pose,base.role,palette,level,p=>p,0);
+    assert.ok(mesh.triangles>0);assert.deepEqual(mesh.invalid,[]);
+    return points;
+  };
+  for(const level of [0,1,2]){
+    const variants=[models.lada,models.mala,models.teera].map(m=>render(m,level));
+    for(const [i,p] of variants.entries())for(const q of variants.slice(i+1)){
+      assert.equal(p.length,q.length);
+      assert.ok(p.filter((x,j)=>Math.abs(x-q[j])>.002).length>60,'geometry changes independently from palette');
+    }
+  }
+  // Measure family resemblance on comparable vertices: the twins remain
+  // closer to one another than to Teera without sharing an identical jaw.
+  const [a,b,c]=[models.lada,models.mala,models.teera].map(m=>render(m,2));
+  const delta=(x,y)=>Math.sqrt(x.reduce((s,v,i)=>s+(v-y[i])**2,0)/x.length);
+  assert.ok(delta(a,b)<delta(a,c)&&delta(a,b)<delta(b,c));
+});

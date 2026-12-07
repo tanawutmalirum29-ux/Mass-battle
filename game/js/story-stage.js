@@ -1247,6 +1247,8 @@ function createStoryStage() {
     return {vao,vbo,count:0,capacity:0};
   };
   const staticBuffer=buffer(),dynamicBuffer=buffer();
+  let funeralBuffer=null;
+  let activeStatic=staticBuffer;
   const world=new Float32Array(staticMesh.data);
   staticBuffer.count=world.length/9;
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);
@@ -1256,7 +1258,7 @@ function createStoryStage() {
     canvas,
     get ready(){return !lost;},
     get status(){return lost?'กราฟิก 3D หยุดทำงาน':'ฉากภาพยนตร์ 3D พร้อม';},
-    get metrics(){return {staticVertices:staticBuffer.count,dynamicVertices:dynamicBuffer.count,width:canvas.width,height:canvas.height};},
+    get metrics(){return {staticVertices:activeStatic.count,dynamicVertices:dynamicBuffer.count,width:canvas.width,height:canvas.height};},
     project(x,y,z=0){
       if(!lastVP)return null;
       const p=lastVP,w=p[3]*x+p[7]*y+p[11]*z+p[15];
@@ -1288,17 +1290,24 @@ function createStoryStage() {
       gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
       gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
       gl.uniform3fv(sunLoc,frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
-      if(!frame.portrait){gl.bindVertexArray(staticBuffer.vao);gl.drawArrays(gl.TRIANGLES,0,staticBuffer.count);}
+      const funeral=frame.setId==='drama-funeral';
+      if(funeral&&!funeralBuffer){
+        const set=new StoryMesh();buildDramaFuneralSet(set);funeralBuffer=buffer();
+        const data=new Float32Array(set.data);funeralBuffer.count=data.length/9;
+        gl.bindBuffer(gl.ARRAY_BUFFER,funeralBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+      }
+      activeStatic=funeral?funeralBuffer:staticBuffer;
+      if(!frame.portrait){gl.bindVertexArray(activeStatic.vao);gl.drawArrays(gl.TRIANGLES,0,activeStatic.count);}
       // Reuse a frozen frame, but never quantise live action: seeking to an
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
-      const meshKey=[frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
+      const meshKey=[frame.setId,frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
         JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
       const cameraKey=[...eye,...target,fov,...(frame.camera.foregroundCast||[])].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
         dynamicMesh.clear();
-        if(!frame.portrait)drawStorySetMotion(dynamicMesh,frame);
+        if(!frame.portrait&&!funeral)drawStorySetMotion(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
           const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
@@ -1315,7 +1324,7 @@ function createStoryStage() {
     },
     dispose(){
       lost=true;
-      for(const entry of [staticBuffer,dynamicBuffer]){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
+      for(const entry of [staticBuffer,dynamicBuffer,funeralBuffer].filter(Boolean)){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
       gl.deleteProgram(sceneProgram);gl.deleteProgram(skyProgram);
     }
   };
@@ -1331,8 +1340,12 @@ let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
   if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
-  if(!storySoftwareCache)storySoftwareCache={world:null,canvas:document.createElement('canvas'),key:null};
-  if(!frame.portrait&&!storySoftwareCache.world) {
+  if(!storySoftwareCache)storySoftwareCache={world:null,funeral:null,canvas:document.createElement('canvas'),key:null};
+  const funeral=frame.setId==='drama-funeral';
+  if(funeral&&!storySoftwareCache.funeral){
+    const set=new StoryMesh();buildDramaFuneralSet(set);storySoftwareCache.funeral=set.data;
+  }
+  if(!frame.portrait&&!funeral&&!storySoftwareCache.world) {
     // Canvas paints floors in elevation order, without a competing depth
     // buffer. Keep its broad source polygons, cutting only equal-height road
     // intersections so their paint order cannot change the visible material.
@@ -1345,7 +1358,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
   const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.props,frame.winch,frame.effects]);
-  const key=[live?'live':'exact',live?Math.floor(time*10):time,width,height,frame.portrait?'portrait':'city',frame.sceneIndex,frame.camera.fov,
+  const key=[live?'live':'exact',live?Math.floor(time*10):time,width,height,frame.portrait?'portrait':frame.setId||'city',frame.sceneIndex,frame.camera.fov,
     actors,props].join('|');
   const cameraKey=[...eye,...target].join('|');
   if(cache.key===key&&(time!==cache.time||cache.cameraKey===cameraKey)) {
@@ -1362,7 +1375,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
   const view=storyStageLookAt(eye,target),halfH=Math.tan(safeFov*Math.PI/360),halfW=halfH*w/h;
   const dynamic=new StoryMesh();
-  if(!frame.portrait)drawStorySetMotion(dynamic,frame);
+  if(!frame.portrait&&!funeral)drawStorySetMotion(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
     const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast);
@@ -1425,7 +1438,7 @@ function drawStorySoftware(ctx,frame,width,height) {
       triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour:'rgb('+colour.join(',')+')'});
     }
   };
-  if(!frame.portrait)add(cache.world);
+  if(!frame.portrait)add(funeral?cache.funeral:cache.world);
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
   for(const t of triangles) {

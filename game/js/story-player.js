@@ -185,7 +185,7 @@ function storyCameraVisibility(frame,width,height) {
   const aspect=width/height,fov=Math.max(24,Math.min(78,frame.camera.fov||46));
   const safeFov=aspect<1?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/aspect)*180/Math.PI):fov;
   const matrix=storyStageMultiply(storyStagePerspective(aspect,safeFov),storyStageLookAt(frame.camera.eye,frame.camera.target));
-  const solids=storySceneSolids();
+  const solids=frame.setId?[]:storySceneSolids();
   return (point,scale=1)=>{
     const [x,y,z]=point,w=matrix[3]*x+matrix[7]*y+matrix[11]*z+matrix[15];
     if(w<=.12)return false;
@@ -254,13 +254,15 @@ function storyShotInspector() {
   const add=(name,point)=>{if(seen(point,2))props.push(name);};
   if(frame.cart?.visible)add(frame.cart.broken?'เกวียนครอบครัวติดร่อง':'เกวียนครอบครัว',[frame.cart.x,frame.cart.y,(frame.cart.z||0)+1.2]);
   if(frame.supplyCart?.visible)add('เกวียนเสบียง',[frame.supplyCart.x,frame.supplyCart.y,(frame.supplyCart.z||0)+1.2]);
-  add(frame.gateOpen===0?'ประตูปิด':frame.gateOpen===1?'ประตูเปิด':'ประตูกำลังขยับ',[0,-28,4]);
   for(const prop of frame.props||[])if(!props.includes(prop.name))add(prop.name,prop.point);
-  add('สะพานข้ามคูเมือง',[0,-38,.6]);
-  add('ท้องพระโรง',[0,29,3]);
-  add('เตียงในหอผู้ป่วย',[24.1,7.3,1.1]);
-  add('ถังเสบียงค่ายเหนือ',[-3.2,-85.9,.9]);
+  if(!frame.setId){
+    add(frame.gateOpen===0?'ประตูปิด':frame.gateOpen===1?'ประตูเปิด':'ประตูกำลังขยับ',[0,-28,4]);
+    add('สะพานข้ามคูเมือง',[0,-38,.6]);
+    add('ท้องพระโรง',[0,29,3]);
+    add('เตียงในหอผู้ป่วย',[24.1,7.3,1.1]);
+    add('ถังเสบียงค่ายเหนือ',[-3.2,-85.9,.9]);
   if(focalDistance>75)props.unshift('ย่านเมืองและกำแพงชั้นนอก');
+  }
   const shortNames={king:'ราชา',queen:'ราชินี',enemyCommander:'แม่ทัพคราม',woundedEnemy:'ทหารบาดเจ็บ',commander:'แม่ทัพศรัณย์','store-guard':'ทหารคลัง'};
   const mainActions=main.map(actor=>(shortNames[actor.id]||actor.name)+': '+storyActorActivity(actor));
   const castParts=[...main.map(actor=>actor.name),...extras],activityParts=main.length?mainActions:extrasActions;
@@ -356,7 +358,7 @@ function drawStoryCaptions(frame,w,h) {
     g.fillStyle='#070d11';g.fillRect(0,0,w,topBar);g.fillRect(0,h-bottomBar,w,bottomBar);
   }
   const ending=frame.time>=storyPlayer.story.duration-4;
-  if(!frame.board&&(frame.time<5||ending)) {
+  if(!frame.board&&!frame.setId&&(frame.time<5||ending)) {
     const opacity=ending?1:Math.min(1,(5-frame.time)/1.2);
     g.globalAlpha=opacity;
     const gradient=g.createLinearGradient(0,0,0,h);
@@ -378,6 +380,14 @@ function drawStoryCaptions(frame,w,h) {
     g.fillStyle='#ece4d3';
     centerLine(ending?storyPlayer.story.titleCard.ending:storyPlayer.story.titleCard.objectives,h*.62+titleFont*.96,w*.85);
     g.globalAlpha=1;
+  }
+  if(frame.openingTitle){
+    const font=Math.max(17,Math.min(w*.055,h*.052));
+    g.textAlign='center';g.textBaseline='middle';
+    g.font='650 '+font+'px "Story Thai", system-ui, sans-serif';
+    const panel=Math.min(w*.83,g.measureText(frame.openingTitle).width+2.4*font);
+    g.fillStyle='#11171bee';g.beginPath();g.roundRect((w-panel)/2,h*.77-font*.83,panel,font*1.66,6);g.fill();
+    g.fillStyle='#f0dfbc';g.fillText(frame.openingTitle,w/2,h*.77,panel-font);
   }
   if(frame.board&&ending){
     const next=seriesForStory(storyPlayer.story).episodes.find(entry=>entry.story.episode===storyPlayer.story.episode+1)?.story;
@@ -503,19 +513,19 @@ function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
-    story:true,hush:!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+    story:true,hush:frame.setId==='drama-funeral'||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
   storyVoice.tick(storyPlayer.story,storyPlayer.film.time,running&&!document.hidden,speed,battleAudio.context,battleAudio.mix);
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
   const t=storyPlayer.film.time,beat=Math.floor(t/2.4);
-  if(storyPlayer.score&&beat!==storyPlayer.scoreBeat&&(frame.board||frame.time<307||frame.time>323)) {
+  if(storyPlayer.score&&!frame.setId&&beat!==storyPlayer.scoreBeat&&(frame.board||frame.time<307||frame.time>323)) {
     storyPlayer.scoreBeat=beat;
     const tense=!frame.board&&frame.sceneIndex>=4&&frame.sceneIndex<=8;
     const notes=tense?[146.83,155.56,146.83,130.81]:[196,246.94,293.66,220,261.63,246.94];
     const n=notes[beat%notes.length];storyTone(n,2.25,.012);storyTone(n*1.5,2.1,.006,.12);
   }
   const before=storyPlayer.lastAudioTime;
-  for(const cue of (frame.board?[]:STORY_SOUND_CUES)) {
+  for(const cue of (frame.board||frame.setId?[]:STORY_SOUND_CUES)) {
     if(before<cue.at&&t>=cue.at){
       if(cue.type==='bell'){storyTone(523.25,2,.04);storyTone(783.99,1.9,.016);}
       else if(cue.type==='bowl'||cue.type==='answer'){
@@ -637,9 +647,9 @@ function setupStoryWorkspace() {
   if(film.storyboard){
     $('storyTab1').hidden=$('storyTab2').hidden=true;
     $('storyCamera').parentElement.hidden=true;
-    $('storyShotMonitor').querySelector('.story-shot-note').textContent='บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
+    $('storyShotMonitor').querySelector('.story-shot-note').textContent=film.illustratedShots?'เริ่มจากฉาก 3D · ฉากถัดไปเป็นบทฉากดำ':'บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
   }
-  $('filmLength').textContent=`${film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
+  $('filmLength').textContent=`${film.illustratedShots?'3D '+film.illustratedShots+' ฉาก + บทฉากดำ':film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
   $('filmSynopsis').textContent=film.synopsis || film.subtitle;
   const restore=storyElement('button',null,'แสดงเมนู');restore.id='storyRestore';restore.type='button';restore.onclick=()=>hideUI(false);document.body.append(restore);
   for(let i=0;i<4;i++){

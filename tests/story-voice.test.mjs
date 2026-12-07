@@ -97,12 +97,12 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   const scripts=vm.runInContext('DRAMA_PREVIEW_EPISODES.map(storyVoiceScript)',context);
   assert.equal(scripts.length,12);
   const cues=scripts.flatMap(s=>s.lines);
-  assert.equal(cues.length,134);
+  assert.equal(cues.length,111);
   const shorts=cues.filter(c=>/ธีร(?!วัฒน์)/u.test(c.text));
-  assert.equal(shorts.length,8);
+  assert.equal(shorts.length,5);
   for(const c of shorts)assert.equal(c.speechText,c.text.replace(/ธีร(?!วัฒน์)/gu,'ทีระ'));
   const full=cues.filter(c=>c.text.includes('ธีรวัฒน์'));
-  assert.equal(full.length,4);
+  assert.equal(full.length,1);
   for(const c of full)assert.equal(c.speechText,c.text.replace(/ธีรวัฒน์/gu,'ทีระวัด'));
   assert.equal(vm.runInContext("storySpeechText('ธีร',STORY_FILM.id)",context),'ธีร');
   // Match the current Studio SDK's allowlist and ordering rules, even when
@@ -123,12 +123,12 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   assert.notEqual(lada.direction,mala.direction);assert.notEqual(lada.mixGain,mala.mixGain);
   const denial=pilot.lines.find(c=>c.actor==='ธีรวัฒน์');
   assert.equal(denial.delivery,'firm');assert.match(denial.direction,/สุภาพ/);
-  const whisper=pilot.lines.find(c=>c.text.includes('กลิ่นไฟ'));
+  const whisper=pilot.lines.find(c=>c.text.includes('พี่ขึ้นมาจากน้ำ'));
   assert.equal(whisper.delivery,'tender');assert.match(whisper.direction,/กระซิบ/);
   const archive=cues.find(c=>c.name==='เสียงในคลิป (ธีรวัฒน์)');
   assert.equal(archive.actor,'ธีรวัฒน์');assert.equal(archive.channel,'archive');
-  const tape=cues.find(c=>c.name==='เสียงแม่ (จากเทป)');
-  const present=cues.find(c=>c.name==='แม่');
-  assert.equal(tape.actor,present.actor);assert.equal(tape.voice,present.voice);
-  assert.equal(tape.channel,'archive');assert.equal(present.channel,'room');
+  const clip=cues.find(c=>c.name==='เสียงมาลา (จากคลิป)');
+  const present=cues.find(c=>c.name==='มาลา');
+  assert.equal(clip.actor,present.actor);assert.equal(clip.voice,present.voice);
+  assert.equal(clip.channel,'archive');assert.equal(present.channel,'room');
 });
