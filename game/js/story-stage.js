@@ -775,7 +775,9 @@ function drawStoryWheelRut(mesh,floors) {
     // Opaque silt water sits near the axle, while the bed remains 32 cm below the road.
     const waterZ=bank?.044:road,w=width*.64;
     const surface=[point(bend-w,waterZ),point(bend+w,waterZ)];
-    if(previousWater)mesh.quad(previousWater[0],previousWater[1],surface[1],surface[0],'#657571');
+    // Cool silt-water albedo compensates for the warm direct light in both renderers.
+    // Keep the water distinct from the banks without changing its depth or footprint.
+    if(previousWater)mesh.quad(previousWater[0],previousWater[1],surface[1],surface[0],'#627a7e');
     previousWater=surface;
     previous=row;
   }

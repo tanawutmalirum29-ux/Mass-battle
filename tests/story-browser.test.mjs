@@ -504,18 +504,24 @@ test('the shelf never paints over the bowl during either tapping shot in Canvas'
 
 test('the Canvas axle insert shows silt water between the wheel and raised mud banks',{timeout:35000},async t=>{
   const page=await open(t,{noGL:true,viewport:{width:360,height:640}});
-  const result=await page.evaluate(()=>{
-    seekStoryFilm(28.24);
+  const report=await page.evaluate(()=>{
     const out=document.createElement('canvas');out.width=360;out.height=640;
     const g=out.getContext('2d');
-    drawStorySoftware(g,storyPlayer.frame,360,640);
     const sample=(x,y)=>Array.from(g.getImageData(x,y,1,1).data);
-    return {shot:storyPlayer.frame.shot.number,water:[sample(48,407),sample(87,375),sample(131,378)],bank:sample(110,356)};
+    // Cover the insert rather than only its midpoint, then seek back.
+    return [27.6,27.9,28.24,28.55,28.8,28.24].map(time=>{
+      seekStoryFilm(time);
+      drawStorySoftware(g,storyPlayer.frame,360,640);
+      return {time,shot:storyPlayer.frame.shot.number,water:[sample(48,407),sample(87,375),sample(131,378)],bank:sample(110,356)};
+    });
   });
-  assert.equal(result.shot,4);
-  for(const [r,g,b] of result.water)
-    assert.ok(g>r+8&&b>r+6,'the continuous wet surface must not show an overdrawn mud wedge');
-  assert.ok(result.bank[0]>result.bank[2]+30,'the nearby raised bank remains warm mud');
+  for(const result of report){
+    assert.equal(result.shot,4);
+    for(const [r,g,b] of result.water)
+      assert.ok(g>r+8&&b>r+6,`the continuous wet surface must not show an overdrawn mud wedge or lose its cool tint at ${result.time}s: rgb(${r},${g},${b})`);
+    assert.ok(result.bank[0]>result.bank[2]+30,`the nearby raised bank remains warm mud at ${result.time}s`);
+  }
+  assert.deepEqual(report[2],report[5],'seeking back to the same frame preserves the wet surface and bank');
 });
 
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
