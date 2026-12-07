@@ -98,6 +98,13 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   assert.equal(scripts.length,12);
   const cues=scripts.flatMap(s=>s.lines);
   assert.equal(cues.length,134);
+  const shorts=cues.filter(c=>/ธีร(?!วัฒน์)/u.test(c.text));
+  assert.equal(shorts.length,8);
+  for(const c of shorts)assert.equal(c.speechText,c.text.replace(/ธีร(?!วัฒน์)/gu,'ทีระ'));
+  const full=cues.filter(c=>c.text.includes('ธีรวัฒน์'));
+  assert.equal(full.length,4);
+  for(const c of full)assert.equal(c.speechText,c.text.replace(/ธีรวัฒน์/gu,'ทีระวัด'));
+  assert.equal(vm.runInContext("storySpeechText('ธีร',STORY_FILM.id)",context),'ธีร');
   // Match the current Studio SDK's allowlist and ordering rules, even when
   // a director preset is richer than the host's supported synthesis moods.
   const studioMoods=['neutral','warm','question','urgent','firm','concern','relief','sorrow','tender','wonder'];
