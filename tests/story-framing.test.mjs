@@ -46,7 +46,7 @@ function rayHitsCrown(eye,target,crown) {
   return last>0&&first<1;
 }
 
-test('the family two-shot holds both faces, gestures and feet above the captions',()=>{
+test('the opening family view frames both actors and the axle insert keeps the hub above captions',()=>{
   for(let tick=0;tick<120;tick++){
     const frame=api.filmFrameAt(23+tick/10);
     const child=frame.actors.find(a=>a.id==='child'),mother=frame.actors.find(a=>a.id==='mother');
@@ -55,10 +55,14 @@ test('the family two-shot holds both faces, gestures and feet above the captions
     assert.ok(Math.cos(child.heading-towards)>.98,'Mali faces her mother from the cart');
     const hubZ=frame.cart.z+.59-frame.cart.sink;
     assert.ok(hubZ<.1,'the stuck hub is down at road level');
-    const hub=project([frame.cart.x-1.40,frame.cart.y+1.15,hubZ],frame.camera,16/9);
-    assert.ok(hub.x>.1&&hub.x<.9&&hub.y>.15&&hub.y<.79,'the axle clears the caption');
-    for(const actor of frame.actors.filter(a=>a.id==='mother'||a.id==='child')){
-      for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
+    if(frame.time>=27.44&&frame.time<28.99){
+      for(const aspect of [16/9,1,9/16]){
+        const hub=project([frame.cart.x-1.40,frame.cart.y+1.15,hubZ],frame.camera,aspect);
+        assert.ok(hub.depth>.12&&hub.x>.1&&hub.x<.9&&hub.y>.15&&hub.y<.79,'the axle clears the caption at '+frame.time);
+      }
+    }
+    if(frame.time<24.08){
+      for(const actor of [mother,child])for(const mark of landmarks(frame,actor))for(const aspect of [16/9,1,9/16]){
         const p=project(mark.p,frame.camera,aspect);
         assert.ok(p.depth>.12&&p.x>.08&&p.x<.92&&p.y>.10&&p.y<.80,
           `${actor.id} ${mark.name} at ${frame.time} must stay visible at ${aspect}`);
@@ -485,5 +489,27 @@ test('Rin reports visibly and turns to point out the road without a listener mas
       assert.ok(mark.depth>.12&&mark.x>.12&&mark.x<.86&&mark.y>.13&&mark.y<.76,`Rin framing at ${t} ratio ${a}: ${JSON.stringify(mark)}`);
     }
     assert.equal(f.subtitle?.speaker,'scout');
+  }
+});
+
+test('the stuck cart gives each speaker a clear face and shows the flooded axle between replies',()=>{
+  for(const [id,times] of [['child',[24.11,25.0,26.85]],['mother',[29.09,31.6,34.5]]]){
+    for(const t of times){
+      const f=api.filmFrameAt(t),a=f.actors.find(x=>x.id===id),head=landmarks(f,a).find(x=>x.name==='head').p;
+      const pose=api.storyActorPose(a,t),facing=a.heading+pose.headYaw;
+      const dx=f.camera.eye[0]-a.x,dy=f.camera.eye[1]-a.y;
+      assert.ok((dx*Math.cos(facing)+dy*Math.sin(facing))/Math.hypot(dx,dy)>.55,id+' face at '+t);
+      assert.equal(f.subtitle?.speaker,id);
+      for(const aspect of [16/9,9/16]){
+        const q=project(head,f.camera,aspect);
+        assert.ok(q.depth>.2&&q.x>.1&&q.x<.9&&q.y>.11&&q.y<.80,JSON.stringify({id,t,aspect,q}));
+      }
+    }
+  }
+  const r=api.filmFrameAt(28.15),mark=[r.cart.x-1.2,r.cart.y+1.15,.59-r.cart.sink];
+  assert.ok(mark[2]<.065);
+  for(const aspect of [16/9,9/16]){
+    const q=project(mark,r.camera,aspect);
+    assert.ok(q.depth>.4&&q.x>.12&&q.x<.88&&q.y>.15&&q.y<.72,JSON.stringify(q));
   }
 });

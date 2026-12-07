@@ -538,8 +538,12 @@ const FILM_SHOTS = [
   {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.85,1.90],target:[-22.52,-3.60,1.12],endTarget:[-22.60,-4.05,1.12],fov:48,endFov:44,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
   {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
     insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
-  {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.2,-57.4,2.5],target:[-.79,-61.82,.81],endTarget:[-1.05,-61.7,.8],fov:41,endFov:42,
-    insert:{start:29,end:35,eye:[-3.6,-57.7,2.4],endEye:[-3.3,-58.1,2.3],target:[-.9,-61.7,1.0],endTarget:[-.9,-61.7,.9],fov:54},label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
+  {start:23,end:35,eye:[-4.75,-56.90,2.65],endEye:[-4.42,-57.22,2.51],target:[-.79,-61.82,.81],fov:42,
+    finishOn:{start:24.09,end:27.45,eye:[-2.83,-59.43,1.06],target:[-1.22,-61.85,.33]},
+    insert:[
+      {start:24.08,end:27.44,eye:[-1.53,-61.63,2.06],endEye:[-1.46,-61.56,2.02],target:[.06,-61.28,1.79],endTarget:[.06,-61.31,1.78],fov:40},
+      {start:28.99,end:35,eye:[-.05,-59.43,1.80],endEye:[-.14,-59.60,1.73],target:[-1.91,-61.93,1.46],endTarget:[-1.96,-61.95,1.49],fov:42}
+    ],label:'สองแม่ลูก · มะลิถาม สายมองล้อที่จมก่อนตอบ'},
   {start:35,end:40,location:'พระราชวัง',eye:[-2.83,25.67,1.91],endEye:[-2.53,25.60,1.79],target:[-.04,24.1,1.47],fov:43,
     insert:{start:35,end:35.86,eye:[-4.5,28,2.8],target:[.5,26,1.35],fov:54},
     finishOn:{start:38.17,end:39.05,eye:[-2.61,22.49,1.79],target:[-.08,24.0,1.47]},foregroundCast:['scout','king','commander'],label:'รินรายงานหน้าท้องพระโรง'},
@@ -767,7 +771,8 @@ function filmFrameAt(value) {
     const move=filmPhase(time,shot.finishOn.start,shot.finishOn.end);
     eye=filmVector(eye,shot.finishOn.eye,move);target=filmVector(target,shot.finishOn.target,move);
   }
-  const insert=shot.insert && time>=shot.insert.start && time<shot.insert.end ? shot.insert : null;
+  const inserts=Array.isArray(shot.insert)?shot.insert:shot.insert?[shot.insert]:[];
+  const insert=inserts.find(cut=>time>=cut.start&&time<cut.end);
   if(insert){
     const q=filmEase(filmClamp((time-insert.start)/(insert.end-insert.start),0,1));
     eye=filmVector(insert.eye,insert.endEye||insert.eye,q);target=filmVector(insert.target,insert.endTarget||insert.target,q);

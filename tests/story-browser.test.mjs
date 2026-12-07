@@ -217,7 +217,7 @@ test('shot notes follow the visible cast, camera and current gestures without li
   const page=await open(t,{sdk:true});
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
-    const mother=at(26),palaceWide=at(35.5),palace=at(37),king=at(41.1),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
+    const mother=at(23.5),palaceWide=at(35.5),palace=at(37),king=at(41.1),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
     seekStoryFilm(37);storyPlayer.camera='follow';storyPlayer.actor='king';
     storyPlayer.cues=[{actor:'king',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
