@@ -133,9 +133,31 @@ test('shot eight lowers the background mesh cost without culling the cast or dow
     }
   }
   assert.equal(api.filmFrameAt(49.249).camera.foregroundCast,undefined);
-  assert.equal(api.filmFrameAt(54).camera.foregroundCast,undefined);
+  assert.equal(api.filmFrameAt(61).camera.foregroundCast,undefined);
 });
 
+test('the kitchen handoff keeps its foreground in full detail in both orientations without culling background walkers',()=>{
+  const focus=['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'];
+  for(let i=0;i<70;i++){
+    const frame=api.filmFrameAt(54+i*.1),camera=frame.camera;
+    assert.equal(frame.shot.number,9);assert.deepEqual(Array.from(camera.foregroundCast),focus);
+    for(const aspect of [16/9,9/16]){
+      const fov=aspect<1?Math.min(102,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*1.35/aspect)*180/Math.PI):camera.fov;
+      const vp=api.storyStageMultiply(api.storyStagePerspective(aspect,fov),api.storyStageLookAt(camera.eye,camera.target));
+      const before=context.storyVisibleActors(frame.actors,vp,900*aspect,900,fov);
+      const after=context.storyVisibleActors(frame.actors,vp,900*aspect,900,fov,camera.foregroundCast);
+      assert.deepEqual(Array.from(after,a=>a.id),Array.from(before,a=>a.id));
+      for(const a of after){
+        if(focus.includes(a.id))assert.equal(a.detail,before.find(b=>b.id===a.id).detail);
+        else assert.equal(a.detail,0);
+      }
+      assert.equal(after.find(a=>a.id==='store-guard').detail,1);
+      assert.equal(after.find(a=>a.id==='market-cook').detail,1);
+      assert.ok(after.filter(a=>a.detail===1).length<before.filter(a=>a.detail===1).length);
+    }
+  }
+});
+ 
 test('the flooded cart road has a continuous muddy shoulder and a deeper bed below the axle',()=>{
   const local=new api.StoryMesh(),wet=[];
   context.drawStoryWheelRut(local,wet);
