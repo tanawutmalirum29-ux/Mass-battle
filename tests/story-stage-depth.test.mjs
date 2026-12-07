@@ -179,3 +179,29 @@ test('the apothecary awning and ward wall leave a wide unobstructed cross street
   for(let i=0;i<m.data.length;i+=9)
     assert.ok(m.data[i+1]>=15.25,'the pharmacy model and porch never enter the carriage road');
 });
+
+test('two distinctive courtyard clusters stay off the cross streets and apart from all named routes',()=>{
+  const yards=vm.runInContext('STORY_HOME_YARDS',context);
+  assert.equal(new Set(Array.from(yards,y=>y.kind)).size,2);
+  for(const y of yards){
+    assert.ok((y.y-y.halfY)>14.85||(y.y+y.halfY)<9.15);
+    assert.ok((y.y-y.halfY)>-10.20||(y.y+y.halfY)<-15.80);
+    assert.ok(Math.abs(y.x)-y.halfX>30);
+  }
+  let closest=Infinity;
+  for(let t=0;t<context.STORY_FILM.duration;t+=.40){
+    const f=api.filmFrameAt(t);
+    for(const a of f.actors)for(const y of yards){
+      if(a.visible===false)continue;
+      closest=Math.min(closest,Math.hypot(Math.max(0,Math.abs(a.x-y.x)-y.halfX),
+        Math.max(0,Math.abs(a.y-y.y)-y.halfY)));
+    }
+  }
+  assert.ok(closest>.45,'yard decoration must not occupy a walking route');
+});
+
+test('the tree beyond the pharmacy no longer grows in the cross street',()=>{
+  const trees=vm.runInContext('STORY_NEAR_TREES',context);
+  const row=trees.find(([x,y])=>x>32&&x<41&&y>9&&y<20);
+  assert.ok(row&&row[1]-.45>14.85,'the complete trunk clears the edge of the paved street');
+});
