@@ -1421,7 +1421,7 @@ function createStoryStage() {
         if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamicMesh,frame);drawDramaEvidenceLedger(dynamicMesh,frame);}
+        if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamicMesh,frame);drawDramaEvidenceLedger(dynamicMesh,frame);drawDramaArchiveNoticeProps(dynamicMesh,frame);}
         if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamicMesh,frame);
@@ -1474,6 +1474,7 @@ function storyDramaSetBuilder(id){
   if(id==='drama-records-hall')return buildDramaRecordsHall;
   if(id==='drama-perfume-archive')return buildDramaPerfumeArchive;
   if(id==='drama-flower-shop')return buildDramaFlowerShop;
+  if(id==='drama-lift-hall')return buildDramaLiftHall;
   if(id==='drama-company-stairs')return buildDramaCompanyStairs;
   if(id==='drama-private-hall')return buildDramaPrivateHall;
   if(id==='drama-greenhouse')return buildDramaGreenhouse;
@@ -1527,7 +1528,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamic,frame);drawDramaEvidenceLedger(dynamic,frame);}
+  if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamic,frame);drawDramaEvidenceLedger(dynamic,frame);drawDramaArchiveNoticeProps(dynamic,frame);}
   if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamic,frame);

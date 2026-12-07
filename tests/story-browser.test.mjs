@@ -604,8 +604,8 @@ test('offline mobile build plays the market in both renderers and records later 
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
     assert.equal(result.episodeCount,12);
     assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
-    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03','still-alive-ep04','still-alive-ep05','still-alive-ep06','still-alive-ep07','still-alive-ep08']);
-    assert.deepEqual(result.dramaIDs,Array.from({length:4},(_,i)=>'still-alive-ep'+String(i+9).padStart(2,'0')));
+    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03','still-alive-ep04','still-alive-ep05','still-alive-ep06','still-alive-ep07','still-alive-ep08','still-alive-ep09']);
+    assert.deepEqual(result.dramaIDs,Array.from({length:3},(_,i)=>'still-alive-ep'+String(i+10).padStart(2,'0')));
     assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
     assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
     assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
@@ -839,8 +839,10 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       const clipEpisode=storyPlayer.film.shots.map(s=>{seekStoryFilm(s.start+.28);return storyPlayer.frame.setId;});
       seekStoryFilm(7.55);
       const quotedScene={set:storyPlayer.frame.setId,voice:storyPlayer.frame.actors.find(a=>a.speaking)?.id};
+      selectWorkspace('still-alive-ep09');
+      const witnessEpisode=storyPlayer.film.shots.map(s=>{seekStoryFilm(s.start+.32);return storyPlayer.frame.setId;});
       selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
-      return {first,tail,river,bay,home,finale,estate,staged,cue,who,nextEpisode,memoryEpisode,governanceEpisode,clipEpisode,quotedScene,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
+      return {first,tail,river,bay,home,finale,estate,staged,cue,who,nextEpisode,memoryEpisode,governanceEpisode,clipEpisode,quotedScene,witnessEpisode,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
     });
     assert.equal(report.first.shot,1);assert.equal(report.first.set,'drama-funeral');
     assert.equal(report.first.board,false);assert.ok(report.first.pixel>70);assert.equal(report.first.mode,noGL);
@@ -859,6 +861,7 @@ test('Still Alive opens a real memorial scene in both renderers before returning
     assert.deepEqual(report.governanceEpisode,['drama-inheritance-office','drama-office-hall','drama-perfume-archive','drama-company-stairs']);
     assert.deepEqual(report.clipEpisode,['drama-bangkok-cafe','drama-flower-shop','drama-perfume-archive','drama-office','drama-family-house']);
     assert.deepEqual(report.quotedScene,{set:'drama-funeral',voice:'teera'});
+    assert.deepEqual(report.witnessEpisode,['drama-inheritance-office','drama-perfume-archive','drama-lift-hall','drama-office-parking','drama-greenhouse']);
     assert.deepEqual(report.finale,{board:false,set:'drama-office'});
     assert.deepEqual(report.river,{board:false,set:'drama-river-bank'});
     assert.deepEqual(report.bay,{board:false,set:'drama-emergency'});
