@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-props','story-film','story-stage'])
+for(const file of ['story-gait','story-props','story-film','story-stage','story-heads','story-villagers','story-actors'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const api=vm.runInContext('({StoryMesh,buildStorySet,storyStageFloorPieces,filmFrameAt,storyStageNear,storyStagePerspective,storyStageLookAt,storyStageMultiply})',context);
 const mesh=new api.StoryMesh(),floors=api.buildStorySet(mesh);
@@ -284,5 +284,27 @@ test('the added camp canvas and ordinary stores stay on the grass away from scri
         assert.ok(d>.55,'no character walks into a new scenic object: '+a.id+' at '+frame.time);
       }
     }
+  }
+});
+
+test('aerial opener reduces tiny cast geometry without dropping people or affecting close shots',()=>{
+  for(const [w,h] of [[960,540],[540,960]])for(const time of [0,.5,1.5,2.5,3.5,4.9,5,7,14]){
+    const frame=api.filmFrameAt(time),cam=frame.camera,raw=cam.fov;
+    const fov=w<h?Math.min(102,2*Math.atan(Math.tan(raw*Math.PI/360)*1.35/(w/h))*180/Math.PI):raw;
+    const vp=api.storyStageMultiply(api.storyStagePerspective(w/h,fov,api.storyStageNear(cam)),api.storyStageLookAt(cam.eye,cam.target));
+    const baseline=context.storyVisibleActors(frame.actors,vp,w,h,fov,cam.foregroundCast);
+    const revised=context.storyVisibleActors(frame.actors,vp,w,h,fov,cam.foregroundCast,cam.distantCast);
+    assert.deepEqual(revised.map(a=>[a.id,a.x,a.y,a.heading,a.action]),baseline.map(a=>[a.id,a.x,a.y,a.heading,a.action]));
+    if(time>=5){
+      assert.equal(cam.distantCast,undefined);
+      assert.deepEqual(revised,baseline);
+      continue;
+    }
+    assert.ok(revised.length>20);
+    assert.equal(revised.filter(a=>a.distantSilhouette).length,revised.length,'no silhouette should pop during the authored aerial sweep');
+    const source=new api.StoryMesh(),lighter=new api.StoryMesh();
+    context.drawStoryActors(source,baseline,time,frame.actors);context.drawStoryActors(lighter,revised,time,frame.actors);
+    assert.ok(lighter.data.length>0&&lighter.data.length<source.data.length*.35,'tiny cast stays visible with at least 65 percent less mesh');
+    assert.ok(lighter.data.every(Number.isFinite));
   }
 });

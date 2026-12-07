@@ -1320,7 +1320,7 @@ function storyStageMultiply(a,b) {
 
 // Use the size of the on-screen performer in both renderers. A conservative
 // sphere also covers a raised hand or the cloth at the tip of the scout's flag.
-function storyVisibleActors(cast,viewProjection,width,height,fov,foregroundCast){
+function storyVisibleActors(cast,viewProjection,width,height,fov,foregroundCast,distantCast=false){
   const visible=[],p=viewProjection,halfH=Math.tan(fov*Math.PI/360);
   const sidePlane=Math.hypot(1,height/(width*halfH)),topPlane=Math.hypot(1,1/halfH);
   for(const actor of cast){
@@ -1340,7 +1340,11 @@ function storyVisibleActors(cast,viewProjection,width,height,fov,foregroundCast)
     // the same; free/follow cameras do not carry the scripted cast list.
     const crowd=actor.featured===false||(!actor.featured&&/^(guard-|enemy-|rank-)/.test(actor.id||''))||
       !!(foregroundCast&&!foregroundCast.includes(actor.id));
-    visible.push({...actor,screenHeight,detail:actor.detail??(crowd?0:1)});
+    // The authored aerial establishing shot can use a moving colour
+    // silhouette for tiny people. A close or operator-controlled view
+    // still uses the usual rigs; screen fraction is resolution independent.
+    const silhouette=distantCast&&screenHeight<height*.041;
+    visible.push({...actor,screenHeight,detail:actor.detail??(crowd?0:1),...(silhouette?{distantSilhouette:true}:{})});
   }
   return visible;
 }
@@ -1484,7 +1488,7 @@ function createStoryStage() {
       const actorKey=JSON.stringify(frame.actors||[]);
       const meshKey=[frame.setId,frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
         JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
-      const cameraKey=[...eye,...target,fov,...(frame.camera.foregroundCast||[])].join('|');
+      const cameraKey=[...eye,...target,fov,frame.camera.distantCast,...(frame.camera.foregroundCast||[])].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
         dynamicMesh.clear();
@@ -1502,7 +1506,7 @@ function createStoryStage() {
         if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
-          const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast);
+          const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast,frame.camera.distantCast);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
         }
         if(dynamicData.length<dynamicMesh.data.length)dynamicData=new Float32Array(Math.ceil(dynamicMesh.data.length/65536)*65536);
@@ -1614,7 +1618,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
-    const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast);
+    const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast,frame.camera.distantCast);
     drawStoryActors(dynamic,visible,frame.time||0,cast);
   }
   const triangles=[];
