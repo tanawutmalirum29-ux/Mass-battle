@@ -573,8 +573,8 @@ function drawStoryWheelRut(mesh,floors) {
   const x=FILM_CART_STOP[0]-1.20,y=FILM_CART_STOP[1]+1.15;
   const road=.025,halfWidth=.78;
   floors.push({x0:x-halfWidth,x1:x+halfWidth,y0:y-1.68,y1:y+2.0,z:road,opening:true});
-  const rows=[[-1.68,0,0],[-1.29,.36,.08],[-.62,.50,.14],[.10,.54,.13],
-    [.88,.47,.10],[1.56,.27,.06],[2.0,0,0]];
+  const rows=[[-1.68,0,0],[-1.29,.40,.11],[-.62,.56,.19],[.10,.60,.18],
+    [.88,.52,.14],[1.56,.32,.08],[2.0,0,0]];
   let previous;
   for(const [along,width,bank] of rows){
     const point=(side,height)=>[x+side,y+along,height],bend=.055*Math.sin(along*3)*width;
@@ -583,7 +583,7 @@ function drawStoryWheelRut(mesh,floors) {
       point(bend-width*.54,water),point(bend+width*.49,water),point(bend+width*.92,road+bank*.73),
       point(bend+width*1.21,road),point(halfWidth,road)];
     if(previous){
-      const colours=['#b6a88b','#a28b69','#785f45','#605f52','#80694c','#a88d69','#b6a88b'];
+      const colours=['#b0a183','#8e7653','#5c4733','#463a2c','#5f4d37','#8a7354','#b0a183'];
       for(let i=0;i<colours.length;i++)mesh.quad(previous[i],previous[i+1],row[i+1],row[i],colours[i]);
     }
     previous=row;

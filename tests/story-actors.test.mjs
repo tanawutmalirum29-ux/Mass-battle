@@ -290,7 +290,8 @@ test('a speaking cue, its listener and an ellipsis have separate, seekable perfo
   for(const [id,time] of [['king',26],['child',14.5],['child',5]]){
     assert.equal(poseAt(id,time).expression.jaw,0,'an authored talk gesture between lines keeps the mouth at rest');
   }
-  const child=poseAt('child',25.2),mother=poseAt('mother',25.2);
+  // Before Sai bends to check the axle, the exchange keeps both faces engaged.
+  const child=poseAt('child',24.3),mother=poseAt('mother',24.3);
   assert.ok(child.headPitch<0&&mother.headPitch>0,'the child looks up while the adult looks down');
   assert.ok(child.expression.innerBrow>0&&mother.expression.innerBrow>0);
   assert.ok(child.expression.gesture>0&&mother.expression.gesture===0);
@@ -304,7 +305,11 @@ test('a speaking cue, its listener and an ellipsis have separate, seekable perfo
     assert.ok(poseAt('woundedEnemy',t).expression.jaw>.25);
     assert.equal(poseAt('medic',t).expression.jaw,0);
   }
-  assert.deepEqual(poseAt('child',25.2),child);
+  assert.deepEqual(poseAt('child',24.3),child);
+  const inspection=film.seek(25.2).actors.find(a=>a.id==='mother');
+  assert.equal(inspection.action,'inspect','Sai checks the stuck wheel during the question');
+  assert.equal(storyActorPose(inspection,25.2).expression.jaw,0,'the listener does not speak over Mali');
+  assert.equal(film.seek(30.5).actors.find(a=>a.id==='mother').action,'talk','Sai stands and answers after checking the wheel');
   assert.ok(poseAt('mother',329).expression.smile>0,'the final reassurance reaches the face');
 });
 

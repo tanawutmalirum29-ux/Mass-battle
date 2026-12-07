@@ -102,12 +102,15 @@ function parseStoryVoicePack(pack,story) {
 
 class StoryVoiceTrack {
   constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;}
+  get enabled(){return this._enabled;}
+  set enabled(value){this._enabled=Boolean(value);this.syncFilmSpeech();}
+  syncFilmSpeech(){filmFitSpeech(this._enabled&&this.pack?.episodeId===STORY_FILM.id?this.pack.clips:null);}
   stop(){
     if(this.source){try{this.source.stop();}catch{}try{this.source.disconnect();}catch{}}
     try{this.gain?.disconnect();}catch{}
     this.source=null;this.gain=null;this.activeKey=null;this.anchor=null;
   }
-  clear(){this.loading++;this.stop();this.pack=null;}
+  clear(){this.loading++;this.stop();this.pack=null;this.syncFilmSpeech();}
   async load(file,story){
     if(!file||file.size>36*1024*1024)throw Error('ชุดเสียงต้องมีขนาดไม่เกิน 36 MiB');
     const request=++this.loading;

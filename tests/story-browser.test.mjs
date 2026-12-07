@@ -233,8 +233,11 @@ test('shot notes follow the visible cast, camera and current gestures without li
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
   assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
-  assert.match(report.palace.cast,/ริน/);assert.doesNotMatch(report.palace.cast,/ราชาอัคริน|พิม|มะลิ/);
-  assert.ok(report.palace.visibleIds.includes('scout')&&!report.palace.visibleIds.includes('king'));
+  // The palace two-shot keeps Rin and the king visibly in the same frame.
+  assert.match(report.palace.cast,/ริน/);assert.match(report.palace.cast,/ราชาอัคริน/);
+  assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
+  assert.ok(report.palace.visibleIds.includes('scout')&&report.palace.visibleIds.includes('king'));
+  assert.ok(!report.palace.visibleIds.includes('medic')&&!report.palace.visibleIds.includes('child'));
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
   assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
   assert.match(report.treatment.activity,/คุกเข่ารักษาคนเจ็บ/);

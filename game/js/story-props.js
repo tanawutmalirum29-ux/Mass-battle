@@ -234,7 +234,7 @@ function filmStagePerformance(time,actors,cart,winch){
   const strain=filmContactWeight(time,136.4,145.8,.85);
   const cartMark=(long,side,height)=>filmActorMark({x:cart.x,y:cart.y,z:cart.z,heading:cart.rotation},long,side,height);
   const wheel=cartMark(1.15,1.39,.59-cart.sink);
-  for(const [start,end] of [[26.6,33.8],[120.3,130.4]]){
+  for(const [start,end] of [[24.8,29],[120.3,130.4]]){
     const weight=filmContactWeight(time,start,end);
     if(weight){
       cast.mother.effort={crouch:.54*weight,lean:.20*weight};

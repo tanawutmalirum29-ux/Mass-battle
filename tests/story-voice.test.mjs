@@ -55,3 +55,19 @@ test('speech spelling is separate from authored Thai subtitles and exact cue key
   p.lines[0].text='ล้อจมถึงเพลา ข้าเห็นเด็กอยู่บนเกวียน';assert.throws(()=>parse(p,story),'obsolete audio cues must be regenerated');
   assert.ok(vm.runInContext('[STORY_FILM,...PLANNED_EPISODES].every(s=>storyVoiceLines(s).every(l=>typeof l.speechText==="string"&&l.speechText.length>0))',context));
 });
+
+
+test('premiere voice timing follows PCM, restores on mute and never changes authored keys',()=>{
+  const track=new Track();
+  const p=pack();p.lines[0].pcm=Buffer.alloc(24000*2).toString('base64');
+  track.pack=parse(p,story);track.enabled=true;
+  try{
+    assert.equal(vm.runInContext('filmFrameAt(7.5).subtitle.speaker',context),lines[0].speaker);
+    assert.equal(vm.runInContext('filmFrameAt(9).subtitle',context),null);
+    assert.equal(vm.runInContext('storyVoiceLines(STORY_FILM)[0].end',context),lines[0].end);
+    track.enabled=false;
+    assert.equal(vm.runInContext('filmFrameAt(9).subtitle.speaker',context),lines[0].speaker);
+    track.enabled=true;track.clear();
+    assert.equal(vm.runInContext('filmFrameAt(9).subtitle.speaker',context),lines[0].speaker);
+  }finally{track.clear();}
+});
