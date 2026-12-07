@@ -185,7 +185,10 @@ function figureWalkingFoot(gait,phase,drag) {
     z:lift*lift*clearance,pitch:Math.min(.24,clearance/.94)*Math.sin(2*Math.PI*swing)*lift};
 }
 function figurePose(k,clip,t) {
-  const key = clip==='attack' ? figureAttackKey(k,t) : FIGURE_ATTACK_KEYS[k][0];
+  // The zombie preview stands with relaxed hands like the art sheet. Keep all
+  // moving poses and their timing separate from this idle-only silhouette.
+  const key = clip==='attack' ? figureAttackKey(k,t) :
+    (k===0&&clip==='idle' ? [.30,-.660,.090, .32,.665,.135, 0,0,.25,-.08] : FIGURE_ATTACK_KEYS[k][0]);
   const walk=clip==='walk', channel=clip==='channel', fall=clip==='fall'?t:0;
   const gait=FIGURE_GAITS[k], wave=Math.sin(TAU*t);
   const swing=walk?wave:0, transfer=walk?Math.cos(TAU*t):0, bounce=transfer*transfer;
