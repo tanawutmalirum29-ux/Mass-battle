@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
 import {chromium,webkit} from 'playwright';
 
 const css=await readFile(new URL('../game/style.css',import.meta.url),'utf8');
@@ -71,5 +72,62 @@ for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
       assert.ok(lines.slice(1).every((l,i)=>l.top>=lines[i].bottom),'speaker and dialogue/stacked marks do not overlap');
       assert.ok(bright>15,'caption survives downscaling to 240p');
     }
+  });
+}
+
+for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
+  test(name+' keeps compact film settings, capture and time skips reachable', {timeout:60000},async t=>{
+    const root=new URL('../game/',import.meta.url);
+    const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+    const server=createServer(async(req,res)=>{
+      try{
+        const file=new URL(new URL(req.url,'http://localhost').pathname.slice(1)||'index.html',root);
+        if(!file.href.startsWith(root.href))throw Error('outside game');
+        const body=await readFile(file),ext=file.pathname.match(/\.[^.]+$/)?.[0];
+        res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream'});res.end(body);
+      }catch{res.writeHead(404);res.end();}
+    });
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    t.after(()=>new Promise(r=>server.close(r)));
+    const executablePath=name==='Chromium'?process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH:process.env.PLAYWRIGHT_WEBKIT_EXECUTABLE_PATH;
+    const browser=await type.launch({headless:true,...(executablePath?{executablePath}:{})});
+    t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width:860,height:760},hasTouch:true});
+    const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
+    await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type==='webgl2'?null:get.call(this,type,...args);
+      };
+    });
+    await page.goto('http://127.0.0.1:'+server.address().port+'/');
+    await page.locator('#openLibrary').tap();
+    await page.getByRole('button',{name:/ประตูแห่งรุ่งอรุณ.*12 ตอน/}).tap();
+    await page.getByRole('button',{name:/ตอนที่ 1 · ชามใบบิ่น/}).tap();
+    await page.evaluate(async()=>{await document.fonts.ready;quality='low';low=true;});
+    for(const [width,height] of [[320,568],[420,525],[420,420],[540,540],[568,320]]){
+      await page.setViewportSize({width,height});
+      await page.locator('#storyPanelToggle').tap();
+      const picture=page.getByRole('tab',{name:'ภาพและเสียง'});
+      const ownsTabCentre=await picture.evaluate(node=>{
+        const r=node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      });
+      assert.ok(ownsTabCentre,'picture tab must not sit under playback controls at '+width+'×'+height);
+      await picture.tap();
+      const resolution=page.locator('#storyResolution');
+      await resolution.tap();
+      await resolution.selectOption('1080x1350');
+      assert.equal(await resolution.inputValue(),'1080x1350');
+      await page.locator('#storyPanelToggle').tap();
+      await page.evaluate(()=>{setResolution('1280x720');seekStoryFilm(62.4);});
+      await page.locator('#storyForwardFive').tap();
+      await page.locator('#storyBackFive').tap();
+      assert.ok(Math.abs(await page.evaluate(()=>storyPlayer.film.time)-62.4)<.001);
+    }
+    const waiting=page.waitForEvent('download');
+    await page.locator('#storySnapshot').tap();
+    assert.match((await waiting).suggestedFilename(),/shot10-62400ms\.png$/);
+    assert.deepEqual(pageErrors,[]);
   });
 }
