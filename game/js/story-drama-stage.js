@@ -1222,9 +1222,17 @@ function drawDramaDressingProps(mesh,frame){
   const [x,y,z]=obj.point,f=obj.open||0,c='#675248';
   mesh.box(x,y,z,.33,.24,.028,c);
   mesh.box(x,y,z+.030,.254,.172,.006,'#c7d1bb');
-  // An abstract portrait, not an image or identity evidence.
-  mesh.box(x,y-.023,z+.038,.071,.094,.004,'#605b61');
-  mesh.box(x,y+.046,z+.038,.042,.043,.004,'#b8a689');
+  if(obj.gift){
+    // The ring is a keepsake, not a clue to identity.
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6,b=(k+1)*Math.PI/6;
+      mesh.cylinder([x+.039*Math.cos(a),y+.039*Math.sin(a),z+.042],
+        [x+.039*Math.cos(b),y+.039*Math.sin(b),z+.042],.007,'#c2ab75',4);
+    }
+  }else{
+    mesh.box(x,y-.023,z+.038,.071,.094,.004,'#605b61');
+    mesh.box(x,y+.046,z+.038,.042,.043,.004,'#b8a689');
+  }
   const r=.24,a=f*1.17,edge=[y+.12-r*Math.cos(a),z+.043+r*Math.sin(a)];
   mesh.quad([x-.165,y+.12,z+.043],[x+.165,y+.12,z+.043],[x+.165,...edge],[x-.165,...edge],c);
   const [u,v,w]=frame.props.find(h=>h.id==='dressing-documents').point;
@@ -1347,6 +1355,13 @@ function drawDramaArchiveNoticeProps(mesh,frame){
           mesh.box(x+.091,y+.060-i*.037,z+.047,.055,.007,.003,'#b3a68d');
         }
       }
+    }else if(p.id==='drama-garden-ring'){
+      const [x,y,z]=p.point;
+      for(let k=0;k<10;k++){
+        const a=k*Math.PI/5,b=(k+1)*Math.PI/5;
+        mesh.cylinder([x+.038*Math.cos(a),y+.038*Math.sin(a),z],
+          [x+.038*Math.cos(b),y+.038*Math.sin(b),z],.006,'#c1a875',4);
+      }
     }else if(p.id==='drama-device'){
       const [x,y,z]=p.point;
       if(p.flat){
@@ -1428,4 +1443,28 @@ function buildDramaLiftHall(mesh){
   for(const x of [-.105,0,.105])mesh.box(x,-4.872,2.96,.054,.016,.034,'#c3d0a9');
   mesh.box(1.66,-4.92,1.11,.14,.07,.31,'#748989');
   mesh.box(1.655,-4.876,1.269,.065,.014,.036,'#bec69e');
+}
+
+function buildDramaRearGarden(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,2,-.11,12.5,12.2,.11,'#7c8b6f');
+  b(0,2,-.003,4.86,9.24,.008,'#a5a290');
+  b(0,7.14,.004,12.4,.22,.69,'#8e9280');
+  b(0,7.08,.69,12.4,.21,.075,'#aeb0a0');
+  b(0,2.38,.772,1.54,.75,.052,'#8d7964');
+  for(const x of [-.62,.62])for(const y of [2.09,2.67])b(x,y,.011,.081,.095,.754,'#6b645a');
+  for(const x of [-4.75,4.75])for(const y of [-1.35,1.25,4.18,6.43]){
+    b(x,y,.004,2.21,1.35,.275,'#887960');
+    for(let j=0;j<3;j++){
+      const u=x-.66+j*.61,v=y+.16*(j%2);
+      mesh.ellipsoid(u,v,.57,.29,.36,.42,j%2?'#77916a':'#637e60',7);
+      mesh.ellipsoid(u+.16,v+.035,.73,.15,.19,.25,'#879b73',6);
+    }
+  }
+  for(const x of [-4.16,4.13]){
+    mesh.cylinder([x,6.78,.15],[x,6.72,2.3],.075,'#6c7470',5);
+    b(x,6.73,2.23,.29,.27,.228,'#d5be94');
+    b(x,6.73,2.46,.37,.34,.038,'#78817c');
+  }
+  buildDramaBangkokSkyline(mesh,57,true);
 }
