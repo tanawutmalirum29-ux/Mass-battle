@@ -275,3 +275,30 @@ test('Tham grips the winch while speaking but waits without turning the drum',()
   assert.equal(later.y,-22);
   assert.equal(later.contacts?.[0],undefined);
 });
+
+test('the palace response insert keeps Saran and Rin visible until they leave together',()=>{
+  const before=api.filmFrameAt(40);
+  assert.equal(before.shot.number,6);
+  assert.deepEqual(Array.from(before.camera.eye),[4,20,3.6]);
+  for(let i=0;i<77;i++){
+    const frame=api.filmFrameAt(42.15+i*.05);
+    assert.equal(frame.shot.number,6);
+    assert.equal(frame.subtitle?.speaker,'king');
+    assert.equal(frame.subtitle?.start,40);
+    assert.equal(frame.subtitle?.end,46);
+    for(const id of ['commander','scout']){
+      const listener=frame.actors.find(a=>a.id===id);
+      const other=frame.actors.find(a=>a.id===(id==='scout'?'commander':'scout'));
+      const head=landmarks(frame,listener).find(m=>m.name==='head').p;
+      assert.equal(rayHitsActor(frame.camera.eye,head,other),false);
+      for(const aspect of [16/9,9/16]){
+        const mark=project(head,frame.camera,aspect);
+        assert.ok(mark.depth>.12&&mark.x>.06&&mark.x<.91&&mark.y>.20&&mark.y<.70,
+          `${id} visible at ${frame.time} / ${aspect} (${mark.x}, ${mark.y})`);
+      }
+    }
+  }
+  assert.equal(api.filmFrameAt(42.2).actors.find(a=>a.id==='commander').action,'bow');
+  assert.ok(api.filmFrameAt(45.95).actors.filter(a=>a.id==='commander'||a.id==='scout').every(a=>a.moving));
+  assert.equal(api.filmFrameAt(46).shot.number,7);
+});
