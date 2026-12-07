@@ -21,7 +21,7 @@
     enable(value=true){state.enabled=!!value;state.rows=[];state.last=NaN;state.signature='';state.current=null;return state.enabled;},
     begin(timestamp){
       if(!state.enabled||state.busy||document.hidden||menuPage){state.last=NaN;return;}
-      const signature=[filmMode?storyPlayer.story.id:displayMode,running?'playing':'paused',canvas.width,canvas.height,quality,low,captureClean].join('|');
+      const signature=[filmMode?storyPlayer.story.id:displayMode,running?'playing':'paused',canvas.width,canvas.height,quality,low,captureClean,filmMode?Boolean(storyVideo.local||storyVideo.active):sim.n].join('|');
       if(signature!==state.signature){state.signature=signature;state.rows=[];state.last=NaN;}
       state.current={start:now(),interval:Number.isFinite(state.last)?timestamp-state.last:null,phases:{},counts:{}};state.last=timestamp;
     },
@@ -47,7 +47,7 @@
       const preview=options.preview||document.createElement('canvas');preview.width=width;preview.height=height;
       const g=preview.getContext('2d',{alpha:false}),cache={world:null,drama:new Map(),canvas:document.createElement('canvas'),key:null};
       let gpu=null;const results=[],errors=[],total=filmLibrary.reduce((n,e)=>n+e.shots.length,0);
-      state.busy=true;state.cancel=false;state.current=null;state.report=null;
+      state.busy=true;state.cancel=false;state.current=null;state.report=null;state.last=NaN;
       try{
         if(backend==='webgl'){gpu=createStoryStage();if(!gpu.ready)throw Error('WebGL unavailable; choose Canvas');}
         for(const entry of filmLibrary){
@@ -94,7 +94,7 @@
       const panel=document.createElement('section');panel.id='perfPanel';panel.hidden=true;panel.setAttribute('aria-label','Performance diagnostics');
       panel.innerHTML='<strong>Performance · เครื่องนี้</strong><output id="perfOutput">เปิดการวัดขณะเล่น</output><small>Callback FPS ไม่เท่ากับภาพใหม่เสมอไป · heap อาจไม่มีบน Safari</small><button type="button" id="perfExport">ส่งออก FPS สด</button><hr><strong>ทดสอบทุกฉาก (หน้าแรก)</strong><select id="perfBackend" aria-label="Renderer"><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><button type="button" id="perfRun">เริ่มทดสอบ</button><button type="button" id="perfCancel" disabled>หยุด</button><button type="button" id="perfExportSweep" disabled>ส่งออก Benchmark</button><output id="perfProgress" aria-live="polite"></output><canvas id="perfPreview" hidden></canvas><small>วัดสามจุดเวลาต่อฉาก ไม่ใช่ FPS ต่อเนื่อง ไม่เปลี่ยนเวลาหนังหรือกองทัพ</small>';
       document.body.append(button,panel);
-      button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden&&state.busy)perf.stop();if(!state.busy)perf.enable(!panel.hidden);updatePanel();};
+      button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden&&state.busy)perf.stop();if(!state.busy)perf.enable(!panel.hidden);else if(panel.hidden)state.enabled=false;updatePanel();};
       document.getElementById('perfExport').onclick=()=>download(perf.liveReport());
       document.getElementById('perfExportSweep').onclick=()=>{if(state.report)download(state.report);};
       document.getElementById('perfCancel').onclick=()=>perf.stop();

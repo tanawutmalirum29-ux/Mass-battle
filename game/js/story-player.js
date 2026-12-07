@@ -420,7 +420,7 @@ function drawStoryCaptions(frame,w,h,g=ctx,story=storyPlayer.story,captions=stor
       if(lines.length<=(tall?3:2)||font<=17)break;
       font--;
     }while(true);
-    const name=(story.cast.find(a=>a.id===frame.subtitle.speaker)||story.supportingCast?.find(a=>a.id===frame.subtitle.speaker))?.name||frame.subtitle.speaker;
+    const name=(story===storyPlayer.story?storyCast(frame.subtitle.speaker):(story.cast?.find(a=>a.id===frame.subtitle.speaker)||story.supportingCast?.find(a=>a.id===frame.subtitle.speaker)))?.name||frame.subtitle.speaker;
     g.textAlign='left';g.textBaseline='alphabetic';
     const bodyInk=storyCaptionInk(g,lines,font);
     const nameFont=Math.round(font*.68);

@@ -1649,12 +1649,21 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
       if(!inverse){words.fill(rgba,base+left,base+right);continue;}
       const span=maxX-minX,step=(rightDepth-leftDepth)/span;
       const rStep=(rr-lr)/span,gStep=(rg-lg)/span,bStep=(rb-lb)/span,offset=left+.5-minX;
-      let iz=leftDepth+offset*step,cr=lr+offset*rStep,cg=lg+offset*gStep,cb=lb+offset*bStep;
+      let iz=leftDepth+offset*step;
+      // Most terrain and masonry are flat shaded. Avoid colour interpolation
+      // and the per-pixel smooth/flat branch on this identical depth path.
+      if(!shades){
+        for(let x=left;x<right;x++,iz+=step){
+          const at=base+x;if(iz<depth[at]||iz<=0)continue;
+          depth[at]=iz;words[at]=rgba;
+        }
+        continue;
+      }
+      let cr=lr+offset*rStep,cg=lg+offset*gStep,cb=lb+offset*bStep;
       for(let x=left;x<right;x++,iz+=step,cr+=rStep,cg+=gStep,cb+=bStep){
         const at=base+x;
         if(iz<depth[at]||iz<=0)continue;
         depth[at]=iz;
-        if(!shades){words[at]=rgba;continue;}
         const red=Math.min(255,Math.max(0,Math.round(cr/iz))),green=Math.min(255,Math.max(0,Math.round(cg/iz))),blue=Math.min(255,Math.max(0,Math.round(cb/iz)));
         words[at]=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
       }
@@ -1681,7 +1690,8 @@ function storySoftwareBlockOutside(bound,view,near,halfW,halfH){
   const [x,y,z,r]=bound;
   const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],d=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
   // The view matrix is orthonormal; a small conservative tolerance covers rounding.
-  return d+r<near||d-r>750||Math.abs(vx)>d*halfW+r*Math.hypot(1,halfW)+1e-5||Math.abs(vy)>d*halfH+r*Math.hypot(1,halfH)+1e-5;
+  const margin=1e-4+1e-6*(Math.abs(vx)+Math.abs(vy)+Math.abs(d)+r);
+  return d+r+margin<near||d-r-margin>750||Math.abs(vx)>d*halfW+r*Math.hypot(1,halfW)+margin||Math.abs(vy)>d*halfH+r*Math.hypot(1,halfH)+margin;
 }
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height,providedCache=null) {

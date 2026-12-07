@@ -40,4 +40,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - run: node --test tests/thai-caption-browser.test.mjs
+      - run: node --test tests/thai-caption-browser.test.mjs tests/performance-browser.test.mjs

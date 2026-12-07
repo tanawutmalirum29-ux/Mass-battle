@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,stat} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {resolve,extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium,webkit} from 'playwright';
+const root=fileURLToPath(new URL('../',import.meta.url));
+for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
+  test(name+' mobile diagnostics show measured values, stop and stay outside capture',{timeout:90000},async t=>{
+    const server=createServer(async(req,res)=>{try{const file=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root)||!(await stat(file)).isFile())throw Error();res.setHeader('Content-Type',{'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css'}[extname(file)]||'application/octet-stream');res.end(await readFile(file));}catch{res.writeHead(404);res.end();}});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>server.close(r)));
+    const browser=await type.launch({headless:true,...(name==='Chromium'?{args:['--enable-unsafe-swiftshader']}:{})});t.after(()=>browser.close());
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};});
+    await page.goto('http://127.0.0.1:'+server.address().port+'/game/index.html');
+    await page.locator('#openBattle').click();await page.locator('#perfToggle').click();
+    await page.waitForFunction(()=>massPerf.snapshot().samples>=3);
+    const s=await page.evaluate(()=>massPerf.snapshot());
+    assert.ok(s.callbackFps>0);assert.ok(s.counts.battleCanvas>0);assert.ok(s.canvasBytes>0);
+    assert.match(await page.locator('#perfOutput').textContent(),/Callback FPS/);
+    const before=await page.evaluate(()=>({n:sim.n,time:sim.time}));
+    await page.evaluate(()=>setCaptureClean(true));assert.equal(await page.locator('#perfPanel').isVisible(),false);
+    await page.evaluate(()=>setCaptureClean(false));assert.equal(await page.locator('#perfPanel').isVisible(),true);
+    assert.deepEqual(await page.evaluate(()=>({n:sim.n,time:sim.time})),before);
+    await page.locator('#perfToggle').click();assert.equal(await page.locator('#perfPanel').isVisible(),false);
+    await page.evaluate(()=>selectWorkspace('home'));
+    const sweep=await page.evaluate(async()=>{
+      const preview=document.createElement('canvas');document.body.append(preview);
+      const original=sim.n;
+      try{const r=await massPerf.runFilmSuite({backend:'canvas',width:240,height:426,preview,progress:(done)=>{if(done>=1)massPerf.stop();}});return {scenes:r.completedScenes,total:r.expectedScenes,aborted:r.aborted,errors:r.errors,army:sim.n,original};}finally{preview.remove();}
+    });
+    assert.equal(sweep.scenes,1);assert.equal(sweep.total,135);assert.equal(sweep.aborted,true);assert.deepEqual(sweep.errors,[]);assert.equal(sweep.army,sweep.original);assert.deepEqual(errors,[]);
+    await page.close();
+  });
+}

@@ -26,10 +26,24 @@ try{
       selectWorkspace('battle');running=false;started=false;intro=null;introEnabled=false;quality='high';low=false;
       plan=[[0,1,count/2,1200,1300,'block'],[1,0,count/2,2800,1300,'block']];resetWorld();fitArmy();setDisplayMode(mode);
       if(displayMode!==mode||(mode==='3d'&&!battle3D?.ready))throw Error('Battle renderer unavailable');
+      if(sim.n!==count)throw Error('Expected '+count+' units, got '+sim.n);
       started=true;running=true;massPerf.enable(false);
     },{count,mode});
     await page.waitForTimeout(1000);await page.evaluate(()=>massPerf.enable(true));await page.waitForTimeout(5000);
     battles.push({count,mode,...await page.evaluate(()=>massPerf.liveReport())});
+    await page.evaluate(()=>{running=false;massPerf.enable(false);});
+  }
+  const playback=[];
+  // Live film playback includes the actual audio, captions, UI and frame-copy path.
+  for(const id of ['gate-of-dawn','gate-of-dawn-2','still-alive-ep01']){
+    await page.evaluate(({id,size})=>{
+      selectWorkspace(id);canvas.width=size.width;canvas.height=size.height;quality='high';low=false;
+      seekStoryFilm(Math.min(8,storyPlayer.story.duration*.15));massPerf.enable(false);
+    },{id,size});
+    await page.locator('#storyPlay').click();
+    await page.waitForTimeout(800);
+    await page.evaluate(()=>massPerf.enable(true));await page.waitForTimeout(4000);
+    playback.push({id,...await page.evaluate(()=>massPerf.liveReport())});
     await page.evaluate(()=>{running=false;massPerf.enable(false);});
   }
   const comparison=backend==='canvas'?await page.evaluate(()=>{
@@ -43,10 +57,12 @@ try{
     }
     return report;
   }):[];
-  const output={schema:1,profile,backend,note:'Headless Chromium on CI hardware, not a physical iPad; CPU submission and callback intervals are distinct from GPU time.',films,battles,comparison,errors};
+  const output={schema:1,profile,backend,note:'Headless Chromium on CI hardware, not a physical iPad; CPU submission and callback intervals are distinct from GPU time.',films,battles,playback,comparison,errors};
   await mkdir(resolve(root,'test-results'),{recursive:true});await writeFile(resolve(root,'test-results/benchmark-'+profile+'-'+backend+'.json'),JSON.stringify(output,null,2));
-  console.log(JSON.stringify({coverage:films.completedScenes,total:films.expectedScenes,summary:films.summary,worst:[...films.scenes].sort((a,b)=>b.summary.cpu.p95-a.summary.cpu.p95).slice(0,10).map(s=>({story:s.story,shot:s.shot,p95:s.summary.cpu.p95,phases:s.summary.phases})),battles:battles.map(b=>({count:b.count,mode:b.mode,summary:b.summary})),comparison,errors},null,2));
+  console.log(JSON.stringify({coverage:films.completedScenes,total:films.expectedScenes,summary:films.summary,worst:[...films.scenes].sort((a,b)=>b.summary.cpu.p95-a.summary.cpu.p95).slice(0,10).map(s=>({story:s.story,shot:s.shot,p95:s.summary.cpu.p95,phases:s.summary.phases})),battles:battles.map(b=>({count:b.count,mode:b.mode,summary:b.summary})),playback:playback.map(p=>({id:p.id,summary:p.summary})),comparison,errors},null,2));
   assert.equal(films.expectedScenes,135);assert.equal(films.completedScenes,films.expectedScenes);assert.equal(films.errors.length,0);assert.deepEqual(errors,[]);
-  assert.ok(battles.every(b=>b.summary.samples>0&&b.summary.callbackFps>0));assert.ok(comparison.every(c=>c.pixelEqual),'Static culling must not change the rendered image');
+  assert.ok(battles.every(b=>b.summary.samples>0&&b.summary.callbackFps>0&&(backend==='webgl'?b.summary.counts.battleWebGL>0: b.summary.counts.battleCanvas>0)));
+  assert.ok(playback.every(p=>p.summary.samples>0&&p.summary.phases.audio&&p.summary.phases.ui),'Live playback must exercise audio and UI');
+  assert.ok(comparison.every(c=>c.pixelEqual),'Static culling must not change the rendered image');
   await context.close();
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
