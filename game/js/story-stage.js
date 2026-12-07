@@ -1391,6 +1391,7 @@ function createStoryStage() {
         if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamicMesh,frame);
         if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
+  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
@@ -1436,6 +1437,7 @@ function storyDramaSetBuilder(id){
   if(id==='drama-riverside-workshop')return buildDramaWorkshop;
   if(id==='drama-records-hall')return buildDramaRecordsHall;
   if(id==='drama-perfume-archive')return buildDramaPerfumeArchive;
+  if(id==='drama-company-stairs')return buildDramaCompanyStairs;
   if(id==='drama-private-hall')return buildDramaPrivateHall;
   if(id==='drama-greenhouse')return buildDramaGreenhouse;
   if(id==='drama-perfume-hall')return buildDramaPerfumeHall;
@@ -1494,6 +1496,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamic,frame);
   if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'))drawDramaArchiveNoticeProps(dynamic,frame);
+  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'))drawDramaArchiveNoticeProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {

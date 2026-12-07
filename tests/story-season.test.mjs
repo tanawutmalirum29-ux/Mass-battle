@@ -536,3 +536,22 @@ test('Still Alive episode six shows memory first and separates it from the archi
   assert.deepEqual(Array.from(r.reply),['drama-device']);
   for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.voice[i]),[r.lines[i].text,r.lines[i].speaker,true]);
 });
+
+test('Still Alive episode seven lets the audience see both ways Teera evades the question',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[6]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const stages=s.scenes.map(scene=>f.sample(scene.start+.15).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const voice=lines.map(line=>{const fr=f.sample(line.start+.2);return [fr.subtitle.text,fr.actors.find(x=>x.speaking)?.name,fr.camera.eye.every(Number.isFinite)];});
+    const file=t=>f.sample(t).props.find(p=>p.id==='family-archive-folder');
+    const stair=f.sample(72),z=stair.actors.map(a=>a.z);
+    return {stages,lines,voice,duration:s.duration,folderShift:file(43).point[0]-file(47).point[0],
+      before:file(62.77)?.name,after:file(67)?.name,last:stair.shot.number,z};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-office-hall','drama-perfume-archive','drama-company-stairs']);
+  assert.equal(r.duration,77.5);assert.equal(r.lines.length,8);assert.ok(r.folderShift>.59);
+  assert.equal(r.before,'หนังสือเชิญ');assert.equal(r.after,undefined);assert.equal(r.last,4);
+  assert.ok(r.z.every(z=>Math.abs(z-.904)<1e-9));
+  assert.match(r.lines[1].text,/บริษัทไม่หยุด/);assert.match(r.lines[3].text,/ทีมเดียวกัน/);
+  for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.voice[i]),[r.lines[i].text,r.lines[i].speaker,true]);
+});
