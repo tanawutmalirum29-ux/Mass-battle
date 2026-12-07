@@ -38,8 +38,9 @@ function storyVideoChange(indices) {
   storyVideoEndTake();
   storyVideo.enabled=storyVideo.selected.size>0;
   storyVideo.message='';
-  // The selection describes the next take, never the ordinary preview.
+  // Preview the shot/time badge without altering the current playhead.
   // Browsing a different camera cut leaves this selection unchanged.
+  storyPlayer.forcePaint=true;
   updateStoryControls();
 }
 function storyVideoToggleShot(index,checked) {
@@ -183,7 +184,7 @@ function startStoryLocalVideo() {
       if(storyVideo.local!==state)return;
       storyVideo.local=null;
       storyVideoEndTake();
-      if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;}
+      if(temporary){storyVideo.selected.clear();storyVideo.enabled=false;storyPlayer.forcePaint=true;}
       const type=recorder.mimeType||chunks[0]?.type||'video/webm';
       if(!state.failed&&chunks.length){
         storyVideoDownload(new Blob(chunks,{type}),name+(type.includes('mp4')?'.mp4':'.webm'));
