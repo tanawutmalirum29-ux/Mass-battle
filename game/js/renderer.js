@@ -239,7 +239,8 @@ function visible(x, y, r, L, T, R, B) {
 }
 function render(alpha = 1) {
   if (filmMode) { renderStoryFilm(); return; }
-  if(displayMode==='3d' && battle3D && drawBattle3D(alpha))return;
+  if(displayMode==='3d' && battle3D && drawBattle3D(alpha)){globalThis.massPerf?.count('battleWebGL');return;}
+  globalThis.massPerf?.count('battleCanvas');
   let cw = viewW(),
     ch = viewH(),
     z = cam.z,

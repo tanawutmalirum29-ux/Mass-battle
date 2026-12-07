@@ -96,8 +96,7 @@ function chooseStoryScene(index) {
 function moveStoryShot(offset) {
   chooseStoryScene(Math.max(0,Math.min(storyPlayer.film.shots.length-1,storyPlayer.film.shotIndex+offset)));
 }
-function storyDirectionFrame() {
-  const base=storyPlayer.film.sample();
+function storyDirectionFrame(base=storyPlayer.film.sample()) {
   if(base.board)return base;
   const frame={...base,camera:{...base.camera,eye:[...base.camera.eye],target:[...base.camera.target]},
     actors:base.actors.map(actor=>({...actor}))};
@@ -362,8 +361,8 @@ function drawStoryboardCard(g,frame,w,h) {
   lines.forEach((line,i)=>g.fillText(line,w/2,top+i*lineH,maxWidth));
   g.restore();
 }
-function drawStoryCaptions(frame,w,h) {
-  const g=ctx, tall=h>w;
+function drawStoryCaptions(frame,w,h,g=ctx,story=storyPlayer.story,captions=storyPlayer.captions) {
+  const tall=h>w;
   const safe=Math.max(22,w*.05),scale=Math.min(w/1280,h/720);
   g.save();g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.direction='ltr';
   // Cinematic safe areas stay on the capture canvas, so Studio records them.
@@ -371,7 +370,7 @@ function drawStoryCaptions(frame,w,h) {
   if(!frame.board){
     g.fillStyle='#070d11';g.fillRect(0,0,w,topBar);g.fillRect(0,h-bottomBar,w,bottomBar);
   }
-  const ending=frame.time>=storyPlayer.story.duration-4;
+  const ending=frame.time>=story.duration-4;
   if(!frame.board&&!frame.setId&&(frame.time<5||ending)) {
     const opacity=ending?1:Math.min(1,(5-frame.time)/1.2);
     g.globalAlpha=opacity;
@@ -386,13 +385,13 @@ function drawStoryCaptions(frame,w,h) {
       g.fillText(line,(w-width)/2,y,max);
     };
     g.fillStyle='#f0cf8c';g.font='500 '+Math.max(14,17*titleScale)+'px "Story Thai", system-ui, sans-serif';
-    centerLine(ending?'จบตอนที่ '+storyPlayer.story.episode:storyPlayer.story.titleCard.byline,h*.62-titleFont*.96,w*.86);
+    centerLine(ending?'จบตอนที่ '+story.episode:story.titleCard.byline,h*.62-titleFont*.96,w*.86);
     g.fillStyle='#fff0d2';g.shadowColor='#07121c';g.shadowBlur=18*scale;
     g.font='700 '+titleFont+'px "Story Thai", system-ui, sans-serif';
-    centerLine(storyPlayer.story.title,h*.62,w*.88);
+    centerLine(story.title,h*.62,w*.88);
     g.shadowBlur=0;g.font='400 '+Math.max(15,20*titleScale)+'px "Story Thai", system-ui, sans-serif';
     g.fillStyle='#ece4d3';
-    centerLine(ending?storyPlayer.story.titleCard.ending:storyPlayer.story.titleCard.objectives,h*.62+titleFont*.96,w*.85);
+    centerLine(ending?story.titleCard.ending:story.titleCard.objectives,h*.62+titleFont*.96,w*.85);
     g.globalAlpha=1;
   }
   if(frame.openingTitle){
@@ -404,12 +403,12 @@ function drawStoryCaptions(frame,w,h) {
     g.fillStyle='#f0dfbc';g.fillText(frame.openingTitle,w/2,h*.77,panel-font);
   }
   if(frame.board&&ending){
-    const next=seriesForStory(storyPlayer.story).episodes.find(entry=>entry.story.episode===storyPlayer.story.episode+1)?.story;
+    const next=seriesForStory(story).episodes.find(entry=>entry.story.episode===story.episode+1)?.story;
     g.textAlign='center';g.textBaseline='middle';g.fillStyle='#dfc394';
     g.font='500 '+Math.min(w*.044,h*.038)+'px "Story Thai", system-ui, sans-serif';
-    g.fillText(next?'ตอนต่อไป · '+next.title:'จบเรื่อง · '+storyPlayer.story.series,w/2,h*.78,w*.84);
+    g.fillText(next?'ตอนต่อไป · '+next.title:'จบเรื่อง · '+story.series,w/2,h*.78,w*.84);
   }
-  if(storyPlayer.captions && frame.subtitle && !frame.finished) {
+  if(captions && frame.subtitle && !frame.finished) {
     const text=frame.subtitle.text;
     let font=Math.round(tall?w*.047:Math.max(22,Math.min(w*.035,h*.049)));
     const boxWidth=Math.min(w-safe*2,tall?w:w*.80);
@@ -421,7 +420,7 @@ function drawStoryCaptions(frame,w,h) {
       if(lines.length<=(tall?3:2)||font<=17)break;
       font--;
     }while(true);
-    const name=storyCast(frame.subtitle.speaker)?.name||frame.subtitle.speaker;
+    const name=(story.cast.find(a=>a.id===frame.subtitle.speaker)||story.supportingCast?.find(a=>a.id===frame.subtitle.speaker))?.name||frame.subtitle.speaker;
     g.textAlign='left';g.textBaseline='alphabetic';
     const bodyInk=storyCaptionInk(g,lines,font);
     const nameFont=Math.round(font*.68);
@@ -484,17 +483,22 @@ function drawFilmPicture(frame,target,w,h) {
   else {drawStoryFallback(target,frame,w,h);storyPlayer.fallback=true;}
 }
 
-function renderStoryFilm() {
+function renderStoryFilm(base) {
   if(!filmMode)return;
-  const frame=storyDirectionFrame(),cut=storyPlayer.frame?.shotIndex!==frame.shotIndex;storyPlayer.frame=frame;
+  const perf=globalThis.massPerf, timelineStart=perf?.stamp();
+  const frame=storyDirectionFrame(base),cut=storyPlayer.frame?.shotIndex!==frame.shotIndex;storyPlayer.frame=frame;
+  perf?.mark('timeline',timelineStart);
   const w=canvas.width,h=canvas.height;
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
-  drawFilmPicture(frame,ctx,w,h);
-  drawStoryCaptions(frame,w,h);
+  const pictureStart=perf?.stamp();drawFilmPicture(frame,ctx,w,h);perf?.mark('render',pictureStart);
+  perf?.count(frame.board?'storyBoard':storyPlayer.fallback?'storyCanvas':'storyWebGL');
+  const captionStart=perf?.stamp();drawStoryCaptions(frame,w,h);
   if(storyReferenceVisible())drawStoryReference(ctx,storyPlayer.story,frame);
-  const frozen=storyPlayer.frozenFrame;
+  perf?.mark('captions',captionStart);
+  const copyStart=perf?.stamp(),frozen=storyPlayer.frozenFrame;
   if(frozen.width!==w||frozen.height!==h){frozen.width=w;frozen.height=h;}
   frozen.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
+  perf?.mark('frameCopy',copyStart);
   storyPlayer.frozenReady=true;
   storyPlayer.lastPaint=storyPlayer.film.time;storyPlayer.forcePaint=false;
   if(cut)updateStoryControls();
@@ -579,6 +583,7 @@ function updateStoryAudio() {
   storyPlayer.lastAudioTime=t;
 }
 function updateStoryLoop(now,dt,raw) {
+  const perf=globalThis.massPerf,timeStart=perf?.stamp();let sampled;
   if(raw>0){storyPlayer.rendered++;storyPlayer.elapsed+=raw;}
   if(storyPlayer.elapsed>.8){
     storyPlayer.fps=storyPlayer.rendered/storyPlayer.elapsed;storyPlayer.rendered=0;storyPlayer.elapsed=0;
@@ -589,21 +594,22 @@ function updateStoryLoop(now,dt,raw) {
     // wall time preserves the authored running time on slower renderers.
     const film=storyPlayer.film,advance=Math.max(0,Number.isFinite(raw)?raw:dt)*speed;
     if(storyVideo.active)storyVideoAdvance(advance);
-    else if(storyPlayer.referenceMode && film.time+advance>=storyShotLastTime(film))film.seek(storyShotLastTime(film));
-    else film.step(advance);
+    else if(storyPlayer.referenceMode && film.time+advance>=storyShotLastTime(film))sampled=film.seek(storyShotLastTime(film));
+    else sampled=film.step(advance);
     if(storyPlaybackEnded()){running=false;recordingPrepared=false;stopStoryScore();}
   }
-  if(storyPlayer.forcePaint||storyPlayer.lastPaint!==storyPlayer.film.time)renderStoryFilm();
+  perf?.mark('timeline',timeStart);
+  if(storyPlayer.forcePaint||storyPlayer.lastPaint!==storyPlayer.film.time)renderStoryFilm(sampled);
   else if(storyPlayer.frozenReady) {
     // Native captureStream needs a newly painted frame to start its encoder.
     // Studio waits for that encoder before launch(), so a prepared/paused film
     // must keep supplying the identical image without advancing its clock.
     ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
-    ctx.drawImage(storyPlayer.frozenFrame,0,0);
+    const copyStart=perf?.stamp();ctx.drawImage(storyPlayer.frozenFrame,0,0);perf?.mark('frameCopy',copyStart);perf?.count('frozenCopy');
   }
-  updateStoryAudio();
-  storyVideoAfterPaint(now);
-  if(now-storyPlayer.lastUpdate>180){storyPlayer.lastUpdate=now;updateStoryControls();}
+  const audioStart=perf?.stamp();updateStoryAudio();perf?.mark('audio',audioStart);
+  const captureStart=perf?.stamp();storyVideoAfterPaint(now);perf?.mark('capture',captureStart);
+  const uiStart=perf?.stamp();if(now-storyPlayer.lastUpdate>180){storyPlayer.lastUpdate=now;updateStoryControls();}perf?.mark('ui',uiStart);
 }
 
 function storyElement(tag,classes,text) {

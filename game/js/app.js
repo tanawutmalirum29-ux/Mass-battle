@@ -775,6 +775,11 @@ function updateBattleAudio() {
   });
 }
 function loop(now) {
+  const monitor=globalThis.massPerf;
+  monitor?.begin(now);
+  try { gameFrame(now); } finally { monitor?.finish(); }
+}
+function gameFrame(now) {
   if (menuPage) { requestAnimationFrame(loop); return; }
   let raw = last ? (now - last) / 1000 : 0,
     dt = Math.min(.12, raw);
@@ -807,6 +812,7 @@ function loop(now) {
       if (fastWindows >= 5 && sim.count[0] + sim.count[1] < 3500) low = false;
     }
   }
+  const perf=globalThis.massPerf, simulationStart=perf?.stamp();
   if (intro) {
     if (running) {
       updateIntro(dt);
@@ -835,6 +841,8 @@ function loop(now) {
     }
     if (steps === 6) acc = Math.min(acc, DT);
   } else acc = 0;
+  perf?.mark('simulation',simulationStart);
+  const cameraStart=perf?.stamp();
   let dx = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')),
     dy = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
   if (displayMode==='3d' && !intro && battle3D?.roaming) {
@@ -856,8 +864,10 @@ function loop(now) {
   if (auto && displayMode==='2d' && !intro && (running||!started||auto2DReturnPending)) updateAutoCamera(dt, now);
   cam.x = clamp(cam.x, 0, W);
   cam.y = clamp(cam.y, 0, H);
-  updateBattleAudio();
-  render(running && !intro ? clamp(acc / DT, 0, 1) : 1);
+  perf?.mark('camera',cameraStart);
+  const audioStart=perf?.stamp();updateBattleAudio();perf?.mark('audio',audioStart);
+  const pictureStart=perf?.stamp();render(running && !intro ? clamp(acc / DT, 0, 1) : 1);perf?.mark('render',pictureStart);
+  const uiStart=perf?.stamp();
   if (now - clock > 250) {
     clock = now;
     $('stats').textContent = `${Math.round(fps)} FPS · ภาพ${low ? 'ประหยัด' : 'ละเอียด'} · ทหาร ${fmt(sim.n)} · กระสุน ${fmt(sim.shots.n)}`;
@@ -865,6 +875,7 @@ function loop(now) {
     refreshDeck();
     if($('filmStatus')&&battle3D&&displayMode==='3d')$('filmStatus').textContent=battle3D.status;
   }
+  perf?.mark('ui',uiStart);
   requestAnimationFrame(loop);
 }
 function canvasPoint(e) {
