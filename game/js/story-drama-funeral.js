@@ -34,6 +34,7 @@ function dramaFuneralEpisode(story){
   if(story.id==='still-alive-ep02')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST,DRAMA_NURSE,DRAMA_NAPHA]};
   if(story.id==='still-alive-ep03')return {...story,illustratedShots:4,cast:[DRAMA_NAPHA,...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_REGISTRAR,DRAMA_PLOEN]};
   if(story.id==='still-alive-ep04')return {...story,illustratedShots:3,cast:[DRAMA_FUNERAL_CAST[0],DRAMA_FUNERAL_CAST[3],DRAMA_PLOEN,DRAMA_NURSE,DRAMA_REGISTRAR]};
+  if(story.id==='still-alive-ep07')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_CHAIR,DRAMA_REGISTRAR,DRAMA_PLOEN]};
   if(story.id==='still-alive-ep06')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_NAPHA]};
   if(story.id==='still-alive-ep05')return {...story,illustratedShots:5,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_NAPHA,DRAMA_PLOEN]};
   return story;
@@ -106,6 +107,8 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 }
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
+  if(story.id==='still-alive-ep07'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
+    return board.shotIndex<2?dramaGovernanceFrame(t,board):dramaInvitationFrame(t,board);
   if(story.id==='still-alive-ep06'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
     return board.shotIndex<2?dramaGreenhouseFrame(t,board):dramaArchiveNoticeFrame(t,board);
   if(story.id==='still-alive-ep05'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
@@ -936,4 +939,101 @@ function dramaArchiveNoticeFrame(t,board){
       ...(t<u+5.0?[{id:'family-archive-folder',point:parcel}]:[]),
       ...(t>=u+3.8&&t<second.start-.64?[{id:'drama-device',point:tPhone,lit:t>u+4.9}]:[]),
       ...(t>=second.start-.64?[{id:'drama-device',point:mPhone,lit:true}]:[])]};
+}
+
+const DRAMA_CHAIR={id:'board-chair',name:'ประธานกรรมการ',role:'civilian',description:'ประธานที่แยกการประชุมออกจากการรับรองหุ้น'};
+const DRAMA_CHAIR_FORM={...DRAMA_REGISTRAR_FORM,face:0,age:'elder',hat:'plain',build:1.01,
+  palette:dramaPalette('#62697b','#384650','#afa99c','#ac826b','#463e3f')};
+const DRAMA_CHAIR_FACE={...DRAMA_REGISTRAR_FACE,width:.176,jaw:.92,chin:.92,
+  noseWidth:1.05,eyeSpacing:1.15,cheek:1.06,browArch:.021};
+
+function dramaGovernanceFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean),hall=shotIndex===1;
+  const mark=DRAMA_BRIEFING_MARKS;
+  const pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
+  const a=pos(hall?[-.67,3.76,.004]:mark.manager,hall?.14:-Math.PI/2);
+  const d=pos(hall?[.68,4.05,.004]:mark.mala,hall?-2.97:2.90);
+  const r=pos(mark.napha,.13),doc=[-.16,3.78,1.105];
+  const offer=filmPhase(t,u+1.56,u+3.63),held=filmPhase(t,u+1.2,u+1.56)*(1-filmPhase(t,second.start+.28,second.start+.65));
+  const file=[doc[0]-.19+.13*offer,doc[1]+.046*offer,doc[2]+.015*offer];
+  const char=(who,p,form,face,lookAt,contacts=null)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.17)*(1-filmPhase(age,span-.21,span)):0;
+    const mouth=w*.49*Math.sin(Math.PI*age*(who.id==='teera'?2.49:2.37))**2;
+    return {...who,...p,villager:form,facialGeometry:face,lookAt,contacts,visible:true,featured:true,speaking,
+      action:hall?(speaking?'talk':'idle'):'sit',actionTime:t,
+      performance:speaking?{tone:who.id==='teera'?'warm':'firm',weight:w,mouth,round:mouth*.16,accent:w*.18}:null};
+  };
+  const actors=[
+    hall?char(DRAMA_FUNERAL_CAST[2],a,DRAMA_FORMAL[2],DRAMA_FACIAL_GEOMETRY.mala,
+      filmVector(file,dramaHeadMark(d,1.57),filmPhase(t,first.start-.52,first.start+.35)),
+      [{point:[file[0]-.136,file[1]-.072,file[2]+.032],weight:held},null]):
+      char(DRAMA_CHAIR,a,DRAMA_CHAIR_FORM,DRAMA_CHAIR_FACE,dramaHeadMark(d,1.30)),
+    char(DRAMA_FUNERAL_CAST[1],d,DRAMA_FORMAL[1],DRAMA_FACIAL_GEOMETRY.teera,
+      filmVector(dramaHeadMark(a,hall?1.53:1.30),hall?[.55,5.15,1.66]:dramaHeadMark(r,1.34),
+        filmPhase(t,second.start+.26,second.start+.75)*.73))];
+  if(!hall)actors.push(char(DRAMA_REGISTRAR,r,DRAMA_REGISTRAR_FORM,DRAMA_REGISTRAR_FACE,dramaHeadMark(a,1.30)));
+  const shots=hall?[
+    {end:u+1.94,eye:[-2.35,.64,2.00],to:[-2.22,.78,1.91],target:[-.16,3.73,1.27],next:[-.15,3.78,1.29],fov:47,label:'ทางเดินบริษัท · มาลาหยุดธีรไว้หลังประชุม'},
+    {end:first.start-.16,eye:[.01,2.78,1.60],to:[.05,2.89,1.56],target:[-.22,3.82,1.13],next:[-.18,3.83,1.14],fov:37,label:'ข้อเสนอมีชื่อเขา แต่ไม่มีชื่อเธอในตำแหน่งบริหาร'},
+    {end:second.start-.14,eye:[.43,2.87,1.72],to:[.38,2.94,1.68],target:[-.67,3.76,1.53],next:[-.67,3.76,1.56],fov:41,label:'มาลาทวงคำสัญญา'},
+    {end:scene.end,eye:[-.35,2.87,1.73],to:[-.22,2.92,1.69],target:[.68,4.05,1.54],next:[.68,4.05,1.57],fov:40,label:'ธีรย้ำว่าอยู่ทีมเดียวกัน แต่ไม่คืนสิทธิ์เลือก'}
+  ]:[
+    {end:u+2.61,eye:[-2.66,-1.60,2.17],to:[-2.49,-1.39,2.08],target:[-.10,2.28,1.20],next:[.02,2.26,1.23],fov:48,label:'ห้องประชุมย่อย · ธีรขอเลื่อนนัดมาเร็วขึ้น'},
+    {end:second.start-.19,eye:[1.29,1.24,1.90],to:[1.21,1.35,1.86],target:[.00,3.30,1.34],next:[.00,3.30,1.38],fov:42,label:'ประธานแยกประชุมออกจากการรับรองหุ้น'},
+    {end:scene.end,eye:[-.16,1.35,1.67],to:[-.06,1.34,1.63],target:[1.85,.94,1.26],next:[1.85,.94,1.30],fov:41,label:'ธีรอ้างว่าทำเพื่อบริษัท ไม่พูดถึงสิทธิ์ของตัวเอง'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,
+    foregroundCast:hall?['mala','teera']:['board-chair','teera','registrar']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:hall?'drama-office-hall':'drama-inheritance-office',mood:'solemn',camera,actors,
+    props:hall?[{id:'family-archive-folder',name:'ข้อเสนอแต่งตั้ง',point:file}]:[]};
+}
+
+function dramaInvitationFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const stairs=shotIndex===3;
+  const pos=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
+  const l=stairs?filmPathSample([[u,-.56,4.98,.904],[u+1.18,-.56,4.98,.904],[u+3.59,-.22,6.53,.904,'stop'],
+    [scene.end,-.22,6.53,.904]],t,.60):pos(-1.12,2.31,.004,.19);
+  const p=stairs?filmPathSample([[u,.65,4.86,.904],[u+1.47,.65,4.86,.904],[u+4.30,.95,6.95,.904,'stop'],
+    [scene.end,.95,6.95,.904]],t,1.30):pos(1.10,2.58,.004,-2.99);
+  const door=[1.96,8.71,2.18];
+  const spread=filmPhase(t,u+1.61,u+4.06);
+  const shared=[.56-.63*spread,2.48,.855];
+  const stash=filmPhase(t,u+.73,u+2.91);
+  const letter=[l.x-.14-.095*stash,l.y+.21-.07*stash,l.z+1.08-.22*stash];
+  const reach=filmPhase(t,u+1.04,u+1.52)*(1-filmPhase(t,u+4.02,u+4.59));
+  const to=filmPhase(t,second.start-.36,second.start+.22);
+  const make=(who,a,form,face,lookAt,contacts,heading)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.17)*(1-filmPhase(age,span-.19,span)):0;
+    const mouth=w*.49*Math.sin(Math.PI*age*2.46)**2;
+    return {...who,...a,heading:a.moving?a.heading:heading,lookAt,contacts,speaking,villager:form,facialGeometry:face,
+      visible:true,featured:true,action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:t,
+      performance:speaking?{tone:who.id==='lada'?'firm':'warm',weight:w,mouth,round:mouth*.17,accent:w*.15}:null};
+  };
+  const actors=[make(DRAMA_FUNERAL_CAST[0],l,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,
+      stairs?filmVector(dramaHeadMark(p,1.58),door,filmPhase(t,first.start-.82,first.start+.86)):filmVector(shared,dramaHeadMark(p,1.56),to),
+      stairs&&stash<.99?[{point:[letter[0]-.082,letter[1]-.06,letter[2]+.06],weight:1},null]:null,stairs?.25:.20),
+    make(DRAMA_PLOEN,p,DRAMA_PLOEN_FORM,DRAMA_PLOEN_FACE,
+      filmVector(stairs?door:shared,dramaHeadMark(l,1.53),filmPhase(t,first.start-.51,first.start+.49)),
+      stairs?null:[{point:[shared[0]+.143,shared[1]-.10,shared[2]+.066],weight:reach},null],stairs?-2.91:-2.99)];
+  const shots=stairs?[
+    {end:u+2.98,eye:[-1.87,2.48,2.75],to:[-1.68,2.72,2.70],target:[.13,5.45,2.12],next:[.20,5.96,2.14],fov:49,label:'ขึ้นมาถึงชานพัก · ลดาเก็บหนังสือเชิญ'},
+    {end:first.start-.17,eye:[-1.89,5.45,2.79],to:[-1.75,5.56,2.75],target:[.26,6.60,2.14],next:[.28,6.70,2.17],fov:46,label:'ทั้งสองหยุดก่อนถึงประตูห้องประชุม'},
+    {end:second.start-.14,eye:[.73,5.80,2.66],to:[.61,5.86,2.61],target:[-.22,6.53,2.45],next:[-.22,6.53,2.48],fov:40,label:'ลดาจะเดินเข้าไปด้วยชื่อของตัวเอง'},
+    {end:scene.end,eye:[-.08,5.98,2.72],to:[-.02,6.04,2.64],target:[.95,6.95,2.44],next:[.95,6.95,2.47],fov:41,label:'เพลินจะไปถึงหน้าประตู แต่ลดาเป็นคนเข้าไปเอง'}
+  ]:[
+    {end:u+2.38,eye:[-2.13,-1.24,2.14],to:[-1.99,-1.06,2.08],target:[.08,2.48,1.28],next:[.06,2.49,1.32],fov:48,label:'ห้องเก็บแบบของบริษัท'},
+    {end:first.start-.18,eye:[-.14,1.45,1.76],to:[-.08,1.54,1.70],target:[-.10,2.48,.98],next:[-.06,2.49,.99],fov:38,label:'เพลินวางสำเนาให้ลดาดู ไม่แก้ข้อความบนเอกสาร'},
+    {end:second.start-.16,eye:[-.29,1.38,1.73],to:[-.22,1.45,1.68],target:[1.10,2.58,1.55],next:[1.10,2.58,1.57],fov:41,label:'เพลินทักว่าเตรียมโหวตเร็วเกินไป'},
+    {end:scene.end,eye:[.19,1.38,1.71],to:[.10,1.42,1.67],target:[-1.12,2.31,1.52],next:[-1.12,2.31,1.54],fov:41,label:'ลดาจะให้กรรมการดูวันเอง ไม่เดาใจใคร'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['lada','ploen']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:stairs?'drama-company-stairs':'drama-perfume-archive',mood:'solemn',camera,actors,
+    props:stairs?(stash<.99?[{id:'family-archive-folder',name:'หนังสือเชิญ',point:letter}]:[]):[{id:'family-archive-folder',name:'สำเนารายชื่อผู้เข้าประชุม',point:shared}]};
 }

@@ -1332,6 +1332,13 @@ function drawDramaArchiveNoticeProps(mesh,frame){
       mesh.box(x,y,z,.50,.33,.032,'#a58c6d');
       mesh.box(x+.015,y+.015,z+.033,.415,.267,.013,'#ded0ac');
       mesh.box(x+.17,y-.095,z+.047,.102,.064,.003,'#bda681');
+      if(p.name==='สำเนารายชื่อผู้เข้าประชุม'){
+        // Legible as an old list in close-up; no real names or identifying data.
+        for(let i=0;i<4;i++){
+          mesh.box(x-.061,y+.060-i*.037,z+.047,.201-i*.012,.007,.003,'#a49986');
+          mesh.box(x+.091,y+.060-i*.037,z+.047,.055,.007,.003,'#b3a68d');
+        }
+      }
     }else if(p.id==='drama-device'){
       const [x,y,z]=p.point;
       mesh.box(x,y,z,.102,.054,.177,'#474d50');
@@ -1339,4 +1346,32 @@ function drawDramaArchiveNoticeProps(mesh,frame){
       mesh.box(x,y-.035,z+.093,.062,.008,.024,'#bfd0c7');
     }
   }
+}
+
+function buildDramaCompanyStairs(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,1.05,-.16,9.55,7.05,.16,'#a7ada5');
+  for(let i=0;i<6;i++){
+    const y=2.20+i*.34,z=.15*(i+1);
+    b(0,y,.001,4.41,.348,z-.001,i%2?'#a9ada2':'#b6b9ac');
+    b(0,y-.167,z-.024,4.39,.028,.024,'#737c76');
+  }
+  b(0,6.66,-.08,9.58,5.18,.98,'#b9bcad');
+  b(0,9.30,.90,9.60,.18,2.85,'#a2aea4');
+  b(-4.68,3.42,0,.17,11.89,3.90,'#aaa99d');
+  b(4.68,3.42,0,.17,11.89,3.90,'#b9b8ab');
+  b(1.98,8.94,.90,2.19,.39,2.48,'#819591');
+  b(1.98,8.72,.91,1.82,.079,2.28,'#8d9b93');
+  b(1.43,8.661,1.96,.17,.054,.052,'#c0bbb0');
+  b(-2.06,8.97,1.2,2.65,.13,2.06,'#b4c9c7');
+  for(const x of [-3.30,-2.04,-.79])b(x,8.889,1.2,.058,.044,2.06,'#82928a');
+  // A side handrail never cuts across the two speaking marks.
+  for(const x of [-2.26,2.26]){
+    mesh.cylinder([x,1.96,.97],[x,4.29,1.89],.043,'#7d8985',7);
+    for(let i=0;i<3;i++){
+      const y=2.3+i*.81,z=.15*(1+i*2);
+      mesh.cylinder([x,y,z],[x,y,z+.96],.024,'#82928d',6);
+    }
+  }
+  buildDramaBangkokSkyline(mesh,59,true);
 }
