@@ -566,3 +566,18 @@ test('the new drama leads have different facial meshes even with identical colou
   const delta=(x,y)=>Math.sqrt(x.reduce((s,v,i)=>s+(v-y[i])**2,0)/x.length);
   assert.ok(delta(a,b)<delta(a,c)&&delta(a,b)<delta(b,c));
 });
+
+
+test('the queen finishes raising the hatch with her visible palm as she addresses the guard',()=>{
+  const film=new context.CinematicStory();
+  let raised=-1;
+  for(const t of [46.55,46.8,47.12,47.4,47.8,48.12,48.24]){
+    const frame=film.sample(t),queen=frame.actors.find(a=>a.id==='queen');
+    const hatch=frame.props.find(p=>p.id==='store-hatch'),contact=queen.contacts[0];
+    const palm=worldPoint(queen,storyActorPose(queen,t).hands[0]);
+    assert.ok(hatch.point[2]>raised||t===48.24);
+    assert.ok(contact.weight>.99);
+    assert.ok(Math.hypot(...palm.map((p,i)=>p-contact.point[i]))<.045,'hatch hand at '+t+' remains within reach');
+    raised=hatch.point[2];
+  }
+});

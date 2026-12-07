@@ -188,7 +188,7 @@ const FILM_PATHS = Object.freeze({
 const filmRescueHold=(handWith,handSide)=>({handWith,handSide,gripStart:187.3,gripEnd:225.5});
 const FILM_ACTIONS = Object.freeze({
   king:[{start:34,end:40,action:'idle',lookAt:'scout'},{start:40,end:46,action:'point',lookAt:'commander'},{start:205,end:212,action:'point',lookAt:'engineer'},{start:258,end:FILM_DURATION,action:'idle',lookAt:[0,-28,4]}],
-  queen:[{start:44.5,end:48.6,action:'inspect',lookAt:[-22.05,20.03,1.26]},{start:48.6,end:53,action:'point',lookAt:'store-guard'},{start:66,end:70,action:'point',lookAt:'ward-runner'},{start:94,end:110,action:'kneel'},{start:220,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:264,action:'walk',lookAt:'woundedEnemy'},{start:264,end:FILM_DURATION,action:'idle',lookAt:'woundedEnemy'}],
+  queen:[{start:44.5,end:47.12,action:'inspect',lookAt:[-22.05,20.03,1.26]},{start:47.12,end:48.6,action:'talk',lookAt:'store-guard'},{start:48.6,end:53,action:'point',lookAt:'store-guard'},{start:66,end:70,action:'point',lookAt:'ward-runner'},{start:94,end:110,action:'kneel'},{start:220,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:264,action:'walk',lookAt:'woundedEnemy'},{start:264,end:FILM_DURATION,action:'idle',lookAt:'woundedEnemy'}],
   commander:[{start:35,end:42.1,action:'idle',lookAt:'king'},{start:42.1,end:43.5,action:'bow',lookAt:'king'},{start:43.5,end:48,action:'point',lookAt:[0,17,1.6]},{start:99,end:107,action:'point',lookAt:[0,-30,1]},{start:126,end:136,action:'walk',lookAt:[0,-63,1]},{start:136,end:146,action:'work',lookAt:[0,-63,1]},{start:146,end:179,action:'shield',lookAt:[0,-85,1]},{start:179,end:196,action:'shield',lookAt:'woundedEnemy'},{start:202,end:224,action:'shield',lookAt:[0,-33,1]},{start:247,end:FILM_DURATION,action:'shield',lookAt:[0,-28,3]}],
   scout:[{start:35,end:38.3,action:'idle',lookAt:'king'},{start:38.3,end:40,action:'point',lookAt:[-1.3,-61.85,1.1]},{start:112.7,end:115.4,action:'inspect',lookAt:[1,-62,1]},{start:115.4,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',handSide:0,lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224.5,action:'pull',lookAt:[-4.8,-23.93,1.31]},{start:259,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   engineer:[{start:0,end:24,action:'work'},{start:107.35,end:114.22,action:'talk',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.8,-24.3,1.31]},{start:252,end:278,action:'work',lookAt:FILM_FAMILY_PARK.wheel},{start:279,end:300,action:'work',lookAt:FILM_FAMILY_PARK.wheel}],
@@ -487,8 +487,8 @@ function filmActorDefinitions() {
       actions:[{start:depart+7,end:depart+15,action:i%2?'talk':'inspect',lookAt:[destination,74,1.4]}]});
   }
   actors.push(
-    {...filmVillager('granary-keeper','porter'),name:'ผู้ดูแลคลัง',path:[[0,-20.65,19.25],[47,-20.65,19.25],[50,-20.25,18.9,0,'stop']],
-      heading:Math.PI,actions:[{start:45,end:48,action:'bow',lookAt:'queen'},{start:48,end:52,action:'point',lookAt:'store-guard'}]},
+    {...filmVillager('granary-keeper','porter'),name:'ผู้ดูแลคลัง',path:[[0,-20.54,20.13],[49,-20.54,20.13],[50.65,-20.25,19.9,0,'stop']],
+      heading:Math.PI,actions:[{start:45,end:46.8,action:'bow',lookAt:'queen'},{start:46.8,end:49.4,action:'idle',lookAt:'queen'},{start:49.4,end:52,action:'idle',lookAt:'store-guard'}]},
     {...filmVillager('market-cook','baker'),name:'คนครัวตลาด',path:[[0,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[55,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[58,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[68,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[69,-13.38,12.77],[71,-13.38,10.15],[72,-14.1,10.15,0,'stop']],
       heading:Math.PI,actions:[{start:54,end:58.78,action:'wave',lookAt:'store-guard'},{start:58.78,end:59.71,action:'inspect',lookAt:[-14.60,13.21,1.065]},
         {start:59.71,end:65,action:'work',lookAt:[-14.12,12.12,.78]}]},
@@ -544,8 +544,8 @@ const FILM_SHOTS = [
   // Hold the speaker first, then let the reply and departure carry the cut.
   {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,
     insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
-  {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
-    finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
+  {start:46,end:49.25,eye:[-20.25,16.75,1.89],target:[-21.98,19.78,1.39],fov:47,
+    finishOn:{start:47.99,end:48.90,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-14.30,19.83,2.61],endEye:[-14.45,19.60,2.34],target:[-15.65,17.0,.65],endTarget:[-15.49,16.82,.71],fov:53,finishOn:{start:51.24,end:51.96,eye:[-14.55,20.08,2.49],target:[-15.38,16.71,1.06]},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
   {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,finishOn:{start:57.1,end:58.81,eye:[-16.68,11.65,2.2],target:[-14.68,13.06,1.08]},label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
   {start:61,end:66,eye:[20.75,2.15,2.39],endEye:[20.4,4,2.32],target:[22.84,5.80,1.03],endTarget:[23.1,5.93,1.06],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},

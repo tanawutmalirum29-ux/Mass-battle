@@ -438,3 +438,25 @@ test('the side camera holds the guard lowering the shield and then raising the s
     }
   }
 });
+
+test('the granary opening holds the queen and the hatch before revealing the receiving guard',()=>{
+  for(const t of [46.55,47.35,47.7,48.04]){
+    const f=api.filmFrameAt(t),q=f.actors.find(x=>x.id==='queen'),k=f.actors.find(x=>x.id==='granary-keeper'),p=api.storyActorPose(q,t);
+    const head=landmarks(f,q).find(m=>m.name==='head').p;
+    const hatch=f.props.find(x=>x.id==='store-hatch').point;
+    const handle=q.contacts[0].point;
+    for(const aspect of [16/9,9/16])for(const [name,pt] of [['queen',head],['hatch',hatch],['hand',handle]]){
+      const o=project(pt,f.camera,aspect);
+      assert.ok(o.depth>.12&&o.x>.08&&o.x<.87&&o.y>.09&&o.y<.79,name+' at '+t+' is clipped at '+axis(o)+' ratio '+aspect);
+    }
+    assert.ok(Math.hypot(k.x-f.camera.eye[0],k.y-f.camera.eye[1])>Math.hypot(q.x-f.camera.eye[0],q.y-f.camera.eye[1]),
+      'the keeper stays behind rather than dominating the foreground');
+    if(t>=47.35){
+      const [dx,dy]=[f.camera.eye[0]-q.x,f.camera.eye[1]-q.y],facing=q.heading+p.headYaw;
+      const view=(dx*Math.cos(facing)+dy*Math.sin(facing))/Math.hypot(dx,dy);
+      assert.ok(view>.24,'queen turns her speaking face to camera at '+t+' view '+view);
+      assert.equal(k.action,'idle');
+    }
+  }
+});
+function axis({x,y}){return x.toFixed(2)+','+y.toFixed(2);}
