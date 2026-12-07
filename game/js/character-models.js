@@ -172,14 +172,18 @@ function makeFigureMesh(kind, detail=2) {
     loft([[0,thick*.84,thick*.95],[.28,thick*1.13,thick*1.06,.025],
       [.72,thick*.91,thick*.80,.023],[1,thick*.72,thick*.76]],giant?m.hide:m.leather);
     joint++;
-    loft([[0,thick*.80,thick*.85],[.31,thick*.96,thick*.87,-.036],
-      [.69,thick*.72,thick*.68,-.026],[1,thick*.59,thick*.63]],knight?m.iron:spear?m.brass:zombie?flesh:m.leather);
     if(zombie) {
-      loft([[.015,thick*.91,thick*.98], [.23,thick*.99,thick*.99,-.025],
-        [.43,thick*.89,thick*.92,-.036]],m.leather);
-      panel([[thick*.67,-thick*.49,.310],[thick*.77,thick*.53,.335],
-        [thick*.58,thick*.30,.496],[thick*.55,-thick*.24,.430]],m.leather);
-    }
+      // One connected leg surface: cloth to skin at the torn hem.
+      loft([[-.14,thick*.96,thick*.99,0,0,m.leather],
+        [.17,thick*1.03,thick*1.02,-.023,0,m.leather],
+        [.36,thick*.92,thick*.91,-.035,0,m.leather],
+        [.40,thick*.78,thick*.79,-.034,0,flesh],
+        [.72,thick*.70,thick*.66,-.028,0,flesh],
+        [1,thick*.63,thick*.65]],flesh);
+      if(!compact)panel([[thick*.65,-thick*.49,.325],[thick*.77,thick*.57,.349],
+        [thick*.62,thick*.30,.480],[thick*.57,-thick*.21,.412]],m.leather);
+    }else loft([[0,thick*.80,thick*.85],[.31,thick*.96,thick*.87,-.036],
+      [.69,thick*.72,thick*.68,-.026],[1,thick*.59,thick*.63]],knight?m.iron:spear?m.brass:m.leather);
     if(!compact&&(knight||spear||giant)) {
       loft([[.06,thick,thick],[.22,thick*1.05,thick],[.74,thick*.73,thick*.8]],knight?m.steel:giant?m.hide:m.brass,6);
     }
@@ -196,7 +200,7 @@ function makeFigureMesh(kind, detail=2) {
       [-.045,.33,thick,.13],[.06,.24,thick*.92,.04],[.16,.15,thick*.78,-.035]],
       knight?m.iron:m.leather);
     joint=j.rightArm+delta;
-    const arm=giant?.32:zombie?.16:.195;
+    const arm=giant?.32:zombie?.182:.195;
     loft([[-.05,arm*.66,arm*.71],[.16,arm*1.09,arm],[.52,arm*.93,arm*.86,.023],
       [1,arm*.67,arm*.68]],(knight||mage||archer)?m.cloth:flesh);
     if(knight||spear||giant||mage) {
@@ -206,7 +210,7 @@ function makeFigureMesh(kind, detail=2) {
       if(!compact)loft([[.25,w*.97,w*.96],[.32,w*.92,w*.91]],m.gold);
     }
     joint++;
-    const wrist=giant?.17:.107;
+    const wrist=giant?.17:zombie?.123:.107;
     loft([[0,arm*.73,arm*.71],[.28,arm*.88,arm*.77,.025],
       [1,mage?.28:wrist,mage?.24:wrist*.94]],mage?m.cloth:flesh);
     if(!compact||knight||giant)loft([[.36,thick*.93,thick*.96],[.46,thick,thick],
@@ -304,8 +308,8 @@ function makeFigureMesh(kind, detail=2) {
     // Round, low-set head. Build the expression against its actual faceted surface
     // rather than placing flat pieces in front of the face.
     const headStart=vertices.length;
-    const crown=[[-.125,.22,.32,.086],[.035,.37,.433,.087],[.195,.45,.485,.060],
-      [.355,.49,.554,.035],[.548,.489,.573,.004],[.716,.420,.521,-.030],
+    const crown=[[-.125,.22,.32,.086],[.035,.37,.454,.103],[.195,.45,.485,.060],
+      [.355,.49,.564,.035],[.548,.489,.573,.004],[.716,.420,.521,-.030],
       [.846,.321,.414,-.062],[.934,.174,.245,-.077]];
     const skullSides=compact?8:12;
     loft(crown,flesh,skullSides);
