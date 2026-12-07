@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
-const api=vm.runInContext('({filmFrameAt,FILM_CAMP_POT,FILM_CAMP_RATION,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
+const api=vm.runInContext('({filmFrameAt,FILM_DYER_YARD,FILM_ANSWER_KNOCKS,FILM_CAMP_POT,FILM_CAMP_RATION,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
 const cast=['woundedEnemy','medic','queen'];
 
@@ -395,4 +395,28 @@ test('the bridge camera clears the captain’s speaking gesture without changing
   }
   assert.equal(api.filmFrameAt(114).shot.number,17);
   assert.notDeepEqual(api.filmFrameAt(114).camera.eye,api.filmFrameAt(113.999).camera.eye);
+});
+
+test('the answering knocks lead from the shut gate to the dye works and landing without changing the cut timing',()=>{
+  const {x,y,pierX,boatX,boatY}=api.FILM_DYER_YARD;
+  assert.ok(y<-44&&x>6.05);
+  assert.ok(boatY>-42&&boatY<-34);
+  assert.deepEqual(Array.from(api.FILM_ANSWER_KNOCKS),[319.1,319.65,321.6]);
+  assert.deepEqual(Array.from(api.filmFrameAt(319.1).camera.eye),[2.3,-17.2,2.7]);
+  assert.equal(api.filmFrameAt(317.999).shot.number,34);
+  assert.equal(api.filmFrameAt(322).shot.number,36);
+  for(const time of [319.48,319.65,320,321,321.6,321.999]){
+    const frame=api.filmFrameAt(time);
+    assert.equal(frame.shot.number,35);
+    assert.equal(frame.gateOpen,0);
+    assert.ok(frame.camera.eye[0]>6.05,'view the outside shoreline from beyond the bridge parapet');
+    for(const a of [16/9,9/16])for(const [id,point] of [
+      ['roof',[x,y,4.05]],['fabric',[x,y+2.83,1.65]],['vat',[x+1.9,y+1.63,.91]],
+      ['pier',[pierX,-41.55,.24]],['boat',[boatX,boatY,-.20]]
+    ]){
+      const p=project(point,frame.camera,a);
+      assert.ok(p.depth>.12&&p.x>.10&&p.x<.90&&p.y>.08&&p.y<.74,
+        `${id} at ${time} / ${a} stays above the captions: ${p.x}, ${p.y}`);
+    }
+  }
 });
