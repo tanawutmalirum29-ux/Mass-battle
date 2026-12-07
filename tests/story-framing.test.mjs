@@ -595,3 +595,30 @@ test('the market introduction moves in for Yai Un’s question without obscuring
     }
   }
 });
+
+test('the fountain turn shows Mali in profile when pointing and reveals the potter awning within the same shot',()=>{
+  for(let tick=0;tick<100;tick++){
+    const time=262+tick/10,frame=api.filmFrameAt(time),camera=frame.camera;
+    const mali=frame.actors.find(a=>a.id==='child'),pose=api.storyActorPose(mali,time);
+    const marks=landmarks(frame,mali),head=marks.find(m=>m.name==='head');
+    assert.equal(frame.shot.number,29);
+    if(time>=265&&time<269){
+      const dx=camera.eye[0]-mali.x,dy=camera.eye[1]-mali.y,face=mali.heading+pose.headYaw;
+      assert.ok((dx*Math.cos(face)+dy*Math.sin(face))/Math.hypot(dx,dy)>.43,
+        'the second pointing beat shows a recognisable three-quarter profile');
+      assert.ok(!frame.actors.some(a=>a.visible!==false&&a.id!=='child'&&rayHitsActor(camera.eye,head.p,a)),
+        'foreground walkers do not block her face on the pointing beat');
+    }
+    for(const aspect of [16/9,1,9/16]){
+      const safe=(point,left=.03,right=.97)=>{
+        const p=project(point,camera,aspect);
+        assert.ok(p.depth>.12&&p.x>left&&p.x<right&&p.y>.1&&p.y<.78,
+          `${point} outside the subtitle-safe picture at ${time}, aspect ${aspect}`);
+      };
+      if(time<269)safe(head.p,.08,.93);
+      if(time<265)safe([-19,-8,1.60],.1,.9);
+      if(time>=265&&time<269)for(const mark of marks.filter(m=>m.name.startsWith('hand')))safe(mark.p);
+      if(time>=270.9)safe([-22.91,-4.18,2.22]);
+    }
+  }
+});
