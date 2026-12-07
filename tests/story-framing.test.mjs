@@ -420,3 +420,21 @@ test('the answering knocks lead from the shut gate to the dye works and landing 
     }
   }
 });
+
+test('the side camera holds the guard lowering the shield and then raising the same bag in both crops',()=>{
+  for(const t of [49.27,49.45,49.64,49.88,49.91,50.2,50.46,51.15,52.1]){
+    const f=api.filmFrameAt(t),guard=f.actors.find(a=>a.id==='store-guard');
+    const shield=f.props.find(a=>a.id==='store-guard-rested-shield');
+    const sack=f.props.find(a=>a.id==='store-guard-cargo');
+    assert.equal(f.shot.number,8);
+    assert.ok(guard.stagedShield&&shield&&sack);
+    for(const a of [16/9,9/16])for(const [name,point] of [
+      ...(t<=50.46?[['held or resting shield',shield.point]]:[]),['sack',sack.point],
+      ['guard',landmarks(f,guard).find(m=>m.name==='head').p]
+    ]){
+      const p=project(point,f.camera,a);
+      assert.ok(p.depth>.12&&p.x>.13&&p.x<.88&&p.y>.075&&p.y<.77,
+        `${name} should be readable at ${t} / ${a}: ${p.x}, ${p.y}`);
+    }
+  }
+});
