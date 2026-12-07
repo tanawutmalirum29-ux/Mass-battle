@@ -227,6 +227,25 @@ function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
     mesh.ellipsoid(xx,yy,z,height*.3,height*.26,height*.27,colours[(n+variant)%3],7);
   }
 }
+// Scenery only: a covered stone recess against the west tower. The short
+// edge stops behind the current handwheel; the east-facing work area is open.
+const STORY_WEST_RECESS=Object.freeze({
+  back:{x:-6.96,y:-24.21,z:.015,width:.24,depth:2.45,height:2.66},
+  top:{x:-6.11,y:-24.21,z:2.685,width:2.10,depth:2.56,height:.165}
+});
+function storyStageWestRecess(mesh){
+  const {back,top}=STORY_WEST_RECESS;
+  const block=(p,c)=>mesh.box(p.x,p.y,p.z,p.width,p.depth,p.height,c);
+  block(back,'#848b7b');block(top,'#aaa994');
+  mesh.box(top.x,top.y,2.850,2.17,2.61,.084,'#baba9e');
+  for(let row=1;row<6;row++){
+    const z=row*.43,offset=(row%2)*.34;
+    mesh.box(-6.831,back.y,z,.018,2.43,.022,'#a2a392');
+    for(const y of [-24.93+offset,-24.23+offset])
+      mesh.box(-6.826,y,z-.44,.012,.020,.426,'#929487');
+  }
+  mesh.quad([-6.84,-25.41,.043],[-5.08,-25.41,.043],[-5.08,-23.01,.043],[-6.84,-23.01,.043],'#a1a38e');
+}
 const STORY_BRIDGE_WALK=Object.freeze({halfDeck:6.05,halfLane:3.90,south:-43.60,north:-32.40,top:.28});
 function storyStageBridgeWalk(mesh){
   // Keep the historical outline, parapet and actor routes. Use a flush change
@@ -874,7 +893,8 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   for(const x of [-5.65,5.65]) mesh.box(x,-28,0,1.3,2.16,4.8,'#c2c3a7');
   mesh.box(0,-28,10.25,11.7,2.6,.55,'#c4c8b0');
   for(let x=-5;x<=5;x+=2)mesh.box(x,-28,10.75,1.05,2.5,.85,'#c7c9ae');
-  // Gate winch: drum, rope, ratchet and standing handwheel inside the west tower.
+  // This model reads as a sheltered space beside the west tower. Shared stage marks remain fixed.
+  storyStageWestRecess(mesh);
   mesh.box(-5.9,-24.1,0,1.7,1.4,.3,'#9c9d84');
   for(const x of [-6.5,-5.3])mesh.box(x,-24.1,.2,.17,.55,1.3,'#74553c');
   mesh.cylinder([-6.55,-24.1,1.31],[-4.83,-24.1,1.31],.29,'#8a6340',10);
