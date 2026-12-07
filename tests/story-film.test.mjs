@@ -526,3 +526,28 @@ test('the parked wagons clear the market cross-lane and keep the ration crew out
     for(const id of ['mother','child'])assert.ok(distance(actor(frame,id),frame.cart)>1.2);
   }
 });
+
+test('wagon helpers turn into their lifting marks in forward steps without overshooting',()=>{
+  const f=new CinematicStory(),ids=['guard-0','guard-1','commander'];
+  for(let i=0;i<287;i++){
+    const time=122+i*.05,frame=f.sample(time),before=f.sample(time-.01);
+    for(const id of ids){
+      const a=actor(frame,id),prev=actor(before,id);
+      assert.equal(a.backpedal,false,`${id} must approach forward at ${time}`);
+      const dx=a.x-prev.x,dy=a.y-prev.y,d=Math.hypot(dx,dy);
+      if(d>.0004)assert.ok((dx*Math.cos(a.heading)+dy*Math.sin(a.heading))/d>.08,
+        `${id} is facing along the step at ${time}`);
+      if(id!=='commander')assert.ok(a.y>=-62.601,'side helpers cannot overshoot the side lifting stop');
+      if(time>131&&id==='guard-1')assert.ok(Math.hypot(a.x-actor(frame,'child').x,a.y-actor(frame,'child').y)>.92);
+    }
+  }
+  const atGrip=f.sample(137.35);
+  for(const id of ids){
+    const a=actor(atGrip,id),dx=atGrip.cart.x-a.x,dy=atGrip.cart.y-a.y;
+    assert.equal(a.action,'work');
+    assert.equal(a.moving,false);
+    assert.ok((dx*Math.cos(a.heading)+dy*Math.sin(a.heading))/Math.hypot(dx,dy)>.94,
+      `${id} faces the cart before lifting`);
+    assert.ok(a.contacts.some(c=>c?.weight>.1));
+  }
+});
