@@ -321,6 +321,17 @@ const STORY_MARKET_EDGE=[
   {x:-24.56,y:-5.13,w:.72,d:.49,kind:'low textile'},
   {x:-24.52,y:1.08,w:.79,d:.63,kind:'crate'}
 ];
+const STORY_APOTHECARY=Object.freeze({x:24,y:20.1,width:9.2,depth:6.1,roofOverhang:.5});
+function storyStageApothecary(mesh){
+  const {x,y,width,depth}=STORY_APOTHECARY;
+  storyStageHouse(mesh,x,y,width,depth,3.5,'#5f7e79','#d9ceb0');
+  const south=y-depth*.5;
+  mesh.box(x,south-.07,1.9,2.4,.1,.65,'#ece2be');
+  mesh.box(x,south-.17,2,.48,.06,.45,'#ad554a');
+  mesh.box(x,south-.21,2.17,.9,.06,.12,'#ad554a');
+  mesh.quad([x-.82,south-1.75,.031],[x+.82,south-1.75,.031],
+    [x+.82,south-.15,.031],[x-.82,south-.15,.031],'#b1ad91');
+}
 function storyStageMarketEdge(mesh){
   for(const [i,p] of STORY_MARKET_EDGE.entries()){
     const {x,y,w,d,kind}=p;
@@ -851,10 +862,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   for(let k=0;k<10;k++)storyStageSack(mesh,-26+(k%5)*.72,18.7-Math.floor(k/5)*.65,0,.9);
   for(let k=0;k<3;k++)storyStageBarrel(mesh,-18.9+k*.8,20.5,0,.8);
   // The apothecary faces the ward across the clear ambulance street.
-  storyStageHouse(mesh,24,17.5,9.2,6.1,3.5,'#5f7e79','#d9ceb0');
-  mesh.box(24,14.38,1.9,2.4,.1,.65,'#ece2be');
-  mesh.box(24,14.28,2,.48,.06,.45,'#ad554a');
-  mesh.box(24,14.24,2.17,.9,.06,.12,'#ad554a');
+  storyStageApothecary(mesh);
   storyStageHospital(mesh);
   storyStageOuterDistricts(mesh);
   // Market stalls, food, a fountain and a cartwright's workbench.

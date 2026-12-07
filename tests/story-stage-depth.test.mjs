@@ -169,3 +169,13 @@ test('the chipped bowl has an uneven clay fracture and the rim matches the share
   const intermediate=new Set(lip.filter(p=>p[2]>mark[2]+.01&&p[2]<bowl.base+bowl.height-.005).map(p=>p[2].toFixed(4)));
   assert.ok(intermediate.size>=4,'the broken lip has several unequal cut heights rather than one triangular notch');
 });
+
+test('the apothecary awning and ward wall leave a wide unobstructed cross street',()=>{
+  const {shop,ward}=vm.runInContext('({shop:STORY_APOTHECARY,ward:STORY_ROOM_LAYOUTS.find(r=>r.id==="hospital")})',context);
+  const wardEdge=ward.bounds[3]+.42/2,awning=shop.y-shop.depth/2-shop.roofOverhang;
+  assert.ok(awning-wardEdge>=5.9 && awning>14.85);
+  const m=new api.StoryMesh();
+  context.storyStageApothecary(m);
+  for(let i=0;i<m.data.length;i+=9)
+    assert.ok(m.data[i+1]>=15.25,'the pharmacy model and porch never enter the carriage road');
+});
