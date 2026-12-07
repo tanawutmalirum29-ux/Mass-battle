@@ -34,6 +34,7 @@ function dramaFuneralEpisode(story){
   if(story.id==='still-alive-ep02')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST,DRAMA_NURSE,DRAMA_NAPHA]};
   if(story.id==='still-alive-ep03')return {...story,illustratedShots:4,cast:[DRAMA_NAPHA,...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_REGISTRAR,DRAMA_PLOEN]};
   if(story.id==='still-alive-ep04')return {...story,illustratedShots:3,cast:[DRAMA_FUNERAL_CAST[0],DRAMA_FUNERAL_CAST[3],DRAMA_PLOEN,DRAMA_NURSE,DRAMA_REGISTRAR]};
+  if(story.id==='still-alive-ep06')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_NAPHA]};
   if(story.id==='still-alive-ep05')return {...story,illustratedShots:5,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_NAPHA,DRAMA_PLOEN]};
   return story;
 }
@@ -105,6 +106,8 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 }
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
+  if(story.id==='still-alive-ep06'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
+    return board.shotIndex<2?dramaGreenhouseFrame(t,board):dramaArchiveNoticeFrame(t,board);
   if(story.id==='still-alive-ep05'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
     return [dramaDressingFrame,dramaParkingFrame,dramaLabHallFrame,dramaLodgingFrame,dramaDressingFinaleFrame][board.shotIndex](t,board);
   if(story.id==='still-alive-ep04'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
@@ -832,4 +835,105 @@ function dramaDressingFinaleFrame(t,board){
   const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['mala','teera']};
   const {board:unused,...frame}=board;
   return {...frame,setId:'drama-dressing-room',mood:'solemn',camera,actors,props:[{id:'dressing-keepsake',name:'กล่องรูปในครอบครัว',point:keepsake,open},{id:'dressing-documents',point:docs}]};
+}
+
+function dramaGreenhouseFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const isHands=shotIndex===1,z=.005;
+  const start=(x,y,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
+  const l=isHands?filmPathSample([[u,-1.02,2.19,z],[u+.31,-1.02,2.19,z],[u+2.48,-.65,4.14,z,'stop'],[scene.end,-.65,4.14,z]],t,.17):start(-1.02,2.19,.16);
+  const n=isHands?filmPathSample([[u,1.02,2.48,z],[u+.62,1.02,2.48,z],[u+3.01,.60,4.24,z,'stop'],[scene.end,.60,4.24,z]],t,-2.95):start(1.02,2.48,-2.98);
+  const slide=isHands?1:filmPhase(t,u+.89,u+3.4);
+  const bottle=filmVector([-.74,2.18,.895],[-.193,2.34,.858],slide);
+  const contact=isHands?filmPhase(t,u+2.77,u+3.72)*(1-filmPhase(t,second.start+.12,second.start+1.35)):0;
+  const grip=!isHands?filmPhase(t,u+.32,u+.87)*(1-filmPhase(t,u+3.48,u+3.94)):0;
+  const hands=[-.035,4.24,1.059],vent=[2.45,8.9,2.74];
+  const gazeL=isHands?filmVector(hands,dramaHeadMark(n,1.52),filmPhase(t,second.start-.70,second.start+.23)):
+    filmVector(bottle,dramaHeadMark(n,1.54),filmPhase(t,first.start-.52,first.start+.49));
+  const viewerFocus=isHands?hands:vent;
+  const gazeN=filmVector(viewerFocus,dramaHeadMark(l,1.57),filmPhase(t,second.start-.57,second.start+.59));
+  const make=(who,mark,form,face,lookAt,contacts,naph)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.21)*(1-filmPhase(age,span-.22,span)):0;
+    const mouth=w*.47*Math.sin(Math.PI*age*(naph?2.3:2.46))**2;
+    const a=isHands&&!mark.moving?{...mark,heading:naph?-3.04:.08}:mark;
+    return {...who,...a,lookAt,speaking,villager:form,facialGeometry:face,featured:true,visible:true,
+      action:mark.moving?'walk':speaking?'talk':'idle',actionTime:mark.moving?t-mark.segmentStart:t,
+      contacts,performance:speaking?{tone:naph?'concern':'warm',weight:w,mouth,round:mouth*.18,accent:w*.16}:null};
+  };
+  const actors=[make(DRAMA_FUNERAL_CAST[0],l,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,gazeL,
+      [null,{point:isHands?hands:[bottle[0]-.075,bottle[1]-.018,bottle[2]+.071],weight:isHands?contact:grip}],false),
+    make(DRAMA_NAPHA,n,DRAMA_NAPHA_FORM,DRAMA_NAPHA_FACE,gazeN,
+      isHands?[{point:[hands[0]+.038,hands[1]+.03,hands[2]+.031],weight:contact},null]:null,true)];
+  const shots=isHands?[
+    {end:u+2.78,eye:[-2.6,1.45,2.21],to:[-2.41,1.68,2.08],target:[-.10,3.9,1.28],next:[-.03,4.08,1.3],fov:49,label:'แม่เดินตามลดาออกจากโต๊ะ'},
+    {end:first.start-.18,eye:[.03,3.40,1.47],to:[.03,3.47,1.42],target:[-.03,4.24,1.06],next:[-.03,4.24,1.08],fov:38,label:'แม่จับมือและนึกถึงแผลเก่า'},
+    {end:second.start-.18,eye:[-.25,3.0,1.71],to:[-.16,3.06,1.68],target:[.6,4.24,1.52],next:[.6,4.24,1.55],fov:41,label:'แม่ยังกลัวคำตอบว่าลูกคนเล็กอยู่ไหน'},
+    {end:scene.end,eye:[.34,3.06,1.70],to:[.27,3.13,1.67],target:[-.65,4.14,1.55],next:[-.65,4.14,1.57],fov:41,label:'ลดาไม่เร่งให้แม่ยืนยันชื่อ'}
+  ]:[
+    {end:u+1.97,eye:[-2.74,-.99,2.29],to:[-2.51,-.82,2.17],target:[-.05,2.49,1.33],next:[.04,2.46,1.35],fov:48,label:'เรือนกระจกของบ้าน · เปิดโลกของความทรงจำ'},
+    {end:first.start-.17,eye:[-.34,1.43,1.71],to:[-.29,1.48,1.64],target:[-.32,2.28,.97],next:[-.18,2.34,.98],fov:40,label:'ลดาวางขวดเปล่า ไม่ได้ยื่นหลักฐาน'},
+    {end:second.start-.17,eye:[.44,1.23,1.68],to:[.31,1.28,1.66],target:[-1.02,2.19,1.53],next:[-1.02,2.19,1.55],fov:39,label:'ลดาพูดเรื่องที่แม่เคยสอน'},
+    {end:scene.end,eye:[-.39,1.34,1.71],to:[-.25,1.39,1.67],target:[1.02,2.48,1.53],next:[1.02,2.48,1.55],fov:41,label:'แม่จำคำพูดได้ แต่ยังไม่ตัดสินว่าใครเป็นใคร'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['lada','napha']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-greenhouse',mood:'solemn',camera,actors,props:[{id:'greenhouse-bottle',name:'ขวดเปล่า',point:bottle}]};
+}
+
+function dramaArchiveNoticeFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const isArchive=shotIndex===2;
+  const pos=(x,y,heading)=>({x,y,z:.004,heading,moving:false,segmentStart:u});
+  const n=pos(1.08,2.64,-2.91);
+  const l=pos(-1.10,2.38,.17);
+  const d=filmPathSample([[u,-3.73,.10,.004],[u+.78,-3.73,.10,.004],[u+3.52,-2.25,2.66,.004,'stop'],[scene.end,-2.25,2.66,.004]],t,.39);
+  const m=pos(4.91,3.43,-1.03);
+  const slide=filmPhase(t,u+1.28,u+3.76),folder=[.64-.49*slide,2.39,.853];
+  const tPhone=[d.x+.288,d.y+.16,.93+.19*filmPhase(t,u+3.5,u+4.88)];
+  const mPhone=[m.x+.147,m.y-.24,.96+.18*filmPhase(t,second.start-.55,second.start+.14)];
+  const contact=filmPhase(t,u+.76,u+1.27)*(1-filmPhase(t,u+3.93,u+4.39));
+  const make=(who,mark,form,face,lookAt,contacts)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.16)*(1-filmPhase(age,span-.21,span)):0;
+    const mouth=w*.47*Math.sin(Math.PI*age*(who.id==='napha'?2.45:2.6))**2;
+    return {...who,...mark,lookAt,contacts,speaking,villager:form,facialGeometry:face,featured:true,visible:true,
+      action:mark.moving?'walk':speaking?'talk':'idle',actionTime:mark.moving?t-mark.segmentStart:t,
+      performance:speaking?{tone:isArchive?'firm':'concern',weight:w,mouth,round:mouth*.17,accent:w*.15}:null};
+  };
+  const actors=isArchive?[
+    make(DRAMA_NAPHA,n,DRAMA_NAPHA_FORM,DRAMA_NAPHA_FACE,filmVector(folder,dramaHeadMark(l,1.59),filmPhase(t,first.start-.39,first.start+.28)),
+      [{point:[folder[0]+.106,folder[1]-.10,folder[2]+.07],weight:contact},null]),
+    make(DRAMA_FUNERAL_CAST[0],l,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,filmVector(folder,dramaHeadMark(n,1.57),filmPhase(t,second.start-1.2,second.start+.23)),null)
+  ]:[
+    make(DRAMA_FUNERAL_CAST[1],{...d,heading:d.moving?d.heading:.26},DRAMA_FORMAL[1],DRAMA_FACIAL_GEOMETRY.teera,t<first.start-.83?[.34,3.12,1.66]:tPhone,
+      [null,{point:[tPhone[0],tPhone[1],tPhone[2]+.038],weight:filmPhase(t,u+3.48,u+4.62)}]),
+    make(DRAMA_FUNERAL_CAST[2],m,DRAMA_FORMAL[2],DRAMA_FACIAL_GEOMETRY.mala,filmVector(mPhone,[4.54,1.54,1.62],filmPhase(t,second.start+.19,second.start+.65)*.71),
+      [null,{point:[mPhone[0],mPhone[1],mPhone[2]+.04],weight:filmPhase(t,second.start-1.09,second.start-.19)}])
+  ];
+  const aide=filmPathSample([[u,-.95,3.48,.004],[u+3.29,-2.16,5.29,.004],[u+5.0,-3.42,6.17,.004,'stop'],
+    [scene.end,-3.42,6.17,.004]],t,2.43);
+  const parcel=[aide.x-.21,aide.y+.18,1.015];
+  if(!isArchive&&t<u+5.0)actors.push(make({id:'household-aide',name:'ผู้ช่วยในบ้าน',role:'civilian'},aide,
+    {...DRAMA_PLOEN_FORM,face:1,palette:dramaPalette('#7e8173','#516259','#aaae9c')},DRAMA_PLOEN_FACE,
+    [-3.57,6.32,1.52],[{point:[parcel[0]-.11,parcel[1],parcel[2]+.06],weight:1},null]));
+  const shots=isArchive?[
+    {end:u+2.25,eye:[-2.22,-1.03,2.14],to:[-2.08,-.92,2.09],target:[.13,2.72,1.33],next:[.14,2.70,1.34],fov:48,label:'ห้องเก็บเอกสารเปิดแล็บครั้งแรก'},
+    {end:first.start-.18,eye:[-.28,1.42,1.74],to:[-.22,1.50,1.70],target:[.11,2.39,.96],next:[.13,2.39,.97],fov:38,label:'แม่แยกแฟ้มเก่าที่จะส่งตรวจ'},
+    {end:second.start-.15,eye:[-.21,1.35,1.73],to:[-.14,1.42,1.71],target:[1.08,2.64,1.52],next:[1.08,2.64,1.55],fov:41,label:'คุณนภายังไม่ชี้ชื่อแทนหลักฐาน'},
+    {end:scene.end,eye:[.06,1.49,1.70],to:[-.06,1.54,1.65],target:[-1.10,2.38,1.51],next:[-1.10,2.38,1.54],fov:41,label:'ลดาขอบคุณโดยไม่ขอให้แม่เปลี่ยนใจทันที'}
+  ]:[
+    {end:u+3.58,eye:[-4.24,-.77,2.21],to:[-4.12,-.62,2.12],target:[-1.34,2.78,1.29],next:[-1.63,2.83,1.35],fov:49,label:'ธีรเห็นคนถือแฟ้มออกจากบ้าน'},
+    {end:second.start-.64,eye:[-1.13,1.82,1.69],to:[-1.20,1.87,1.66],target:[-2.25,2.66,1.48],next:[-2.25,2.66,1.51],fov:41,label:'ธีรหยุดหน้าห้อง ไม่เคาะ แล้วส่งข้อความ'},
+    {end:scene.end,eye:[5.40,2.18,1.75],to:[5.38,2.30,1.70],target:[4.91,3.43,1.53],next:[4.91,3.43,1.56],fov:41,label:'มาลาได้รับข้อความแล้วตัดสินใจขยับนัด'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:isArchive?['napha','lada']:['teera','mala']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:isArchive?'drama-perfume-archive':'drama-private-hall',mood:'solemn',camera,actors,
+    props:isArchive?[{id:'family-archive-folder',name:'แฟ้มเก่า',point:folder}]:[
+      ...(t<u+5.0?[{id:'family-archive-folder',point:parcel}]:[]),
+      ...(t>=u+3.8&&t<second.start-.64?[{id:'drama-device',point:tPhone,lit:t>u+4.9}]:[]),
+      ...(t>=second.start-.64?[{id:'drama-device',point:mPhone,lit:true}]:[])]};
 }

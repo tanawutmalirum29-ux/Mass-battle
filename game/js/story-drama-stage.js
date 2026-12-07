@@ -1230,3 +1230,113 @@ function drawDramaDressingProps(mesh,frame){
   const [u,v,w]=frame.props.find(h=>h.id==='dressing-documents').point;
   for(let i=0;i<3;i++)mesh.box(u+i*.006,v-i*.013,w+i*.008,.34,.205,.007,i===2?'#d9c4a2':'#a99576');
 }
+
+function buildDramaGreenhouse(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const trim='#667d72',wall='#a5a58c',plaster='#c8c9a9';
+  b(0,3,-.16,9.7,12.4,.16,'#c6c4ae');
+  for(let x=-4.4;x<4.8;x+=.98)b(x,3,.001,.017,12.2,.008,'#a9aea0');
+  for(let y=-2.75;y<9.1;y+=1.12)b(0,y,.001,9.59,.017,.008,'#a6ad9d');
+  b(0,9.23,0,9.6,.18,.72,wall);
+  b(0,9.28,3.18,9.7,.14,.16,trim);
+  for(const x of [-4.65,-3.08,-1.54,0,1.54,3.08,4.65])b(x,9.2,.72,.075,.095,2.58,trim);
+  for(const y of [-2.5,.8,4,7,9.2]){
+    for(const x of [-4.62,4.62]){
+      b(x,y,.055,.095,.11,3.25,trim);
+      mesh.cylinder([x,y,3.23],[0,y,4.04],.058,trim,5);
+    }
+    b(0,y,3.22,9.4,.081,.088,trim);
+  }
+  // Pale reflection strips, not opaque panes across camera lines.
+  b(-4.65,3.0,.03,.16,12.37,.66,wall);
+  b(4.65,3.0,.03,.16,12.37,.66,wall);
+  b(-4.64,3,2.29,.10,12.35,.06,trim);
+  b(4.64,3,2.29,.10,12.35,.06,trim);
+  for(const x of [-3.65,3.65])for(const y of [-1.1,1.1,3.5,5.8,8.15]){
+    b(x,y,.038,1.32,1.62,.37,'#a49576');
+    b(x,y,.394,1.14,1.45,.028,'#776b52');
+    for(let k=0;k<3;k++){
+      const u=x-.36+k*.34,v=y-.28+k*.24,h=.47+((k+(y>4?1:0))%3)*.18;
+      mesh.cylinder([u,v,.41],[u,v,h+.40],.019,'#6b7853',5);
+      mesh.ellipsoid(u,v,h+.25,.26,.26,.33,k%2?'#83996b':'#617e5e',7);
+      mesh.ellipsoid(u+.12,v-.08,h+.39,.14,.16,.17,k%2?'#90a076':'#8b9870',6);
+    }
+  }
+  b(0,2.25,.754,1.43,.76,.064,'#967b61');
+  for(const x of [-.609,.609])for(const y of [2.0,2.52])b(x,y,.015,.081,.082,.74,'#86725d');
+  b(0,2.36,.82,.51,.27,.033,'#baa789');
+  // Vent support stays far behind the pair.
+  b(2.63,9.16,2.60,2.34,.07,.06,trim);
+  mesh.cylinder([2.49,8.31,2.05],[2.49,9.13,2.55],.022,trim,6);
+  b(2.4,10.29,0,3.86,.50,1.08,plaster);
+  buildDramaBangkokSkyline(mesh,63,true);
+}
+
+function drawDramaGreenhouseProps(mesh,frame){
+  const p=frame.props?.find(h=>h.id==='greenhouse-bottle');if(!p)return;
+  const [x,y,z]=p.point;
+  mesh.cylinder([x,y,z],[x,y,z+.111],.085,'#8faaa2',9,.073);
+  mesh.cylinder([x,y,z+.11],[x,y,z+.146],.069,'#a0b1a4',9,.036);
+  mesh.cylinder([x,y,z+.145],[x,y,z+.169],.037,'#a58e6d',9);
+  mesh.box(x,y-.075,z+.025,.10,.013,.049,'#ddd1ad');
+}
+
+function buildDramaPerfumeArchive(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,2,-.13,8.95,10.02,.13,'#c0c1af');
+  b(0,7.03,0,9.0,.17,3.31,'#aab7a7');
+  b(-4.43,2,0,.14,10.08,3.29,'#a8af9d');
+  b(4.43,2,0,.14,10.08,3.29,'#bec5b4');
+  for(const y of [-1.8,.7,3.2,5.7])b(0,y,3.20,6.90,.125,.075,'#c1c9b8');
+  b(0,2.49,.788,1.68,.81,.05,'#a1a193');
+  for(const x of [-.67,.67])for(const y of [2.18,2.79])b(x,y,.015,.077,.077,.773,'#74867f');
+  for(const x of [-2.61,2.61]){
+    for(const side of [-1,1])b(x+side*1.025,6.59,.07,.092,.68,2.51,'#748b83');
+    for(const z of [.48,1.14,1.79,2.48])b(x,6.59,z,2.12,.68,.063,'#82988d');
+    for(let i=0;i<8;i++)for(const z of [.543,1.203,1.853]){
+      const color=['#a68f75','#b9a588','#969b85','#8f8b83'][(i+(z>.9?2:0))%4];
+      b(x-.86+i*.24,6.50,z,.184,.51,.42,color);
+      b(x-.86+i*.24,6.231,z+.23,.11,.021,.07,'#d1cab2');
+    }
+  }
+}
+
+function buildDramaPrivateHall(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(-3.8,2,-.12,8.45,9.64,.12,'#adb8ac');
+  b(4.57,2,-.12,6.54,8.62,.12,'#aea38f');
+  b(.475,2,0,.24,10.1,3.25,'#979f93');
+  b(-7.96,2,0,.14,9.65,3.23,'#a5ab9c');
+  b(-3.78,6.79,0,8.43,.12,.82,'#9ba69b');
+  for(let i=0;i<7;i++)b(-7.58+i*1.13,6.72,.82,.053,.067,2.42,'#7e948d');
+  for(const y of [-1,1.5,4])b(-3.8,y,3.12,8.12,.088,.075,'#bdc3b1');
+  b(-2.6,2.38,0,.015,8.2,.008,'#909c90');
+  b(-4.91,2.38,0,.015,8.2,.008,'#909c90');
+  // The hall door remains closed throughout. It does not cover the performer.
+  b(.335,3.29,0,.047,1.17,2.46,'#817a6c');
+  b(.296,2.88,1.03,.042,.17,.039,'#b5b5a3');
+  b(7.80,2,0,.16,8.62,3.25,'#b4a898');
+  b(4.64,6.23,0,6.2,.13,.80,'#b4ae9d');
+  for(const x of [2.14,3.76,5.45,7.10])b(x,6.23,.8,.062,.075,2.38,'#8d998e');
+  b(6.80,4.67,.45,1.23,1.41,.088,'#9c8b7f');
+  b(6.80,5.35,.47,1.23,.073,.65,'#968878');
+  b(6.70,4.22,.08,.09,.08,.40,'#786b5f');
+  b(7.13,4.22,.08,.09,.08,.40,'#786b5f');
+  buildDramaBangkokSkyline(mesh,60,true);
+}
+
+function drawDramaArchiveNoticeProps(mesh,frame){
+  for(const p of frame.props||[]){
+    if(p.id==='family-archive-folder'){
+      const [x,y,z]=p.point;
+      mesh.box(x,y,z,.50,.33,.032,'#a58c6d');
+      mesh.box(x+.015,y+.015,z+.033,.415,.267,.013,'#ded0ac');
+      mesh.box(x+.17,y-.095,z+.047,.102,.064,.003,'#bda681');
+    }else if(p.id==='drama-device'){
+      const [x,y,z]=p.point;
+      mesh.box(x,y,z,.102,.054,.177,'#474d50');
+      mesh.box(x,y-.029,z+.015,.085,.009,.148,p.lit?'#9bbdc3':'#657477');
+      mesh.box(x,y-.035,z+.093,.062,.008,.024,'#bfd0c7');
+    }
+  }
+}
