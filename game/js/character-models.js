@@ -370,34 +370,49 @@ function makeFigureMesh(kind, detail=2) {
     // Round, low-set head. Build the expression against its actual faceted surface
     // rather than placing flat pieces in front of the face.
     const headStart=vertices.length;
-    const crown=[[-.135,.271,.339,.171],[.005,.405,.417,.204],[.148,.446,.451,.144],
-      [.317,.484,.521,.068],[.529,.492,.581,.016],[.722,.424,.533,-.029],
-      [.850,.321,.414,-.062],[.929,.207,.302,-.075],[.950,.107,.158,-.081]];
+    // Low, square jaw and full cheeks under a broad brow, with a tucked temple.
+    // Baked front profiles also place the eyelids and lips on the sculpt itself.
+    const crown=[[-.105,.304,.386,.161,.078],[-.050,.419,.478,.169,.052],
+      [.060,.438,.506,.146,.015],[.174,.444,.544,.104,.019],[.283,.465,.578,.061,.088],
+      [.400,.479,.572,.033,-.031],[.548,.498,.597,.010,-.004],
+      [.704,.433,.550,-.026,.015],[.832,.346,.458,-.056,.013],
+      [.919,.216,.321,-.070,0],[.948,.105,.147,-.078,0]];
     const skullSides=compact?9:12;
-    loft(crown,flesh,skullSides);
+    const rings=crown.map(([z,rx,ry,cx,cheek])=>Array.from({length:skullSides},(_,i)=>{
+      const theta=(i+.5)*TAU/skullSides,c=Math.cos(theta),d=Math.sin(theta);
+      const cheekPlane=Math.max(0,1-Math.abs(Math.abs(d)-.54)/.51);
+      const fore=c>0 ? Math.pow(c,.78) : c;
+      return [cx+rx*fore+cheek*cheekPlane*Math.max(0,c),ry*d,z];
+    }));
+    for(let h=1;h<rings.length;h++)for(let i=0;i<skullSides;i++){
+      const n=(i+1)%skullSides,lo=rings[h-1],hi=rings[h];
+      face([lo[i],lo[n],hi[n],hi[i]],flesh);
+    }
+    face([...rings[0]].reverse(),flesh);face(rings.at(-1),flesh);
+    softenPlanes(headStart,.36);
     function headFront(y,z) {
       let r=crown.findIndex(row=>row[0]>=z);
       if(r<1)r=r===0?1:crown.length-1;
-      const a=crown[r-1], b=crown[r];
-      const t=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
-      const rx=a[1]+(b[1]-a[1])*t, ry=a[2]+(b[2]-a[2])*t, cx=a[3]+(b[3]-a[3])*t;
+      const lo=rings[r-1],hi=rings[r];
+      const t=Math.max(0,Math.min(1,(z-lo[0][2])/(hi[0][2]-lo[0][2])));
+      const mix=(a,b)=>a+(b-a)*t;
       let out=-Infinity;
       for(let i=0;i<skullSides;i++){
-        const l=(i+.5)*TAU/skullSides,h=(i+1.5)*TAU/skullSides;
-        const lo=Math.sin(l)*ry,hi=Math.sin(h)*ry;
-        if(y<Math.min(lo,hi)-1e-8||y>Math.max(lo,hi)+1e-8)continue;
-        const u=Math.abs(hi-lo)<1e-8?.5:(y-lo)/(hi-lo);
-        out=Math.max(out,cx+rx*(Math.cos(l)*(1-u)+Math.cos(h)*u));
+        const n=(i+1)%skullSides;
+        const yl=mix(lo[i][1],hi[i][1]),yr=mix(lo[n][1],hi[n][1]);
+        if(y<Math.min(yl,yr)-1e-8||y>Math.max(yl,yr)+1e-8)continue;
+        const u=Math.abs(yr-yl)<1e-8?.5:(y-yl)/(yr-yl);
+        out=Math.max(out,mix(lo[i][0],hi[i][0])*(1-u)+mix(lo[n][0],hi[n][0])*u);
       }
-      return Number.isFinite(out)?out:cx;
+      return Number.isFinite(out)?out:crown[r][3];
     }
     const onHead=([y,z,lift])=>[headFront(y,z)+lift,y,z];
     const patch=(points,paint)=>panel(points.map(onHead),paint);
-    function eye(y,z,width,height) {
+    function eye(y,z,width,height,slant) {
       const count=compact?7:10;
       const ring=(size,lift)=>Array.from({length:count},(_,i)=>{
         const theta=i*TAU/count;
-        return onHead([y+Math.cos(theta)*width*size,z+Math.sin(theta)*height*size,lift]);
+        return onHead([y+Math.cos(theta)*width*size,z+(Math.sin(theta)*height+Math.cos(theta)*slant)*size,lift]);
       });
       const outer=ring(1.16,.015),rim=ring(.93,.038),iris=ring(.77,.075);
       const center=onHead([y,z,.107]);
@@ -407,10 +422,10 @@ function makeFigureMesh(kind, detail=2) {
         panel([rim[i],rim[j],iris[j],iris[i]],m.eye);
         panel([iris[i],iris[j],center],m.eye);
       }
-      oval(center[0]-.004,y+.022,z+.007,.020,width*.31,height*.43,m.ink,6);
+      oval(center[0]-.005,y-.014,z+.015,.023,width*.27,height*.40,m.ink,6);
     }
-    eye(.247,.474,.150,.129);
-    eye(-.241,.412,.125,.052);
+    eye(-.248,.429,.174,.144,-.018);
+    eye(.264,.365,.125,.052,.022);
     // Bevel the perimeter of each eyebrow with separate lit top and shadowed front.
     function brow(sign,shape) {
       const top=shape.map(([y,z])=>onHead([sign*y,z,.020]));
@@ -421,8 +436,8 @@ function makeFigureMesh(kind, detail=2) {
         panel([top[i],top[n],lip[n],lip[i]],i<2?m.oliveDeep:flesh);
       }
     }
-    brow(1,[[.074,.580],[.228,.608],[.393,.556],[.418,.612],[.230,.721],[.086,.645]]);
-    brow(-1,[[.075,.426],[.244,.463],[.387,.451],[.408,.519],[.254,.563],[.092,.529]]);
+    brow(-1,[[.074,.487],[.219,.572],[.418,.541],[.441,.612],[.232,.687],[.091,.555]]);
+    brow(1,[[.104,.386],[.251,.405],[.403,.442],[.415,.512],[.258,.481],[.115,.447]]);
     for(const side of [-1,1]) {
       // Outer cartilage rim, a folded lip and a recessed dark bowl, not a sphere.
       const rim=[[-.096,.445],[-.033,.513],[.068,.510],[.150,.445],
@@ -437,19 +452,19 @@ function makeFigureMesh(kind, detail=2) {
         panel([lip[i],lip[n],bowl[n],bowl[i]],i<3?m.oliveShade:m.oliveDeep);
       }
       panel(bowl,m.oliveDeep);
-      if(!compact)patch([[side*.422,.352,.013],[side*.324,.310,.027],
-        [side*.365,.242,.015],[side*.432,.270,.013]],m.oliveShade);
+      if(!compact)patch([[side*.464,.351,.016],[side*.344,.284,.018],
+        [side*.372,.231,.017],[side*.438,.267,.015]],m.oliveShade);
     }
     // A low broad nose, uneven grin and two blunt teeth, as in the C sheet.
-    const noseX=headFront(0,.330);
-    oval(noseX-.009,0,.334,.122,.117,.069,m.oliveShade,8);
-    if(!compact)for(const side of [-1,1])oval(noseX+.088,side*.055,.303,.021,.030,.020,m.oliveDeep,5);
-    patch([[-.264,.174,.023],[-.155,.249,.040],[-.042,.240,.049],[.065,.232,.049],
-      [.225,.206,.030],[.258,.103,.019],[.173,.090,.026],[-.175,.070,.030]],m.oliveShade);
-    patch([[-.217,.140,.046],[-.156,.208,.053],[-.055,.208,.060],[.090,.197,.060],
-      [.195,.177,.049],[.223,.114,.044],[.146,.104,.049],[-.154,.088,.049]],m.ink);
-    patch([[-.148,.205,.066],[-.074,.205,.074],[-.073,.142,.075],[-.146,.143,.069]],m.bone);
-    patch([[.055,.112,.070],[.130,.110,.063],[.128,.160,.063],[.053,.165,.072]],m.bone);
+    const noseX=headFront(0,.287);
+    oval(noseX-.018,0,.288,.111,.121,.064,m.oliveShade,8);
+    if(!compact)for(const side of [-1,1])oval(noseX+.070,side*.061,.257,.020,.031,.019,m.oliveDeep,5);
+    patch([[-.282,.088,.027],[-.168,.212,.039],[-.054,.211,.046],[.080,.197,.044],
+      [.226,.164,.035],[.267,.078,.025],[.165,.073,.031],[-.171,.068,.030]],m.oliveShade);
+    patch([[-.243,.093,.048],[-.160,.178,.052],[-.061,.178,.058],[.086,.164,.058],
+      [.201,.138,.051],[.226,.088,.046],[.154,.087,.049],[-.160,.083,.050]],m.ink);
+    patch([[-.150,.174,.063],[-.071,.174,.069],[-.071,.111,.069],[-.146,.110,.063]],m.bone);
+    patch([[.057,.095,.066],[.133,.094,.060],[.131,.144,.061],[.057,.149,.066]],m.bone);
     // Raise the expression toward the overhead camera, without moving the rig/cues.
     const pitch=.10,c=Math.cos(pitch),d=Math.sin(pitch);
     for(let i=headStart;i<vertices.length;i+=8){
