@@ -5,13 +5,13 @@
 const PAINT = {
   cloth:0, fold:1, piping:2, ink:3, leather:4, hide:5, iron:6, steel:7, silver:8,
   brass:9, gold:10, skin:11, shade:12, moss:13, pale:14, stone:15, bone:16,
-  wood:17, ember:18, light:19, eye:20
+  wood:17, ember:18, light:19, eye:20, olive:21, oliveShade:22, oliveDeep:23
 };
 const FIGURE_COLORS = [
   ['#368bd4','#153b68','#8cdeef'], ['#d85344','#722c37','#ffc293']
 ].map(team=>[...team,'#232633','#543738','#996745','#435569','#8298a4','#d4e6e5',
   '#a57436','#f1c46d','#dfab82','#a37360','#799471','#b1c794','#75847e','#e6d7ab',
-  '#82573b','#ff9d3c','#fff2b4','#c4f489']);
+  '#82573b','#ff9d3c','#fff2b4','#c4f489','#9fa55c','#7b8046','#555b34']);
 function makeFigureMesh(kind, detail=2) {
   const compact=detail<2;
   const vertices=[], indices=[];
@@ -121,8 +121,8 @@ function makeFigureMesh(kind, detail=2) {
     }
   }
   const zombie=kind===0, knight=kind===1, spear=kind===2, archer=kind===3, giant=kind===4, mage=kind===5;
-  const flesh=zombie?m.pale:giant?m.moss:m.skin;
-  const shoulder=giant?.84:zombie?.49:.64;
+  const flesh=zombie?m.olive:giant?m.moss:m.skin;
+  const shoulder=giant?.84:zombie?.52:.64;
   // At a few pixels tall, keep the outline, team cloth and signature implement.
   // These limbs use the same joints and contact frames as the close-up models.
   if(detail===0) {
@@ -137,8 +137,8 @@ function makeFigureMesh(kind, detail=2) {
     loft([[-.23,.33,shoulder*.78],[.84,.40,shoulder*1.16],[1.05,.26,shoulder*.64]],m.cloth,4);
     if(mage)loft([[-.97,.55,.74],[-.12,.34,.48]],m.fold,4);
     joint=j.head;
-    if(zombie)loft([[-.09,.25,.33,.06],[.40,.48,.49,.04],[.82,.41,.43,-.03],
-      [1.00,.23,.25,-.04]],flesh,5);
+    if(zombie)loft([[-.13,.27,.38,.08],[.33,.49,.56,.04],[.63,.45,.53,.01],
+      [.87,.28,.34,-.035]],flesh,5);
     else loft([[0,.24,.29,.06],[.44,.40,.40],[mage?1.26:.80,mage?.035:.26,mage?.04:.27,-.08]],
       knight?m.steel:spear?m.brass:archer||mage?m.fold:flesh,5);
     joint=j.weapon;
@@ -170,16 +170,28 @@ function makeFigureMesh(kind, detail=2) {
     joint=j.rightThigh+delta;
     const thick=giant?.29:zombie?.17:.20;
     loft([[0,thick*.84,thick*.95],[.28,thick*1.13,thick*1.06,.025],
-      [.72,thick*.91,thick*.80,.023],[1,thick*.72,thick*.76]],giant?m.hide:zombie?m.fold:m.leather);
+      [.72,thick*.91,thick*.80,.023],[1,thick*.72,thick*.76]],giant?m.hide:m.leather);
     joint++;
     loft([[0,thick*.80,thick*.85],[.31,thick*.96,thick*.87,-.036],
       [.69,thick*.72,thick*.68,-.026],[1,thick*.59,thick*.63]],knight?m.iron:spear?m.brass:zombie?flesh:m.leather);
+    if(zombie) {
+      loft([[.015,thick*.91,thick*.98], [.23,thick*.99,thick*.99,-.025],
+        [.43,thick*.89,thick*.92,-.036]],m.leather);
+      panel([[thick*.67,-thick*.49,.310],[thick*.77,thick*.53,.335],
+        [thick*.58,thick*.30,.496],[thick*.55,-thick*.24,.430]],m.leather);
+    }
     if(!compact&&(knight||spear||giant)) {
       loft([[.06,thick,thick],[.22,thick*1.05,thick],[.74,thick*.73,thick*.8]],knight?m.steel:giant?m.hide:m.brass,6);
     }
     joint++;
-    if(zombie)loft([[-.18,.31,.197,.105,0,m.moss],[-.13,.35,.213,.12],
-      [-.045,.34,.211,.13],[.06,.24,.174,.04],[.16,.15,.132,-.035]],flesh);
+    if(zombie) {
+      loft([[-.18,.34,.206,.107,0,m.oliveShade],[-.11,.36,.218,.115],
+        [-.044,.32,.222,.122],[.045,.24,.196,.067],[.155,.159,.141,-.018]],flesh);
+      if(!compact)for(let i=0;i<4;i++) {
+        const y=(i-1.5)*.094;
+        oval(.366-Math.abs(y)*.35,y,-.095,.101,.049,.075,i%2?flesh:m.oliveShade,6);
+      }
+    }
     else loft([[-.18,.31,thick*.94,.105,0,m.ink],[-.13,.34,thick,.12],
       [-.045,.33,thick,.13],[.06,.24,thick*.92,.04],[.16,.15,thick*.78,-.035]],
       knight?m.iron:m.leather);
@@ -202,14 +214,13 @@ function makeFigureMesh(kind, detail=2) {
     joint++;
     const grips=(!zombie&&!side)||(spear&&side)||(archer&&side);
     if(zombie) {
-      oval(.070,0,.064,.226,.166,.154,flesh,compact?5:7);
-      // Three blunt fingers and a curled thumb, not pointed claws.
-      for(const finger of (compact?[0]:[-1,0,1])) {
-        const y=finger*.095;
-        rod([.12,y,.045],[.28-Math.abs(y)*.48,y*1.12,-.049],.070,flesh,.061,5);
-        if(!compact)oval(.283-Math.abs(y)*.48,y*1.13,-.061,.064,.062,.066,flesh,5);
+      oval(.078,0,.045,.251,.192,.173,flesh,compact?6:9);
+      // Broad knuckles and separate rounded tips, with no isolated finger segments.
+      if(!compact)for(const finger of [-1,0,1]) {
+        const y=finger*.106;
+        oval(.221-Math.abs(y)*.19,y,-.023,.140,.064,.091,flesh,7);
       }
-      oval(.106,-s*.147,.043,.106,.083,.100,m.moss,5);
+      oval(.115,-s*.142,.080,.113,.096,.109,m.oliveShade,6);
     }else if(grips)grippingHand(giant?1.30:1,knight?m.iron:flesh,s,archer&&!side);
     else oval(.025,0,.01,giant?.25:.15,giant?.19:.12,giant?.17:.095,knight?m.iron:flesh,compact?5:7);
     if(!zombie&&!grips&&!knight) {
@@ -239,7 +250,9 @@ function makeFigureMesh(kind, detail=2) {
     [.78,giant?.52:.40,shoulder],[.99,giant?.49:.33,shoulder*.95],
     [1.11,.20,shoulder*.55]],zombie?m.fold:giant?m.moss:knight?m.iron:spear?m.brass:archer?m.hide:m.cloth);
   loft([[.02,.31,shoulder*.75],[.16,.32,shoulder*.76]],m.leather);
-  if(!compact)oval(.30,0,.10,.060,.12,.085,m.gold,6);
+  if(!compact&&zombie)panel([[.345,-.113,.165],[.351,.109,.165],
+    [.351,.102,.045],[.351,-.102,.045]],m.hide);
+  else if(!compact)oval(.30,0,.10,.060,.12,.085,m.gold,6);
   if(knight||spear){
     loft([[.38,.34,shoulder*.83],[.72,.43,shoulder*1.01],[.94,.36,shoulder*.94]],
       knight?m.steel:m.brass);
@@ -247,12 +260,20 @@ function makeFigureMesh(kind, detail=2) {
     if(!compact)diamond([.44,0,.58],[.45,0,.86],.074,m.gold,m.bone);
   } else if(zombie) {
     for(const sign of [-1,1]) {
-      panel([[.22,sign*.47,1.01],[.34,sign*.14,.96],[.42,sign*.10,.67],
-        [.39,sign*.17,.50],[.36,sign*.11,.30],[.31,sign*.36,.41],[.24,sign*.46,.64]],m.cloth);
+      // Shoulder flap folds over the forward-facing vest panel.
+      panel([[.12,sign*.53,.91],[.24,sign*.39,1.061],[.33,sign*.173,1.02],
+        [.413,sign*.119,.73],[.359,sign*.189,.562],[.311,sign*.51,.736]],m.cloth);
+      panel([[.311,sign*.51,.736],[.359,sign*.189,.562],[.365,sign*.117,.415],
+        [.315,sign*.388,.304],[.262,sign*.449,.513]],m.cloth);
+      panel([[.236,sign*.498,.88],[.312,sign*.515,.735],[.209,sign*.611,.68],
+        [.11,sign*.599,.771]],m.fold);
     }
     if(!compact) {
-      panel([[.407,-.33,.66],[.423,-.24,.69],[.411,-.18,.60],[.399,-.28,.55]],flesh);
-      panel([[.317,.31,.42],[.356,.12,.37],[.287,.17,-.15],[.257,.32,.03]],m.cloth);
+      // Ragged tear in the blue/red vest, large enough to read at the usual camera.
+      panel([[.407,.234,.653],[.425,.167,.680],[.426,.116,.593],
+        [.396,.152,.511],[.385,.235,.531],[.396,.206,.567]],flesh);
+      panel([[.326,-.28,.404],[.371,-.106,.371],[.328,-.14,.227],
+        [.352,-.052,.235],[.307,-.182,-.103],[.249,-.329,.106]],m.cloth);
     }
   } else if(giant||archer) {
     strap([giant?.33:.29,-shoulder*.79,.94],[giant?.49:.39,-.05,.68],.118,giant?m.cloth:m.fold);
@@ -280,27 +301,82 @@ function makeFigureMesh(kind, detail=2) {
 
   joint=j.head;
   if(zombie) {
-    // The C concept: bulbous skull, one wide eye, one squint and a crooked grin.
-    loft([[-.10,.25,.31,.10],[.08,.39,.42,.10],[.29,.44,.49,.055],[.53,.47,.53,.025],
-      [.76,.42,.48,-.018],[.95,.32,.37,-.045],[1.04,.18,.21,-.055]],flesh);
-    for(const side of [-1,1]) {
-      const wide=side>0, y=side*.237, z=wide?.571:.538;
-      const eyeX=.397;
-      oval(eyeX,y,z,.072,wide?.157:.141,wide?.156:.079,m.ink,compact?5:8);
-      oval(eyeX+.039,y,z,.057,wide?.124:.107,wide?.123:.045,m.eye,compact?5:8);
-      oval(eyeX+.087,y+side*.027,z+.005,.022,wide?.043:.033,wide?.059:.029,m.ink,5);
-      if(!compact&&wide)oval(eyeX+.107,y-.005,z+.034,.012,.018,.020,m.bone,5);
-      const lift=wide?.070:0;
-      panel([[.461,side*.078,.606+lift],[.325,side*.386,.615+lift],
-        [.283,side*.384,.718+lift],[.373,side*.146,.739+lift],
-        [.430,side*.082,.677+lift]],m.moss);
-      oval(-.014,side*.495,.39,.098,.084,.137,flesh,6);
+    // Round, low-set head. Build the expression against its actual faceted surface
+    // rather than placing flat pieces in front of the face.
+    const headStart=vertices.length;
+    const crown=[[-.125,.22,.32,.086],[.035,.37,.433,.087],[.195,.45,.485,.060],
+      [.355,.49,.554,.035],[.548,.489,.573,.004],[.716,.420,.521,-.030],
+      [.846,.321,.414,-.062],[.934,.174,.245,-.077]];
+    const skullSides=compact?8:12;
+    loft(crown,flesh,skullSides);
+    function headFront(y,z) {
+      let r=crown.findIndex(row=>row[0]>=z);
+      if(r<1)r=r===0?1:crown.length-1;
+      const a=crown[r-1], b=crown[r];
+      const t=Math.max(0,Math.min(1,(z-a[0])/(b[0]-a[0])));
+      const rx=a[1]+(b[1]-a[1])*t, ry=a[2]+(b[2]-a[2])*t, cx=a[3]+(b[3]-a[3])*t;
+      let out=-Infinity;
+      for(let i=0;i<skullSides;i++){
+        const l=(i+.5)*TAU/skullSides,h=(i+1.5)*TAU/skullSides;
+        const lo=Math.sin(l)*ry,hi=Math.sin(h)*ry;
+        if(y<Math.min(lo,hi)-1e-8||y>Math.max(lo,hi)+1e-8)continue;
+        const u=Math.abs(hi-lo)<1e-8?.5:(y-lo)/(hi-lo);
+        out=Math.max(out,cx+rx*(Math.cos(l)*(1-u)+Math.cos(h)*u));
+      }
+      return Number.isFinite(out)?out:cx;
     }
-    oval(.464,0,.393,.115,.091,.079,m.moss,6);
-    panel([[.484,-.199,.294],[.502,-.091,.325],[.502,.062,.290],
-      [.467,.158,.266],[.471,.125,.180],[.489,-.129,.175]],m.ink);
-    panel([[.506,-.122,.292],[.512,-.047,.298],[.512,-.041,.234],[.506,-.122,.246]],m.bone);
-    panel([[.509,.061,.191],[.507,.113,.198],[.508,.111,.245],[.510,.058,.238]],m.bone);
+    const onHead=([y,z,lift])=>[headFront(y,z)+lift,y,z];
+    const patch=(points,paint)=>panel(points.map(onHead),paint);
+    function eye(y,z,width,height) {
+      const count=compact?8:12;
+      const ring=(size,lift)=>Array.from({length:count},(_,i)=>{
+        const theta=i*TAU/count;
+        return onHead([y+Math.cos(theta)*width*size,z+Math.sin(theta)*height*size,lift]);
+      });
+      const outer=ring(1.16,.015),rim=ring(.93,.038),iris=ring(.77,.075);
+      const center=onHead([y,z,.107]);
+      for(let i=0;i<count;i++){
+        const j=(i+1)%count;
+        panel([outer[i],outer[j],rim[j],rim[i]],i<count*.5?m.oliveDeep:m.oliveShade);
+        panel([rim[i],rim[j],iris[j],iris[i]],m.eye);
+        panel([iris[i],iris[j],center],m.eye);
+      }
+      oval(center[0]-.004,y+.022,z+.007,.020,width*.31,height*.43,m.ink,6);
+    }
+    eye(.252,.475,.147,.123);
+    eye(-.239,.409,.122,.048);
+    // Forehead and brow form a solid fold over the eyelids instead of a floating line.
+    patch([[.085,.563,.055],[.205,.599,.100],[.375,.560,.062],[.411,.623,.025],
+      [.227,.692,.032],[.113,.665,.038]],m.oliveShade);
+    patch([[.085,.563,.055],[.205,.599,.100],[.375,.560,.062],
+      [.349,.538,.026],[.202,.569,.071],[.109,.536,.029]],m.oliveDeep);
+    patch([[-.097,.432,.048],[-.226,.460,.089],[-.378,.457,.057],[-.400,.529,.022],
+      [-.242,.562,.040],[-.118,.530,.037]],m.oliveShade);
+    patch([[-.097,.432,.048],[-.226,.460,.089],[-.378,.457,.057],
+      [-.352,.434,.030],[-.226,.440,.052],[-.119,.414,.022]],m.oliveDeep);
+    for(const side of [-1,1]) {
+      oval(.012,side*.525,.364,.113,.096,.122,flesh,7);
+      if(!compact)oval(.081,side*.582,.383,.044,.041,.066,m.oliveShade,6);
+    }
+    // A low broad nose, uneven grin and two blunt teeth, as in the C sheet.
+    const noseX=headFront(0,.330);
+    oval(noseX-.009,0,.334,.122,.117,.069,m.oliveShade,8);
+    if(!compact)for(const side of [-1,1])oval(noseX+.088,side*.055,.303,.021,.030,.020,m.oliveDeep,5);
+    patch([[-.250,.203,.020],[-.147,.247,.031],[-.061,.208,.039],[.060,.210,.039],
+      [.157,.223,.030],[.231,.174,.020],[.191,.098,.026],[-.166,.089,.029]],m.oliveDeep);
+    patch([[-.210,.200,.043],[-.144,.223,.050],[-.060,.186,.060],[.090,.184,.059],
+      [.167,.196,.048],[.198,.165,.042],[.161,.110,.046],[-.145,.109,.049]],m.ink);
+    patch([[-.145,.214,.064],[-.075,.194,.070],[-.081,.142,.071],[-.144,.151,.065]],m.bone);
+    patch([[.053,.110,.069],[.127,.111,.064],[.127,.154,.064],[.057,.153,.070]],m.bone);
+    // Raise the expression toward the overhead camera, without moving the rig/cues.
+    const pitch=.17,c=Math.cos(pitch),d=Math.sin(pitch);
+    for(let i=headStart;i<vertices.length;i+=8){
+      const x=vertices[i]-.020,z=vertices[i+2]-.42;
+      vertices[i]=.020+c*x-d*z;
+      vertices[i+2]=.42+d*x+c*z;
+      const nx=vertices[i+3],nz=vertices[i+5];
+      vertices[i+3]=c*nx-d*nz;vertices[i+5]=d*nx+c*nz;
+    }
   }else{
     const faceSize=giant?1.19:1;
     const w=.35*faceSize;

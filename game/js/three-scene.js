@@ -95,7 +95,7 @@ function createBattle3D() {
       int paint=vPaint%${FIGURE_COLORS[0].length};
       vec3 base=uColors[vPaint];
       float lit=.55+.57*diffuse+.09*n.z;
-      if(paint>=${PAINT.ember})lit=max(lit,1.1);
+      if(paint>=${PAINT.ember} && paint<=${PAINT.eye})lit=max(lit,1.1);
       vec3 col=base*lit+vec3(.055,.066,.08)*rim;
       if(paint>=${PAINT.iron} && paint<=${PAINT.gold}){
         col+=vec3(.27,.25,.21)*pow(max(0.,dot(n,normalize(sun+eye))),16.);
