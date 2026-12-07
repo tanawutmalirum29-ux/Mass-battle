@@ -825,6 +825,35 @@ function storyStageStockLink(mesh){
     }
   }
 }
+const STORY_CAMP_CANVAS = [
+  {x:-10.50,y:-78.95,w:4.9,d:4.4,top:2.85,cloth:'#a57864',shade:'#855e50'},
+  {x:-17.40,y:-77.80,w:5.8,d:4.6,top:3.05,cloth:'#a38968',shade:'#7c6c59'},
+];
+function storyStageCampCanvas(mesh){
+  // Canvas and ordinary camp stores are static scenic dressing on the grass.
+  // The ration scene's table, route, hand marks and timings remain untouched.
+  for(const [i,{x,y,w,d,top,cloth,shade}] of STORY_CAMP_CANVAS.entries()){
+    const a=x-w/2,b=x+w/2,c=y-d/2,e=y+d/2,h=1.68;
+    mesh.quad([a,c,h],[b,c,h],[b,y,top],[a,y,top],cloth);
+    mesh.quad([a,y,top],[b,y,top],[b,e,h],[a,e,h],shade);
+    mesh.quad([a,e,.07],[b,e,.07],[b,e,h],[a,e,h],shade);
+    mesh.tri([a,e,h],[a,y,top],[a,c,h],cloth);
+    mesh.quad([a,c,.07],[a,e,.07],[a,e,h],[a,c,h],cloth);
+    // A ridge seam and a rolled canvas edge keep the small tents readable
+    // as fabric, not as new solid walls in the landscape.
+    mesh.cylinder([a,y,top+.012],[b,y,top+.012],.026,'#ccb59a',5);
+    mesh.cylinder([b,c,h-.06],[b,e,h-.06],.065,shade,7);
+    for(const xx of [a+.74,b-.74])
+      mesh.cylinder([xx,c,h+.012],[xx,y,top+.015],.016,'#bea288',5);
+    for(const xx of [a,b])for(const yy of [c,e])
+      mesh.cylinder([xx,yy,.018],[xx,yy,h+.04],.075,'#6f5543',6);
+    mesh.box(x-.70,y+.72,.035,.87,.64,.49,'#8f6d50');
+    mesh.ellipsoid(x+.58,y+.64,.25,.47,.34,.22,'#ad9474',7);
+    mesh.ellipsoid(x+.91,y+.50,.17,.30,.30,.16,'#b8a080',7);
+    if(i===0)mesh.quad([b,c,1.17],[b,c+.53,1.17],[b,c+.53,1.68],[b,c,1.68],'#a45449');
+  }
+}
+
 function buildStorySet(mesh,{partitionFloors=true}={}) {
   const grass='#738360',stone='#b9b49c';
   // The river bed stays below the entire landscape. All walkable surfaces are
@@ -968,6 +997,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     for(const yy of [-4,4])mesh.cylinder([x-3.2,y,3.3],[x-4,y+yy,.03],.025,'#c2af81',4);
     storyStageBarrel(mesh,x+3.8,y,0,.8);
   }
+  storyStageCampCanvas(mesh);
   // An open ration tub: slatted sides, a visible bottom and the last few grains.
   const {tub,crate}=FILM_CAMP_RATION,tubX=tub.x,tubY=tub.y;
   mesh.cylinder([tubX,tubY,.05],[tubX,tubY,.11],.47,'#725637',12);
