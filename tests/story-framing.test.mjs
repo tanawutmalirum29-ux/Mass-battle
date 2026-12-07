@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
-const api=vm.runInContext('({filmFrameAt,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
+const api=vm.runInContext('({filmFrameAt,FILM_CAMP_RATION,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
 const cast=['woundedEnemy','medic','queen'];
 
@@ -301,4 +301,31 @@ test('the palace response insert keeps Saran and Rin visible until they leave to
   assert.equal(api.filmFrameAt(42.2).actors.find(a=>a.id==='commander').action,'bow');
   assert.ok(api.filmFrameAt(45.95).actors.filter(a=>a.id==='commander'||a.id==='scout').every(a=>a.moving));
   assert.equal(api.filmFrameAt(46).shot.number,7);
+});
+
+test('the ration insert shows the tub and its bottom before the report, with the same timings',()=>{
+  const {x,y,radius,height}=api.FILM_CAMP_RATION.tub;
+  assert.deepEqual(Array.from(api.filmFrameAt(70).camera.eye),[-5.5,-82.35,3.45]);
+  for(const time of [71.45,71.6,72,72.8,73.6,73.89]){
+    const frame=api.filmFrameAt(time);
+    assert.equal(frame.shot.number,12);
+    assert.equal(frame.subtitle,null);
+    for(const aspect of [16/9,9/16]){
+      const ring=Array.from({length:12},(_,i)=>{
+        const a=i*Math.PI/6;
+        return project([x+radius*Math.cos(a),y+radius*Math.sin(a),height],frame.camera,aspect);
+      });
+      const bottom=project([x,y,.12],frame.camera,aspect);
+      assert.ok(ring.every(m=>m.depth>.12&&m.x>.08&&m.x<.85&&m.y>.26&&m.y<.89));
+      assert.ok(bottom.depth>.12&&bottom.x>.17&&bottom.x<.80&&bottom.y>.48&&bottom.y<.86);
+      assert.ok(Math.max(...ring.map(m=>m.x))-Math.min(...ring.map(m=>m.x))>.21,
+        `the tub reads in both crops at ${aspect}`);
+    }
+  }
+  const report=api.filmFrameAt(74);
+  assert.equal(report.shot.number,12);
+  assert.notDeepEqual(report.camera.eye,api.filmFrameAt(73.89).camera.eye);
+  assert.equal(report.subtitle?.speaker,'woundedEnemy');
+  assert.equal(report.subtitle?.start,74);
+  assert.equal(api.filmFrameAt(77).shot.number,13);
 });
