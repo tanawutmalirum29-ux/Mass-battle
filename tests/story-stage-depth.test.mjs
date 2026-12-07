@@ -264,3 +264,25 @@ test('stone dressing at the west recess leaves the shared animation and every ro
     }
   }
 });
+
+test('the added camp canvas and ordinary stores stay on the grass away from scripted routes',()=>{
+  const shelter=vm.runInContext('STORY_CAMP_CANVAS',context);
+  const mesh=new api.StoryMesh();
+  context.storyStageCampCanvas(mesh);
+  assert.equal(shelter.length,2);
+  assert.ok(mesh.data.length>0);
+  for(let i=0;i<mesh.data.length;i+=9){
+    const [x,y,z]=mesh.data.slice(i,i+3);
+    assert.ok(x<-6.7&&y>-82&&y<-74&&z>=-.01,'no scenic mesh reaches the road');
+  }
+  for(let i=0;i<=670;i++){
+    const frame=api.filmFrameAt(i*.5);
+    for(const a of frame.actors){
+      if(a.visible===false||a.y>-73||a.y<-83||a.x>-7)continue;
+      for(const t of shelter){
+        const d=Math.hypot(Math.max(0,Math.abs(a.x-t.x)-t.w/2),Math.max(0,Math.abs(a.y-t.y)-t.d/2));
+        assert.ok(d>.55,'no character walks into a new scenic object: '+a.id+' at '+frame.time);
+      }
+    }
+  }
+});
