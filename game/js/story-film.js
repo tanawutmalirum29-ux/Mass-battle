@@ -391,12 +391,12 @@ function filmActorDefinitions() {
     // back to the same ground mark. Later the crew retrieves those exact
     // sacks for the ration convoy; each porter owns a separate lane and slot.
     const porter=filmVillager('porter-'+i,'porter'),x=-15+i*1.3;
-    const depart=45.3+i*2.2,pickup=depart+3.4,carry=pickup+2.2,unload=carry+8;
+    const depart=45.3+i*2.2,pickup=depart+3.4,carry=pickup+2.2,unload=carry+8+(i===1?2.0:0);
     const slot=i===1?-12.55:-10.85,stationY=12.25;
     const rest=[slot,FILM_KITCHEN.reserve.y,FILM_KITCHEN.reserve.z+FILM_KITCHEN.reserve.height+.30*porter.scale];
     actors.push({...porter,
       path:[[0,x,16],[depart,x,16],[pickup,x,18,0,'stop'],[carry,x,18],
-        [carry+2.0,slot,16.6],[unload,slot,stationY,0,'stop'],
+        [carry+2.0,slot,16.6],...(i===1?[[58.75,slot,14.20,0,'stop'],[61.1,slot,14.20]]:[]),[unload,slot,stationY,0,'stop'],
         [240,slot,stationY],...approach,...convoy],
       actions:[{start:pickup,end:carry,action:'pickup',heldItem:'sack'},
         {start:carry,end:unload,action:'carry',heldItem:'sack'},
@@ -490,8 +490,8 @@ function filmActorDefinitions() {
     {...filmVillager('granary-keeper','porter'),name:'ผู้ดูแลคลัง',path:[[0,-20.65,19.25],[47,-20.65,19.25],[50,-20.25,18.9,0,'stop']],
       heading:Math.PI,actions:[{start:45,end:48,action:'bow',lookAt:'queen'},{start:48,end:52,action:'point',lookAt:'store-guard'}]},
     {...filmVillager('market-cook','baker'),name:'คนครัวตลาด',path:[[0,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[55,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[58,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[68,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[69,-13.38,12.77],[71,-13.38,10.15],[72,-14.1,10.15,0,'stop']],
-      heading:Math.PI,actions:[{start:54,end:59,action:'wave',lookAt:'store-guard'},{start:59,end:59.78,action:'work',lookAt:[-14.96,12.94,.91]},
-        {start:59.78,end:65,action:'work',lookAt:[-14.12,12.12,.78]}]},
+      heading:Math.PI,actions:[{start:54,end:58.78,action:'wave',lookAt:'store-guard'},{start:58.78,end:59.71,action:'inspect',lookAt:[-14.60,13.21,1.065]},
+        {start:59.71,end:65,action:'work',lookAt:[-14.12,12.12,.78]}]},
     {...filmVillager('ward-orderly','herbalist'),name:'ผู้ช่วยหอผู้ป่วย',path:[[0,23.83,5.99],[63,23.83,5.99],[65.6,21.67,6.20,0,'stop']],
       heading:Math.PI/2,actions:[{start:58,end:66.5,action:'work',lookAt:[23.65,6.52,.88]}]},
     {...filmVillager('ward-runner','courier'),name:'คนส่งน้ำ',path:[[0,18.2,9.2],[55,18.2,9.2],[59,18.2,12],[64.2,10.15,13.12],[65,9.5,13.12,0,'stop'],[70.1,9.5,13.12],[76,17.3,12.7,0,'stop']],
@@ -547,7 +547,7 @@ const FILM_SHOTS = [
   {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
     finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-14.30,19.83,2.61],endEye:[-14.45,19.60,2.34],target:[-15.65,17.0,.65],endTarget:[-15.49,16.82,.71],fov:53,finishOn:{start:51.24,end:51.96,eye:[-14.55,20.08,2.49],target:[-15.38,16.71,1.06]},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
-  {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
+  {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,finishOn:{start:57.1,end:58.81,eye:[-16.68,11.65,2.2],target:[-14.68,13.06,1.08]},label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
   {start:61,end:66,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.
   {start:66,end:70,eye:[12,11.3,2.65],endEye:[12.1,11.3,2.5],target:[7.55,12.4,1.18],endTarget:[8.45,12.55,1.18],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},

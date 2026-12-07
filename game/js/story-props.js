@@ -86,12 +86,12 @@ function filmHand(actor,side,point,weight,shape='grip'){
 const FILM_KITCHEN_TRACKS=[
   // Finish scooping, visibly tip the ladle and leave the rice in the pot
   // before Pim speaks in the ward at 61 seconds.
-  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,[-14.13,12.22,.72]],[58.15,[-14.13,12.22,.72]],
-    [59.02,[-14.56,12.54,1.30]],[59.60,['store-guard-cargo',.06,-.04,.27]],[59.78,['store-guard-cargo',.06,-.04,.27]],
-    [60.24,[-14.12,12.12,1.25]],[60.61,[-14.12,12.12,1.25]],[60.92,[-14.13,12.22,.72]]],
-    grips:[['market-cook',0,57.70,61.34,[.08,-.08,.19]]]},
+  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,[-14.13,12.22,.72]],[59.66,[-14.13,12.22,.72]],
+    [59.86,[-14.57,12.54,1.27]],[60.04,['store-guard-cargo',.06,-.04,.27]],[60.13,['store-guard-cargo',.06,-.04,.27]],
+    [60.28,[-14.12,12.12,1.25]],[60.61,[-14.12,12.12,1.25]],[60.92,[-14.13,12.22,.72]]],
+    grips:[['market-cook',0,59.62,61.34,[.08,-.08,.19]]]},
   {id:'kitchen-grain',kind:'grain',name:'ข้าวลงหม้อครัวตลาด',keys:[[0,['store-guard-cargo',0,0,0]],
-    [59.60,['store-guard-cargo',0,0,.12]],[59.77,['kitchen-ladle',0,0,.04]],[60.35,['kitchen-ladle',.06,0,.04]],
+    [60.05,['store-guard-cargo',0,0,.12]],[60.15,['kitchen-ladle',0,0,.04]],[60.35,['kitchen-ladle',.06,0,.04]],
     [60.60,[-14.12,12.12,.68]]]}
 ];
 const FILM_BOWL_SHOW=[-22.84,-4.80,1.16];
@@ -203,7 +203,11 @@ function filmSilentReactions(time,cast){
 function filmStagePerformance(time,actors,cart,winch){
   const cast=Object.fromEntries(actors.map(a=>[a.id,a])),byId={},props=[];
   for(const track of FILM_PROP_SCORE){
-    const point=filmTrackPoint(track.keys,time,cast,byId);
+    let point=filmTrackPoint(track.keys,time,cast,byId);
+    if(track.id==='store-guard-cargo'&&time>=58.82&&time<60.25){
+      const transfer=filmPhase(time,58.82,59.22),settle=filmPhase(time,59.47,59.72);
+      point=filmVector(filmVector(point,[-14.60,13.21,1.065],transfer),[-15,12.96,.85],settle);
+    }
     const prop={id:track.id,kind:track.kind,name:track.name,point};
     if(track.id==='kitchen-ladle')prop.tilt=filmContactWeight(time,60.18,60.80,.16)*1.05;
     byId[track.id]=prop;props.push(prop);
@@ -214,8 +218,10 @@ function filmStagePerformance(time,actors,cart,winch){
     if(carrier?.heldItem){
       carrier.cargoProp=track.id;
       prop.scale=carrier.scale;
-      const age=carrier.actionTime,weight=carrier.action==='pickup'?filmPhase(age,.08,.85):
+      const age=carrier.actionTime;let weight=carrier.action==='pickup'?filmPhase(age,.08,.85):
         carrier.action==='setdown'?1-filmPhase(age,1.22,1.97):1;
+      if(track.id==='store-guard-cargo'&&time>=59.43&&time<61)
+        weight*=1-filmPhase(time,59.43,59.57);
       for(const side of [0,1]){
         const width=(side?1:-1)*.24*carrier.scale;
         filmHand(carrier,side,filmOffset(point,[-Math.sin(carrier.heading)*width,Math.cos(carrier.heading)*width,.019]),weight);
@@ -244,10 +250,14 @@ function filmStagePerformance(time,actors,cart,winch){
     const atHandle=[center[0]-.10*Math.cos(normal),center[1]-.10*Math.sin(normal),center[2]];
     filmHand(guard,1,atHandle,1-filmPhase(time,49.91,50.04));
   }
-  // The receiver takes the opposite side before the guard lets go. The bag
-  // remains on the low kitchen bench beside the open pot.
-  grip('market-cook',1,filmOffset(byId['store-guard-cargo'].point,[.21,-.06,.065]),58.85,60.20);
-  byId['store-guard-cargo'].open=filmPhase(time,59.1,59.60)*(1-filmPhase(time,63.3,64.6));
+  // Both cook hands support the sack while the guard still holds it. The
+  // cook guides it onto the bench, then takes the ladle with the freed hand.
+  const bag=byId['store-guard-cargo'].point;
+  filmHand(cast['market-cook'],0,filmOffset(bag,[-.13,-.19,.065]),
+    filmPhase(time,58.86,59.11)*(1-filmPhase(time,59.59,59.69)));
+  filmHand(cast['market-cook'],1,filmOffset(bag,[.14,-.08,.065]),
+    filmPhase(time,58.86,59.11)*(1-filmPhase(time,59.73,60.03)));
+  byId['store-guard-cargo'].open=filmPhase(time,59.36,59.68)*(1-filmPhase(time,63.3,64.6));
   byId['officer-ration'].tilt=filmContactWeight(time,85.1,87.2,.62)*1.08;
   const strain=filmContactWeight(time,136.4,145.8,.85);
   const cartMark=(long,side,height)=>filmActorMark({x:cart.x,y:cart.y,z:cart.z,heading:cart.rotation},long,side,height);
