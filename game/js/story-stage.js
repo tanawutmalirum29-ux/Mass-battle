@@ -254,17 +254,25 @@ function drawStoryAwning(mesh,x,y,colour,time) {
 }
 // A hollow glazed bowl with a missing piece on the lip, seen from the aisle.
 function storyStageBowl(mesh,x,y,z,radius,height,glaze,chipped=false,tilt=0) {
-  const count=16;
+  // Hold the darkest edge in one broken notch, with small irregular shoulders.
+  // The centre vertex is shared with the scripted thumb contact in story-props.
+  const rim=Array.from({length:16},(_,i)=>[i*Math.PI/8,1]).filter(([a])=>
+    !chipped||Math.abs(a-(Math.PI*2+FILM_CHIP_ANGLE))>.251);
+  if(chipped)for(const [offset,lip] of [[-.25,1],[-.185,.94],[-.12,.78],[-.073,.83],
+    [0,FILM_CHIP_LIP],[.055,.75],[.11,.72],[.158,.91],[.25,1]])
+    rim.push([Math.PI*2+FILM_CHIP_ANGLE+offset,lip]);
+  rim.sort((a,b)=>a[0]-b[0]);
   const ring=(i,r,h)=>{
-    const a=i*2*Math.PI/count,dx=r*radius*Math.cos(a),dz=h*height;
+    const [a]=rim[i%rim.length],dx=r*radius*Math.cos(a),dz=h*height;
     return [x+dx*Math.cos(tilt)+dz*Math.sin(tilt),y+r*radius*Math.sin(a),z+dz*Math.cos(tilt)-dx*Math.sin(tilt)];
   };
-  const lip=i=>chipped&&Math.cos(i*2*Math.PI/count-FILM_CHIP_ANGLE)>.999?FILM_CHIP_LIP:1;
-  for(let i=0;i<count;i++) {
-    const j=i+1,a=lip(i),b=lip(j);
-    mesh.quad(ring(i,.45,0),ring(j,.45,0),ring(j,1,b),ring(i,1,a),glaze);
-    mesh.quad(ring(i,1,a),ring(j,1,b),ring(j,.91,b),ring(i,.91,a),a<1||b<1?'#d99c72':'#e1cf9f');
-    const inside=chipped?'#72a9a3':'#ca926c';
+  const inside=chipped?'#72a9a3':'#ca926c';
+  for(let i=0;i<rim.length;i++){
+    const j=(i+1)%rim.length,a=rim[i][1],b=rim[j][1],broken=a<1||b<1;
+    const fallA=broken?.095:0,fallB=broken?.095:0;
+    mesh.quad(ring(i,.45,0),ring(j,.45,0),ring(j,1,b-fallB),ring(i,1,a-fallA),glaze);
+    if(broken)mesh.quad(ring(i,1,a-fallA),ring(j,1,b-fallB),ring(j,1,b),ring(i,1,a),i%2?'#dfb58d':'#ca936d');
+    mesh.quad(ring(i,1,a),ring(j,1,b),ring(j,.91,b),ring(i,.91,a),broken?'#e8c9a8':'#e1cf9f');
     mesh.quad(ring(i,.91,a),ring(j,.91,b),ring(j,.32,.19),ring(i,.32,.19),inside);
     mesh.tri(ring(i,.32,.19),ring(j,.32,.19),ring(0,0,.19),inside);
   }

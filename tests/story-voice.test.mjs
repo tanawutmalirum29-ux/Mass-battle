@@ -71,3 +71,23 @@ test('premiere voice timing follows PCM, restores on mute and never changes auth
     assert.equal(vm.runInContext('filmFrameAt(9).subtitle.speaker',context),lines[0].speaker);
   }finally{track.clear();}
 });
+
+test('a short voiced market take holds one bowl insert after the lift and preserves the cue keys',()=>{
+  const track=new Track();
+  const p=pack();
+  const line=lines.find(cue=>cue.speaker==='town-0');
+  p.lines.push({start:line.start,end:line.end,speaker:line.speaker,text:line.text,sampleRate:24000,
+    pcm:Buffer.alloc(103680*2).toString('base64')});
+  const edits=()=>vm.runInContext('({start:FILM_THUMB_INSERT.start,end:FILM_THUMB_INSERT.end,keys:storyVoiceLines(STORY_FILM).slice(0,2).map(c=>c.end)})',context);
+  const baseline=edits();
+  try{
+    track.pack=parse(p,story);track.enabled=true;
+    const {start,end,keys}=edits();
+    assert.ok(start>=17.48&&end-start>=2.399&&end<=20.75);
+    const continued=vm.runInContext('filmFrameAt(19.30).camera.eye.join()===filmFrameAt(19.60).camera.eye.join()',context);
+    assert.ok(continued,'do not jump between a close-up and general shot during the read');
+    assert.deepEqual(Array.from(keys),Array.from(baseline.keys));
+    track.enabled=false;
+    assert.deepEqual(edits(),baseline);
+  }finally{track.clear();}
+});

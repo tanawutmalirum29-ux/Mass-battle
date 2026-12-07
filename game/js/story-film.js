@@ -132,10 +132,12 @@ function filmFitSpeech(clips) {
     if(end<line[1]-.4){FILM_SPEECH_END.set(line,end);FILM_READINGS.set(line,filmSpeechPhrases(line,end));}
   }
   FILM_THUMB_CUE=filmClamp(FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start,16.05,20.25);
-  FILM_THUMB_INSERT.start=FILM_THUMB_CUE;FILM_THUMB_INSERT.end=FILM_THUMB_CUE+2.6;
+  FILM_THUMB_INSERT.start=Math.max(17.48,FILM_THUMB_CUE);
+  FILM_THUMB_INSERT.end=Math.min(20.75,Math.max(FILM_THUMB_INSERT.start+2.4,FILM_THUMB_CUE+2.6));
 }
 // Cut to the thumb on the second spoken phrase of Pa Paen's market line.
 const FILM_BOWL_LINE=FILM_DIALOGUE.find(line=>line[2]==='town-0');
+const FILM_BOWL_QUESTION=FILM_DIALOGUE.find(line=>line[0]===7&&line[2]==='town-1');
 let FILM_THUMB_CUE=FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start;
 const FILM_SPEAKERS=new Set(FILM_DIALOGUE.map(line=>line[2]));
 function filmDelivery(line,time,listening=false) {
@@ -280,7 +282,7 @@ function filmVillager(id,trade,age='adult'){
   const job=FILM_TRADES[trade];
   const sample=channel=>storyMotionHash(id+':'+channel);
   const pick=(items,channel)=>items[Math.floor(sample(channel)*items.length)];
-  const [cloth,dark,trim]=pick(FILM_DYES,'dye');
+  const [cloth,dark,trim]=id==='town-1'?['#80678f','#4e3d65','#ddccae']:pick(FILM_DYES,'dye');
   const skin=pick(['#ae7657','#c48a66','#d59d77','#e1b38b','#bc805e'],'skin');
   const hair=pick(age==='elder'?['#afa598','#837c76','#b8ae9e']:['#40302d','#574033','#684c36','#352d2e'],'hair');
   const palette=Object.freeze({cloth,dark,trim,skin,hair});
@@ -533,7 +535,7 @@ const FILM_EARLY_WINCH_INSERT={start:108,end:114,eye:[-2,-25.6,2.30],target:[-5.
 const FILM_THUMB_INSERT={start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2.6,eye:[-22.2,-6.1,1.62],target:filmOffset(FILM_BOWL_SHOW,[.02,0,.02]),fov:34};
 const FILM_SHOTS = [
   {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
-  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.85,1.90],target:[-22.30,-3.60,1.12],endTarget:[-22.42,-4.05,1.12],fov:48,endFov:44,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
+  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.85,1.90],target:[-22.52,-3.60,1.12],endTarget:[-22.60,-4.05,1.12],fov:48,endFov:44,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
   {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
     insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
   {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.2,-57.4,2.5],target:[-.79,-61.82,.81],endTarget:[-1.05,-61.7,.8],fov:41,endFov:42,
@@ -733,6 +735,11 @@ function filmFrameAt(value) {
       if(nearby&&!lookAt&&!gazeTarget){
         gazeTarget=filmLookTarget(partner,positions,poses);gazeWeight=performance.weight;
       }
+    }
+    if(line===FILM_BOWL_QUESTION&&speaking){
+      const progress=(time-line[0])/Math.max(.5,filmLineEnd(line)-line[0]);
+      const glance=filmPhase(progress,.20,.31)*(1-filmPhase(progress,.55,.68));
+      if(glance>0){gazeTarget=filmVector(lookAt||FILM_BOWL_HOME,FILM_BOWL_CHIP,glance);gazeWeight=1;}
     }
     const heading=filmFacing(def,time,pos,pose,lookAt),footwork=storyStepsAt(def.steps,time,pos,heading,def.scale);
     const previous=pose.start>0&&pose.actionTime<.28?filmActionAt(def,Math.max(0,pose.start-.001)):null;
