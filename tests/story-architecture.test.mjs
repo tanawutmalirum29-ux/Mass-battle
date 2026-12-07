@@ -11,18 +11,22 @@ const mesh=new api.StoryMesh();api.buildStorySet(mesh);
 // Inspect the triangles actually sent to the renderer, including furniture,
 // columns, roofs and window frames. A second simplified collision map could
 // otherwise say a camera is clear while the film shows a wall across a face.
-const triangles=[];
-for(let n=0;n<mesh.data.length;n+=27){
-  const a=mesh.data.slice(n,n+3),b=mesh.data.slice(n+9,n+12),c=mesh.data.slice(n+18,n+21);
-  const sub=(p,q)=>p.map((v,i)=>v-q[i]);
-  triangles.push({a,ab:sub(b,a),ac:sub(c,a),min:a.map((v,i)=>Math.min(v,b[i],c[i])),max:a.map((v,i)=>Math.max(v,b[i],c[i]))});
+function meshTriangles(mesh){
+  const triangles=[];
+  for(let n=0;n<mesh.data.length;n+=27){
+    const a=mesh.data.slice(n,n+3),b=mesh.data.slice(n+9,n+12),c=mesh.data.slice(n+18,n+21);
+    const sub=(p,q)=>p.map((v,i)=>v-q[i]);
+    triangles.push({a,ab:sub(b,a),ac:sub(c,a),min:a.map((v,i)=>Math.min(v,b[i],c[i])),max:a.map((v,i)=>Math.max(v,b[i],c[i]))});
+  }
+  return triangles;
 }
+const triangles=meshTriangles(mesh);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-function firstSurface(from,to){
+function firstSurface(from,to,surfaces=triangles){
   const d=to.map((v,i)=>v-from[i]),lo=from.map((v,i)=>Math.min(v,to[i])),hi=from.map((v,i)=>Math.max(v,to[i]));
   let closest=Infinity;
-  for(const tri of triangles){
+  for(const tri of surfaces){
     if(tri.min.some((v,i)=>v>hi[i])||tri.max.some((v,i)=>v<lo[i]))continue;
     const h=cross(d,tri.ac),det=dot(tri.ab,h);
     if(Math.abs(det)<1e-8)continue;
@@ -156,4 +160,30 @@ test('the granary walkway links the loading patch to the kitchen approach withou
   assert.ok(Math.hypot(a.base[0]+22.55,a.base[1]-20.08)<.34);
   assert.ok(a.padGap<.30 && a.threshold<.15);
   assert.ok(a.bottom>=.02&&a.top<.038&&a.count<120,JSON.stringify(a));
+});
+
+
+test('the dyehouse route has a clear sightline through the actual city and district meshes',()=>{
+  for(const name of ['story-season','story-season-stage'])
+    vm.runInContext(readFileSync(new URL('../game/js/'+name+'.js',import.meta.url),'utf8'),context);
+  const {story,sample,buildDistrict}=vm.runInContext('({story:PLANNED_EPISODES[0],sample:plannedEpisodeFrame,buildDistrict:storyDramaSetBuilder("city")})',context);
+  const extension=new api.StoryMesh();buildDistrict(extension);
+  const geometry=triangles.concat(meshTriangles(extension));
+  for(const scene of story.scenes){
+    const checks=[[scene.start+2,scene.staging.cast[0]]];
+    for(const {subtitle} of scene.moments)if(subtitle){
+      const actor=story.cast.find(a=>a.name===subtitle.speaker);
+      checks.push([(subtitle.start+subtitle.end)/2,actor.id]);
+    }
+    for(const [time,id] of checks){
+      const frame=sample(time,story),actor=frame.actors.find(a=>a.id===id);
+      assert.equal(frame.setId,'city');
+      const [face]=bodyMarks(frame,actor);
+      assert.equal(firstSurface(frame.camera.eye,face,geometry),null,scene.title+' / '+id);
+    }
+  }
+  const first=sample(9,story),last=sample(story.duration-1,story);
+  assert.equal(first.props[0].kind,'bowl');
+  assert.deepEqual(Array.from(first.props[0].point),Array.from(vm.runInContext('FILM_BOWL_HOME',context)));
+  assert.equal(last.season.props.find(prop=>prop.type==='map').unfold,1);
 });

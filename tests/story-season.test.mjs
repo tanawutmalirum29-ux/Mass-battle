@@ -34,7 +34,7 @@ test('all twelve Gate episodes have an unbroken screenplay and illustrated locat
         const frame=film.seek(at);
         assert.equal(frame.shotIndex,index);
         assert.equal(frame.season.description,beat.description);
-        assert.equal(frame.setId,'gate-season-'+scene.staging.set);
+        assert.equal(frame.setId,story.episode===2?'city':'gate-season-'+scene.staging.set);
         assert.ok(beat.description.length>16);
         assert.ok(!descriptions.has(beat.description),'no repeated filler card');descriptions.add(beat.description);
         assert.ok(frame.actors.length>0);assert.ok(frame.camera.eye.every(Number.isFinite));

@@ -150,6 +150,125 @@ function gateSeasonBoat(mesh){
   }
   mesh.box(0,6.9,.20,.14,.15,.64,'#6d5542');
 }
+// Additions sit on the same bank, jetty and gate road seen in the premiere.
+// Floors, skyline, city walls, market stalls and the original dye shed come
+// from the shared city buffer. Only this extension needs a second static mesh.
+function buildGateCityDistrict(mesh){
+  const {x,y,pierX}=FILM_DYER_YARD;
+  // Receiving wharf, flush with the old jetty, and the raised finishing veranda.
+  const platforms=[[pierX-4.2,-42.65,6.78,4.8,.265],[x+8.5,y+.2,9.2,6.9,.23]];
+  for(const [cx,cy,w,d,top] of platforms){
+    for(const dx of [-w/2+.18,0,w/2-.18])for(const dy of [-d/2+.18,d/2-.18])
+      mesh.box(cx+dx,cy+dy,-.84,.20,.23,top+.84,'#655343');
+    mesh.box(cx,cy,top-.16,w,d,.11,'#795e48');
+    const n=Math.ceil(d/.32);
+    for(let j=0;j<n;j++)mesh.box(cx,cy-d/2+(j+.5)*d/n,top-.05,w,d/n-.012,.05,j%3?'#a38160':'#b39470');
+  }
+  // The western head of the wharf meets the working bank by two low steps.
+  for(let j=0;j<2;j++)mesh.box(pierX-4.2,-45.22-j*.30,.005,2.7,.31,.17-j*.08,'#aa9470');
+  for(const px of [pierX-7.4,pierX-1.0]){
+    mesh.cylinder([px,-40.45,-.85],[px,-40.45,1.1],.12,'#69553f',8);
+    for(const z of [.89,.96])mesh.cylinder([px,-40.45,z],[px,-40.45,z+.05],.145,'#b99b6c',8);
+  }
+  // A worn gravel walk follows the quay. Slabs, dye stains and the piles
+  // mark the change from earth to the flood line, also visible in portrait.
+  storyStageFloor(mesh,x-3,y-4.2,32,2.2,.036,'#a48c6b');
+  for(let i=0;i<16;i++){
+    const px=x-17+i*1.68,py=y-4.2+.3*Math.sin(i*1.8);
+    mesh.box(px,py,.038,1.08+i%3*.12,.64,.035,i%3?'#bcab8c':'#ada58b',Math.sin(i)*.12);
+  }
+  for(const [px,py] of [[12,-48],[13,-47],[37,-46.7]]){
+    for(let i=0;i<4;i++)mesh.ellipsoid(px+Math.sin(i*3.3)*.6,py+Math.cos(i*1.7)*.4,px>30?.236:.028,
+      .16+i*.035,.11,.008,i%2?'#687575':'#596978',6);
+  }
+  for(const px of [8.5,10,14.4,28.5,30.4,39,41,43]){
+    const py=-42.65+.6*Math.sin(px);
+    for(let k=0;k<7;k++){
+      const stem=px+Math.cos(k*2.2)*.4,base=py+Math.sin(k*1.6)*.24;
+      mesh.tri([stem-.06,base,-.5],[stem+.07,base,-.5],[stem+.18*Math.sin(k),base+.10,.26+(k%3)*.14],k%2?'#7c8857':'#929c6a');
+    }
+  }
+  // Cloth panels hang in folds from crossbars on either side of the walking lanes.
+  for(const [left,back,length] of [[x-14,y-2.2,6.5],[x-11.6,y+3.0,3.1],[x+4.4,y-2.7,8.0]]){
+    for(const dx of [0,length])gateSeasonPost(mesh,left+dx,back,2.84);
+    mesh.cylinder([left-.15,back,2.76],[left+length+.15,back,2.76],.065,'#79583f',8);
+    const count=Math.floor(length/1.35),step=length/count;
+    for(let i=0;i<count;i++){
+      const tint=['#3e6287','#8496ae','#57577e','#ab9986'][i%4],drop=1.12+i%3*.26;
+      const edge=(u,v)=>[left+(i+.10+u*.8)*step,back+.09*Math.sin(u*11)+v*.09,2.74-v*drop];
+      for(let fold=0;fold<6;fold++){
+        const a=fold/6,b=(fold+1)/6;
+        mesh.quad(edge(a,0),edge(b,0),edge(b,.88),edge(a,.88),tint);
+        mesh.quad(edge(a,.88),edge(b,.88),edge(b,.93),edge(a,.93),'#cfba99');
+        mesh.quad(edge(a,.93),edge(b,.93),edge(b,1),edge(a,1),tint);
+      }
+    }
+  }
+  // Dye baths, racks of wound yarn and a covered wash bench frame the veranda.
+  for(const [px,py,base] of [[x-12.6,y+.3,0],[x-12.1,y+1.5,0],[x+12.1,y+1.35,.23],[x+11.9,y-.1,.23]]){
+    gateSeasonLathe(mesh,px,py,base,[[.38,0],[.56,.14],[.62,.66],[.54,.72],[.49,.65]],['#816249','#aa8562','#725d50'],14);
+    mesh.cylinder([px,py,base+.58],[px,py,base+.62],.50,'#435c80',14);
+  }
+  for(const px of [x+4.4,x+12.7])for(const py of [y-2.7,y+2.9])gateSeasonPost(mesh,px,py,3.65);
+  for(const py of [y-2.7,y+2.9])mesh.box(x+8.55,py,3.52,8.7,.20,.20,'#78573f');
+  storyStageRoof(mesh,x+8.55,y+.1,3.72,9.6,6.5,1.1,'#82745e');
+  for(const px of [x+4.8,x+5.23,x+5.66])
+    mesh.cylinder([px,y-1.72,.98],[px,y-2.36,.98],.20,'#666c91',10);
+  mesh.box(x+5.3,y-2.04,.23,1.8,1,.55,'#8b6b50');
+  // Workers live above the high-water line. Alleys between their houses open
+  // onto the drying yard, with reeds and garden trees returning at the edges.
+  for(const [px,py,w,d,h,roof] of [[10,-56,5.4,4.4,3.3,'#966b50'],[18,-59,6.3,5.2,4.0,'#7f705a'],
+    [27,-56,6.2,4.3,3.6,'#986d52'],[38,-57,7.1,5.6,4.4,'#7c8272'],[47,-48,5.7,4.7,3.5,'#99775d'],
+    [51,-59,6.2,4.7,4.7,'#7c6e5e']]){
+    storyStageHouse(mesh,px,py,w,d,h,roof);
+    const front=py+d/2;
+    mesh.box(px+w*.18,front+.065,.03,1.02,.13,2.08,'#79644e');
+    mesh.box(px+w*.18,front+.21,.02,1.28,.47,.14,'#b29c79');
+    const window=px-w*.24;
+    mesh.box(window,front+.09,1.19,1.22,.16,.96,'#57706c');
+    for(const z of [1.15,1.68,2.16])mesh.box(window,front+.2,z,1.34,.13,.07,'#8a7151');
+    for(const dx of [-.63,0,.63])mesh.box(window+dx,front+.20,1.16,.07,.12,1.03,'#8a7151');
+    for(const dx of [-.89,.89])mesh.box(window+dx,front+.12,1.18,.39,.10,.98,'#9b8260');
+  }
+  for(const [px,py,h] of [[8,-58,4.5],[15,-54,3.3],[22,-61,5.7],[36,-60,6.2],[42,-53,4.9],[45,-44,4.0],[55,-50,6]])
+    storyStageTree(mesh,px,py,h,1);
+  for(const [px,py] of [[14,-52],[21,-53],[29.8,-52],[42,-48]]){
+    storyStageBarrel(mesh,px,py,0,.8);storyStageSack(mesh,px+.8,py-.2,0,.72);
+  }
+  for(const [px,py] of [[10.6,-50.3],[28.9,-53.5],[39.2,-52.2]]){
+    storyStageBench(mesh,px,py);
+    for(let i=0;i<3;i++)mesh.cylinder([px-.68+i*.5,py-.21,.84],[px-.68+i*.5,py+.21,.84],.18,
+      ['#587483','#7d6b84','#a89570'][i],8);
+  }
+  buildGateMapRoom(mesh);
+}
+function buildGateMapRoom(mesh){
+  // Built against the south rampart, with an open door towards the city.
+  const x=32,y=-23.65;
+  storyStageFloor(mesh,x,y,11,7.35,.035,'#ae9d81');
+  const room={walls:[
+    {along:'x',at:y-3.65,from:x-5.5,to:x+5.5,height:4.1,thickness:.22,openings:[]},
+    {along:'x',at:y+3.65,from:x-5.5,to:x+5.5,height:4.1,thickness:.22,
+      openings:[{from:x-4.65,to:x-.8,sill:0,top:3.25},{from:x+.5,to:x+4.55,sill:1.16,top:3.3}]},
+    ...[-5.5,5.5].map(dx=>({along:'y',at:x+dx,from:y-3.65,to:y+3.65,height:4.1,thickness:.22,
+      openings:[{from:y-1.7,to:y+1.5,sill:1.1,top:3.1}]}))
+  ]};
+  storyStageRoomWalls(mesh,room,'#d0b995','#80654a');
+  storyStageRoof(mesh,x,y,4.1,11.9,8.1,1.5,'#806c57');
+  for(const dx of [-3.8,0,3.8])mesh.box(x+dx,y,3.92,.22,7.5,.20,'#765940');
+  // Rolled charts and gate fittings live on the rear wall, beside the open desk.
+  for(const z of [.70,1.48,2.26]){
+    mesh.box(x,y-3.30,z,8.75,.48,.10,'#937452');
+    for(let i=0;i<6;i++){
+      const px=x-3.55+i*1.13;
+      mesh.cylinder([px-.35,y-3.28,z+.23],[px+.4,y-3.28,z+.23],.13,i%3?'#c7ae80':'#a48c6b',10);
+      mesh.cylinder([px,y-3.28,z+.23],[px+.045,y-3.28,z+.23],.138,'#796453',10);
+    }
+  }
+  for(let i=0;i<4;i++)mesh.box(x+5.21,y-1.25+i*.53,1.35,.12,.14,.78,'#59685e');
+  for(const side of [-1,1])storyStageBarrel(mesh,x+side*4.8,y-2.6,0,.78);
+}
+
 function buildGateSeasonSet(mesh,type){
   if(!GATE_SEASON_SET_TYPES.includes(type))throw Error('Unknown Gate of Dawn set: '+type);
   const m=GATE_SEASON_MATERIALS;
@@ -228,6 +347,13 @@ function drawGateSeasonProp(mesh,prop,time=0){
     case 'table':drawGateSeasonTable(mesh,x,y,z,rotation);break;
     case 'bowl':storyStageBowl(mesh,x,y,z,(prop.radius||.22)*size,.17*size,prop.colour||'#4e8888',true);break;
     case 'meal':
+      if(prop.variant==='rice-parcel'){
+        const corners=[p(-.24,-.15,.02),p(.23,-.15,.02),p(.21,.15,.02),p(-.22,.15,.02)];
+        const fold=p(.02,-.01,.17);
+        for(let i=0;i<4;i++)mesh.tri(corners[i],corners[(i+1)%4],fold,['#829356','#657b4c','#9ca766','#768855'][i]);
+        mesh.cylinder(p(-.04,-.15,.025),fold,.014*size,'#d3bd88',6);
+        mesh.cylinder(fold,p(.045,.15,.025),.014*size,'#d3bd88',6);break;
+      }
       storyStageBowl(mesh,x,y,z,.18*size,.12*size,'#ac8665');
       mesh.ellipsoid(x,y,z+.10*size,.137*size,.137*size,.045*size,'#e0d6ae',14);break;
     case 'grain':
@@ -248,6 +374,10 @@ function drawGateSeasonProp(mesh,prop,time=0){
         const a=i/8,b=(i+1)/8,point=(u,v)=>hanging?p((u-.5)*.8,.018*Math.sin(u*Math.PI*8+time*.6)*v,-v*.86):p((u-.5)*(portable?.40:.67),(v-.5)*(portable?.52:.50),.012+.008*Math.sin(u*Math.PI*6));
         mesh.quad(point(a,0),point(b,0),point(b,1),point(a,1),prop.colour||m.indigo);
       }
+      if(prop.variant==='water-marks'){
+        for(let i=0;i<3;i++)mesh.cylinder(p(-.16,-.13+i*.10,.025),p(.14-i*.03,-.11+i*.10,.025),.014*size,'#333d62',5);
+        mesh.cylinder(p(.10,.15,.025),p(.10,.15,.033),.025*size,'#333d62',8);
+      }
       break;
     }
     case 'map':case 'ledger':{
@@ -258,6 +388,15 @@ function drawGateSeasonProp(mesh,prop,time=0){
         const path=[[-.45,-.18],[-.29,.08],[-.1,-.04],[.14,.18],[.39,.21]];
         const mark=(dx,dy,h)=>p(dx*w/1.15,dy*d/.72,h);
         for(let i=1;i<path.length;i++)mesh.cylinder(mark(...path[i-1],.024),mark(...path[i],.024),.012*size,'#6d8b8e',6);
+        if(prop.unfold!==undefined){
+          // A creased flap opens across the blank edge to uncover the old canal.
+          const angle=(1-prop.unfold)*Math.PI,flap=(u,v,lift=0)=>p(.48+Math.cos(angle)*u,v,.034+Math.sin(angle)*u+lift);
+          mesh.quad(flap(0,-.34),flap(.43,-.34),flap(.43,.34),flap(0,.34),'#cdbb92');
+          if(prop.unfold>.5){
+            const canal=[[.01,.17],[.11,.10],[.19,.13],[.29,-.03],[.39,-.08]];
+            for(let i=1;i<canal.length;i++)mesh.cylinder(flap(...canal[i-1],.009),flap(...canal[i],.009),.012,'#78583d',6);
+          }
+        }
         for(const [dx,dy]of [[-.32,-.2],[.28,.12],[.06,-.24]])mesh.box(...mark(dx,dy,.024),.07*w/1.15*size,.055*size,.014*size,'#877251',rotation);
       }else for(let i=0;i<6;i++)mesh.cylinder(p(-w*.37,-d*.36+i*d*.123,.023),p(w*(.35-(i%3)*.098),-d*.36+i*d*.123,.023),.0035*size,'#766c55',4);
       break;

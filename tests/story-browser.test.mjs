@@ -1005,3 +1005,38 @@ test('shot PNG always has exactly one reference badge with video debug on or off
     assert.ok(exact,'downloaded pixels must match the original frame with a single badge');
   }
 });
+
+test('episode two plays its bundled Thai narrator with the original speaker in the caption', {timeout:45000},async t=>{
+  const page=await open(t);
+  await page.locator('#storyPanelToggle').click();
+  await page.locator('#storyLibrary').click();
+  await page.getByRole('button',{name:/ตอนที่ 2 · เสียงจากโรงย้อม/}).click();
+  await page.locator('#storyPlay').click();
+  await page.waitForFunction(()=>storyVoice.source?.buffer?.duration>0);
+  const playback=await page.evaluate(()=>{
+    const samples=storyVoice.source.buffer.getChannelData(0);
+    return {audible:samples.some(value=>Math.abs(value)>.015),capture:battleAudio.capture.stream.getAudioTracks().length,
+      caption:$('storyAccessibleCaption').textContent};
+  });
+  assert.ok(playback.audible);assert.equal(playback.capture,1);assert.match(playback.caption,/ผู้บรรยาย/);
+  const report=await page.evaluate(async()=>{
+    setPaused(true);
+    const story=storyPlayer.story,clipList=storyVoice.trackFor(story).clips,ctx=battleAudio.context;
+    const quote=story.scenes[0].moments[1].subtitle;
+    seekStoryFilm(quote.start+.2);
+    const caption=$('storyAccessibleCaption').textContent;
+    const script=storyVoiceScript(story);
+    let decoded=0;
+    for(const clip of clipList){
+      const binary=Uint8Array.from(atob(clip.mp3),ch=>ch.charCodeAt(0));
+      const audio=await ctx.decodeAudioData(binary.buffer);
+      if(audio.duration<=.5||audio.duration>clip.end-clip.start+.1||
+        !audio.getChannelData(0).some(value=>Math.abs(value)>.015))throw Error('Invalid narration at '+clip.start);
+      decoded++;
+    }
+    return {decoded,caption,spoken:script.lines.find(line=>line.start===quote.start).speechText,
+      voices:[...new Set(script.lines.map(line=>line.actor))]};
+  });
+  assert.equal(report.decoded,50);assert.match(report.caption,/^มะลิ · แม่ผูกหลวม/);
+  assert.match(report.spoken,/^มะลิกระซิบบอกแม่ว่า/);assert.deepEqual(report.voices,['ผู้บรรยาย']);
+});

@@ -1458,9 +1458,12 @@ function createStoryStage() {
   };
   const staticBuffer=buffer(),dynamicBuffer=buffer();
   const dramaSets=new Map();
-  let activeStatic=staticBuffer;
   const world=new Float32Array(staticMesh.data);
   staticBuffer.count=world.length/9;
+  let staticVertices=staticBuffer.count;
+  const drawStatic=entry=>{
+    gl.bindVertexArray(entry.vao);gl.drawArrays(gl.TRIANGLES,0,entry.count);
+  };
   gl.bindBuffer(gl.ARRAY_BUFFER,staticBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,world,gl.STATIC_DRAW);
   staticMesh.data.length=0;
   let lastVP=null,dynamicData=new Float32Array(65536),dynamicKey=null,dynamicTime=-1,dynamicCameraKey='';
@@ -1468,7 +1471,7 @@ function createStoryStage() {
     canvas,
     get ready(){return !lost;},
     get status(){return lost?'กราฟิก 3D หยุดทำงาน':'ฉากภาพยนตร์ 3D พร้อม';},
-    get metrics(){return {staticVertices:activeStatic.count,dynamicVertices:dynamicBuffer.count,width:canvas.width,height:canvas.height};},
+    get metrics(){return {staticVertices,dynamicVertices:dynamicBuffer.count,width:canvas.width,height:canvas.height};},
     project(x,y,z=0){
       if(!lastVP)return null;
       const p=lastVP,w=p[3]*x+p[7]*y+p[11]*z+p[15];
@@ -1507,8 +1510,13 @@ function createStoryStage() {
         gl.bindBuffer(gl.ARRAY_BUFFER,entry.vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
         dramaSets.set(frame.setId,entry);
       }
-      activeStatic=drama?dramaSets.get(frame.setId):staticBuffer;
-      if(!frame.portrait){gl.bindVertexArray(activeStatic.vao);gl.drawArrays(gl.TRIANGLES,0,activeStatic.count);}
+      const activeStatic=drama?dramaSets.get(frame.setId):staticBuffer;
+      const extendedCity=frame.setId==='city';
+      staticVertices=activeStatic.count+(extendedCity?staticBuffer.count:0);
+      if(!frame.portrait){
+        if(extendedCity)drawStatic(staticBuffer);
+        drawStatic(activeStatic);
+      }
       // Reuse a frozen frame, but never quantise live action: seeking to an
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
@@ -1546,6 +1554,11 @@ function createStoryStage() {
 // lose its practical actions only on devices using the Canvas renderer.
 function drawStoryStageMotion(mesh,frame,customSet=false){
   const id=frame.setId;
+  if(id==='city'){
+    drawStorySetMotion(mesh,frame);
+    for(const prop of frame.season.props)drawGateSeasonProp(mesh,prop,frame.time);
+    return;
+  }
   if(typeof id==='string'&&id.startsWith('gate-season-')){
     if(typeof drawGateSeasonProps==='function')drawGateSeasonProps(mesh,frame);
     return;
@@ -1570,6 +1583,8 @@ function drawStoryStageMotion(mesh,frame,customSet=false){
 // reusing a different timestamp from the same tenth makes scrubbing depend
 // on playback history. Subtitles are drawn at native capture resolution.
 function storyDramaSetBuilder(id){
+  // The dye district extends the premiere's city mesh on both renderers.
+  if(id==='city')return buildGateCityDistrict;
   if(typeof id==='string'&&id.startsWith('gate-season-')&&typeof buildGateSeasonSet==='function'){
     const type=id.slice('gate-season-'.length);
     if(GATE_SEASON_SET_TYPES.includes(type))return mesh=>buildGateSeasonSet(mesh,type);
@@ -1673,7 +1688,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(drama&&!storySoftwareCache.drama.has(frame.setId)){
     const set=new StoryMesh();drama(set);storySoftwareCache.drama.set(frame.setId,set.data);
   }
-  if(!frame.portrait&&!drama&&!storySoftwareCache.world) {
+  const usesCity=!drama||frame.setId==='city';
+  if(!frame.portrait&&usesCity&&!storySoftwareCache.world) {
     // Preserve the broad source floors and partition equal-height roads.
     // Raised surfaces are resolved by depth; coplanar road intersections
     // still need explicit boundaries to keep the visible material stable.
@@ -1795,7 +1811,10 @@ function drawStorySoftware(ctx,frame,width,height) {
       triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour,inverse,shades});
     }
   };
-  if(!frame.portrait)add(drama?cache.drama.get(frame.setId):cache.world);
+  if(!frame.portrait){
+    if(usesCity)add(cache.world);
+    if(drama)add(cache.drama.get(frame.setId));
+  }
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
   if(!storySoftwareRasterLayer(cache,g,w,h,triangles))for(const t of triangles){

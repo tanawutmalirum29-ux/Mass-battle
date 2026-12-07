@@ -10,7 +10,7 @@ for(const file of ['story-gait','story-props','story-film','story-season','story
 const api=vm.runInContext('({PLANNED_EPISODES,plannedEpisodeFrame,storyActorPose,filmActorMark,storyLocalMark})',context);
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 
-test('all fully engaged season hand contacts fit the arm rig at 60 fps across the 44 new scenes',t=>{
+test('all fully engaged season hand contacts fit the arm rig at 60 fps across all continuation scenes',t=>{
   let frames=0,contacts=0,maximum=0;
   for(const story of api.PLANNED_EPISODES){
     for(let tick=0;tick<Math.ceil(story.duration*60);tick++){
