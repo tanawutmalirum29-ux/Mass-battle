@@ -394,3 +394,54 @@ test('the pickup keeps the original closing cues, seated performers and both han
     assert.ok(f.seated&&f.light&&f.hand<.04,JSON.stringify(f));
   }
 });
+
+test('the inheritance briefing opens the folder by hand and the mother does not answer for Mala',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[2]),scene=s.scenes[0],film=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const mesh=new StoryMesh();buildDramaBriefingRoom(mesh);
+    let maxReach=0,count=0;
+    for(let t=2.2;t<4.14;t+=.08){
+      const f=film.sample(t),m=f.actors[0],h=storyActorPose(m,t).hands[1],g=m.contacts[1];
+      const hand=[m.x+h[1],m.y-h[0],m.z+h[2]];
+      maxReach=Math.max(maxReach,Math.hypot(...hand.map((x,j)=>x-g.point[j])));
+      const dy=new StoryMesh();drawDramaBriefingFolder(dy,f);if(dy.data.every(Number.isFinite))count++;
+    }
+    const c=film.sample(18.5),last=film.sample(21.23);
+    return {maxReach,count,end:scene.end,line:scene.moments[1].subtitle.start,cue:scene.moments[2].subtitle.start,
+      angle:film.sample(5).props[0].angle,reply:c.actors.find(a=>a.speaking)?.id,looking:c.actors.find(a=>a.id==='mala').lookAt[0],
+      last:last.camera.label,mother:last.actors.find(a=>a.id==='napha').speaking,after:film.sample(scene.end).setId==='drama-office-hall',
+      finite:mesh.data.every(Number.isFinite)};
+  })()`,context);
+  assert.equal(out.end,21.25);assert.equal(out.line,6.32);assert.equal(out.cue,16.32);
+  assert.ok(out.finite&&out.count>20&&out.maxReach<.025&&out.angle>2.6);
+  assert.equal(out.reply,'mala');assert.ok(out.looking<-.75);
+  assert.equal(out.last,'คุณนภาไม่ตอบแทน');assert.equal(out.mother,false);assert.ok(out.after);
+});
+
+test('the hall conversation shows a real shared hand contact and releases it before the reply',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[2]),l=s.scenes[1],film=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    let maxError=0,maxPalmGap=0,minActorGap=Infinity;
+    const samples=[];
+    for(let t=l.start;t<l.end;t+=.095){
+      const f=film.sample(t),[a,b]=f.actors;
+      minActorGap=Math.min(minActorGap,Math.hypot(a.x-b.x,a.y-b.y));
+      if(a.contacts[1].weight>.99){
+        const palms=[[a,1],[b,0]].map(([who,i])=>{
+          const h=storyActorPose(who,t).hands[i],c=Math.cos(who.heading),s=Math.sin(who.heading),scale=who.scale;
+          const w=[who.x+(c*h[0]-s*h[1])*scale,who.y+(s*h[0]+c*h[1])*scale,who.z+h[2]*scale];
+          maxError=Math.max(maxError,Math.hypot(...w.map((v,n)=>v-who.contacts[i].point[n])));
+          return w;
+        });
+        maxPalmGap=Math.max(maxPalmGap,Math.hypot(...palms[0].map((v,n)=>v-palms[1][n])));
+      }
+      if(f.subtitle)samples.push({set:f.setId,expected:f.subtitle.speaker,actual:f.actors.find(a=>a.speaking)?.name});
+    }
+    const response=film.sample(34.5),later=film.sample(l.end);
+    return {maxError,maxPalmGap,minActorGap,samples,next:!!later.board,letGo:response.actors[0].contacts[1].weight,
+      start:l.start,end:l.end};
+  })()`,context);
+  assert.equal(out.start,21.25);assert.equal(out.end,39.25);assert.ok(out.next&&out.letGo===0);
+  assert.ok(out.maxError<.05&&out.maxPalmGap>.015&&out.maxPalmGap<.09&&out.minActorGap>.96,JSON.stringify({err:out.maxError,gap:out.maxPalmGap,space:out.minActorGap}));
+  assert.ok(out.samples.every(s=>s.set==='drama-office-hall'&&s.expected===s.actual));
+});

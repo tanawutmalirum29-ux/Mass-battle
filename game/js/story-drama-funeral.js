@@ -32,6 +32,7 @@ const DRAMA_FORMAL=[
 function dramaFuneralEpisode(story){
   if(story.id==='still-alive-ep01')return {...story,illustratedShots:5,cast:DRAMA_FUNERAL_CAST};
   if(story.id==='still-alive-ep02')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST,DRAMA_NURSE,DRAMA_NAPHA]};
+  if(story.id==='still-alive-ep03')return {...story,illustratedShots:2,cast:[DRAMA_NAPHA,DRAMA_FUNERAL_CAST[1],DRAMA_FUNERAL_CAST[2],DRAMA_REGISTRAR]};
   return story;
 }
 function dramaFuneralCamera(t,scene){
@@ -102,6 +103,8 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 }
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
+  if(story.id==='still-alive-ep03'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
+    return board.shotIndex===0?dramaBriefingFrame(t,board):dramaOfficeHallFrame(t,board);
   if(story.id==='still-alive-ep02'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
     return board.shotIndex===0?dramaRiverBankFrame(t,board):board.shotIndex===1?dramaEmergencyFrame(t,board):board.shotIndex===2?dramaFamilyHouseFrame(t,board):dramaPickupCabinFrame(t,board);
   if(!story.illustratedShots||board.shotIndex>=story.illustratedShots||story.id!=='still-alive-ep01')return board;
@@ -413,4 +416,92 @@ function dramaPickupCabinFrame(t,board){
   const {board:unused,...frame}=board;
   return {...frame,setId:'drama-pickup-cabin',mood:'solemn',camera,actors,props:[{name:'กระจกมองข้าง',point:mirror}],
     openingTitle:t<u+1.53?'ปัจจุบัน · รถลุงเสริม':null};
+}
+
+const DRAMA_REGISTRAR={id:'registrar',name:'ผู้จัดการมรดก',role:'civilian',description:'ยืนยันเงื่อนไขของพ่อโดยไม่พูดแทนคนในครอบครัว'};
+const DRAMA_REGISTRAR_FORM={face:1,garment:'vest',build:.99,age:'adult',trade:'guest',
+  palette:dramaPalette('#596a71','#3b4d55','#c3bdab','#b78c76','#43383d')};
+const DRAMA_REGISTRAR_FACE={width:.183,height:1.05,jaw:.99,chin:1.11,chinForward:.016,
+  cheek:.979,zygoma:.013,nose:.053,noseWidth:1.14,bridge:1.08,tipRise:.006,eyeSpacing:1.048,
+  eyeHeight:.99,eyeWidth:.91,browArch:.009,mouthWidth:1.024};
+function dramaBriefingFrame(t,board){
+  const {scene,subtitle}=board,[explain,deflect]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const mark=DRAMA_BRIEFING_MARKS;
+  const pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:0});
+  const mgr=pos(mark.manager,-Math.PI/2),mother=pos(mark.napha,.18),mala=pos(mark.mala,2.89);
+  const shouldAnswer=filmPhase(t,deflect.start-.62,deflect.start+.55);
+  const sidelong=filmPhase(t,deflect.start+.44,deflect.start+1.38)*(1-filmPhase(t,deflect.end-.19,deflect.end+.34));
+  const wom=dramaHeadMark(mala,1.20),law=dramaHeadMark(mgr,1.29),parent=dramaHeadMark(mother,1.22);
+  const file=mark.document;
+  const answerer=filmVector(file,wom,filmPhase(t,explain.start+1.38,explain.start+2.61));
+  const lift=2.64*filmPhase(t,2.25,4.49),handle=[file[0]-.222+.395*Math.cos(lift),file[1]+.083,.947+.395*Math.sin(lift)];
+  const press=filmPhase(t,1.47,2.07)*(1-filmPhase(t,4.16,4.61));
+  const listen=filmVector(law,wom,shouldAnswer*.94),answerLook=filmVector(law,parent,sidelong*.96);
+  const render=(who,a,lookAt,villager,facialGeometry,scale,contacts)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.15)*(1-filmPhase(age,span-.24,span)):0;
+    const mouth=w*(who.id==='mala'?.45:.58)*Math.sin(Math.PI*age*(who.id==='mala'?2.31:2.56))**2;
+    return {...who,...a,visible:true,featured:true,speaking,villager,facialGeometry,scale,
+      lookAt,contacts,action:'sit',actionTime:t,costume:who.id==='registrar'?'formal-suit':who.id==='napha'?'home-shawl':'business-dress',
+      performance:speaking?{tone:who.id==='mala'?'question':'firm',weight:w,mouth,round:mouth*.15,accent:w*.14}:null,
+      reaction:!speaking&&who.id==='napha'?{tone:'concern',weight:.24+.57*shouldAnswer}:null};
+  };
+  const actors=[
+    render(DRAMA_REGISTRAR,mgr,answerer,DRAMA_REGISTRAR_FORM,DRAMA_REGISTRAR_FACE,1,
+      [null,{point:handle,weight:press}]),
+    render(DRAMA_NAPHA,mother,listen,DRAMA_NAPHA_FORM,DRAMA_NAPHA_FACE,.96,null),
+    render(DRAMA_FUNERAL_CAST[2],mala,answerLook,{...DRAMA_FORMAL[2],palette:dramaPalette('#657181','#3c4657','#a6b1b6')},
+      DRAMA_FACIAL_GEOMETRY.mala,.98,null)
+  ];
+  const shots=[
+    {end:2.34,eye:[-2.61,-1.54,2.16],to:[-2.36,-1.35,2.05],target:[-.04,2.27,1.08],next:[.09,2.17,1.11],fov:48,label:'เปิดแฟ้มต่อหน้าคุณนภาและหญิงที่อ้างชื่อ'},
+    {end:explain.start-.21,eye:[-1.18,1.07,1.87],to:[-1.12,1.24,1.84],target:[.03,2.61,1.05],next:[-.02,2.59,1.06],fov:38,label:'เปิดแฟ้มเงื่อนไข'},
+    {end:deflect.start-.14,eye:[1.25,1.22,1.93],to:[1.16,1.34,1.90],target:[.01,3.30,1.29],next:[.0,3.28,1.34],fov:40,label:'ผู้จัดการยืนยันว่าต้องตรวจด้วยตัวเธอเอง'},
+    {end:deflect.end-.07,eye:[-.29,1.39,1.66],to:[-.18,1.27,1.65],target:[1.85,.94,1.24],next:[1.86,.94,1.28],fov:40,label:'มาลาโยนคำถามกลับไปให้คนอื่นรับรอง'},
+    {end:scene.end,eye:[.20,1.21,1.68],to:[.11,1.19,1.66],target:[-1.87,.95,1.23],next:[-1.86,.94,1.27],fov:39,label:'คุณนภาไม่ตอบแทน'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:0,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,
+      foregroundCast:['registrar','napha','mala']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-inheritance-office',mood:'solemn',camera,actors,props:[{id:'inheritance-terms',name:'แฟ้มเงื่อนไขของพ่อ',point:file,angle:lift}]};
+}
+
+function dramaOfficeHallFrame(t,board){
+  const {scene,subtitle}=board,u=scene.start,[promise,warning]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const a=filmPathSample([[u,-1.62,-.82,.004],[u+.55,-1.62,-.82,.004],[u+4.0,-.56,1.13,.004,'stop'],
+    [scene.end,-.56,1.13,.004]],t,0);
+  const b=filmPathSample([[u,1.51,-1.34,.004],[u+1.48,1.34,-.51,.004],[u+4.00,.54,1.11,.004,'stop'],
+    [warning.start+1.05,.54,1.11,.004],[warning.start+2.91,1.02,1.19,.004,'stop'],[scene.end,1.02,1.19,.004]],t,Math.PI);
+  const touch=filmPhase(t,u+4.22,u+5.17)*(1-filmPhase(t,warning.start-.70,warning.start+.26));
+  const hands=[-.012,1.355,1.04-.045*filmPhase(t,promise.start,promise.end)];
+  const cautious=filmPhase(t,warning.start+.12,warning.start+.76)*(1-filmPhase(t,warning.start+2.29,warning.start+3.16));
+  const c=[-1.05,-3.6,1.46],pool=dramaPalette('#657181','#3c4657','#a6b1b6');
+  const actor=(i,p,other,form,scale)=>{
+    const who=DRAMA_FUNERAL_CAST[i],speaking=subtitle?.speaker===who.name;
+    const age=t-(subtitle?.start||0),len=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.15)*(1-filmPhase(age,len-.23,len)):0;
+    const beat=Math.sin(Math.PI*age*(i===2?2.41:2.82))**2;
+    const look=dramaHeadMark(other,i===2?1.68:1.57);
+    const lookAt=i===1?filmVector(look,c,cautious*.78):filmVector([hands[0],hands[1],1.08],look,filmPhase(t,u+4.6,promise.start+.1));
+    const angle=Math.atan2(other.y-p.y,other.x-p.x);
+    const heading=p.moving?p.heading:filmAngle(p.heading,angle,filmPhase(t,p.segmentStart,p.segmentStart+.28));
+    const grip={point:[hands[0]+(i===2?-.025:.026),hands[1],hands[2]-(i===2?.022:0)],weight:touch};
+    return {...who,...p,heading,lookAt,scale,villager:form,facialGeometry:DRAMA_FACIAL_GEOMETRY[who.id],
+      featured:true,visible:true,speaking,costume:i===2?'business-dress':'formal-suit',contacts:i===2?[null,grip]:[grip,null],
+      action:p.moving?'walk':speaking?'talk':'idle',actionTime:speaking?age:p.moving?t-p.segmentStart:t,
+      performance:speaking?{tone:i===2?'warm':'firm',weight:w,mouth:w*beat*.48,round:w*beat*.13,accent:w*.24}:null,
+      reaction:!speaking&&i===2&&t>=warning.start?{tone:'concern',weight:.47*cautious}:null};
+  };
+  const actors=[actor(2,a,b,{...DRAMA_FORMAL[2],palette:pool},.98),actor(1,b,a,DRAMA_FORMAL[1],1.04)];
+  const shots=[
+    {end:u+4.15,eye:[-2.21,2.82,2.08],to:[-1.95,2.79,1.98],target:[.08,-.02,1.31],next:[.02,.66,1.26],fov:46,label:'ประตูห้องประชุมปิด คนทั้งสองจึงเข้าหากัน'},
+    {end:promise.start-.19,eye:[.05,-.91,1.49],to:[.01,-.69,1.47],target:[.03,1.28,1.09],next:[.0,1.31,1.08],fov:36,label:'มือที่ไม่กล้าจับกันต่อหน้าคนอื่น'},
+    {end:warning.start-.13,eye:[.73,2.69,1.74],to:[.65,2.57,1.68],target:[-.54,1.15,1.48],next:[-.55,1.15,1.50],fov:40,label:'มาลาเริ่มพูดถึงชีวิตหลังได้หุ้น'},
+    {end:scene.end,eye:[-.77,2.49,1.78],to:[-.56,2.60,1.70],target:[.58,1.12,1.54],next:[.92,1.17,1.56],fov:42,label:'ธีรปล่อยมือและมองประตู'}
+  ];
+  const n=Math.max(0,shots.findIndex((s,i)=>t<s.end||i===shots.length-1)),s=shots[n],q=filmPhase(t,n?shots[n-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['teera','mala']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-office-hall',mood:'solemn',camera,actors,props:[]};
 }
