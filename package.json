@@ -1,6 +1,6 @@
 {
   "name": "mass-battle-simverse",
-  "version": "3.9.33",
+  "version": "3.9.34",
   "private": true,
   "description": "Army placement, simulated battles and a Thai film library for SimVerse",
   "scripts": {

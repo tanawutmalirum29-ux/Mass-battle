@@ -2,7 +2,7 @@
 
 // Metres, +Y into the pavilion, +Z up. Keep the middle approach and the
 // 0..7 m confrontation area free of blocking scenery.
-function buildDramaFuneralSet(mesh) {
+function buildDramaFuneralSet(mesh,{roadView=false}={}) {
   const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
   const rod=(a,b,r,c,segments=6,end=r)=>mesh.cylinder(a,b,r,c,segments,end);
   const oval=(x,y,z,rx,ry,rz,c,n=6)=>mesh.ellipsoid(x,y,z,rx,ry,rz,c,n);
@@ -102,6 +102,7 @@ function buildDramaFuneralSet(mesh) {
       mesh.quad(point(f,.118),point(g,.118),point(g,.285),point(f,.285),i%2?'#3f3c3e':'#363437');
     }
   }
+  if(!roadView){
   // Banquet chairs face the portrait. Broad aisles remain between wings and
   // the processional carpet: sit actor centres here at z=0 on usual rig.
   for(const s of [-1,1])for(const y of [1.97,3.14,4.31,5.48,6.65])for(const x of [2.92,3.74,4.56]){
@@ -194,6 +195,8 @@ function buildDramaFuneralSet(mesh) {
   }
   for(const [x,y,w,h] of [[-4.45,8.42,1.06,true],[-3.54,9.18,.81,false],[.03,10.14,1.13,true],[2.82,9.86,1.07,true],[4.42,9.25,1.01,true]]) flowerStand(x,y,w,h);
 
+  }
+
   // Rear boundary and trees supply an enclosed temple precinct through side
   // gaps without a second scene or castle skyline.
   for(const s of [-1,1]){
@@ -216,4 +219,194 @@ function buildDramaFuneralSet(mesh) {
   }
   box(0,23,.015,26.8,.47,1.40,'#c5bcaa');
   box(0,23,1.41,26.8,.64,.17,'#a9aa99');
+}
+// Parked at the temple exit: a period-neutral pickup, no logos or texture.
+// Local forward is +Y; the outline is symmetrical about the cabin centre.
+function buildDramaRoadPickup(mesh,x,y,yaw=0){
+  const c=Math.cos(yaw),s=Math.sin(yaw),at=(u,v,z)=>[x+c*u-s*v,y+s*u+c*v,z];
+  const box=(u,v,z,w,d,h,col)=>{
+    const [a,b]=at(u,v,0);mesh.box(a,b,z,w,d,h,col,yaw);
+  };
+  const panel=(p,col)=>mesh.quad(...p.map(a=>at(...a)),col);
+  const body='#557264',light='#688779',dark='#334f47',rubber='#273135',glass='#37535c',trim='#acac9c';
+  box(0,0,.44,1.62,4.42,.38,body);
+  box(0,.30,.35,1.38,3.95,.26,'#343b37');
+  box(0,1.39,.75,1.68,1.63,.30,body);
+  box(0,1.45,1.025,1.60,1.50,.041,light);
+  box(0,-1.30,.78,1.51,1.71,.11,'#555749');
+  box(-.81,-1.22,.81,.10,1.87,.37,body);
+  box(.81,-1.22,.81,.10,1.87,.37,body);
+  box(0,-2.135,.78,1.68,.10,.37,dark);
+  box(0,2.215,.55,1.80,.105,.15,trim);
+  box(0,-2.235,.54,1.79,.11,.13,trim);
+  box(0,2.176,.80,.62,.038,.18,'#343e3d');
+  for(let k=0;k<3;k++)box(0,2.199,.826+k*.036,.60,.016,.016,trim);
+  for(const side of [-1,1]){
+    const rail=side*.795;
+    panel([[rail,-.43,.85],[rail,.70,.85],[side*.745,.44,1.56],[side*.733,-.50,1.56]],body);
+    panel([[rail,-.33,1.09],[rail,.56,1.09],[side*.747,.36,1.49],[side*.735,-.42,1.49]],glass);
+    box(rail,-.20,1.004,.028,.13,.032,trim);
+    box(side*.60,2.18,.862,.27,.042,.19,'#e5e0ba');
+    box(side*.69,-2.20,.837,.19,.036,.19,'#8b4641');
+    for(const axle of [-1.41,1.37]){
+      const outer=side*.89,inner=side*.64;
+      mesh.cylinder(at(inner,axle,.40),at(outer,axle,.40),.386,rubber,18);
+      mesh.cylinder(at(outer,axle,.40),at(outer+side*.02,axle,.40),.248,'#727878',14);
+      mesh.cylinder(at(outer+side*.02,axle,.40),at(outer+side*.04,axle,.40),.100,'#a0a59d',10);
+    }
+  }
+  panel([[-.77,.73,1.058],[.77,.73,1.058],[.739,.446,1.56],[-.739,.446,1.56]],glass);
+  panel([[-.735,-.51,1.56],[.735,-.51,1.56],[.784,-.48,1.16],[-.784,-.48,1.16]],glass);
+  box(0,-.033,1.548,1.55,1.03,.060,light);
+  box(0,-2.212,.665,.355,.019,.12,'#d0cab2');
+}
+
+function buildDramaTempleRoad(mesh) {
+  buildDramaFuneralSet(mesh,{roadView:true});
+  const road='#777e78', stone='#9f988a', cream='#d5c9b0';
+  mesh.quad([-19,-12.4,-.023],[19,-12.4,-.023],[19,-5.5,-.023],[-19,-5.5,-.023],road);
+  for(const side of [-1,1]){
+    mesh.box(side*11,-5.5,-.028,16.8,.14,.095,stone);
+    mesh.box(side*11,-.50,-.028,7.9,.24,.56,cream);
+    mesh.box(side*11,-.50,.526,8.0,.34,.085,stone);
+  }
+  for(const x of [-12,-9,-6,6,9,12]){
+    mesh.box(x,-11.68,-.025,1.6,.093,.015,'#aca99b');
+  }
+  // Background stands opposite the parking area. Keep an open sightline
+  // through the low gate, never put buildings between the actors and lens.
+  for(const side of [-1,1]){
+    mesh.box(side*11.9,-14.35,-.03,14.8,.39,.78,'#a9a793');
+    mesh.box(side*11.9,-14.35,.725,15,.47,.119,'#b4b1a0');
+    mesh.box(side*4.45,-14.32,-.04,.64,.64,1.45,cream);
+    mesh.box(side*4.45,-14.32,1.36,.82,.80,.14,stone);
+    for(const [i,dx] of [0,2.8,6.2,10.1].entries()){
+      const x=side*(4.99+dx),y=-15.2-i*.83,z=2.63+(i%3)*.36;
+      mesh.cylinder([x,y,-.05],[x+side*.11,y,z],.16,'#635949',6,.082);
+      mesh.ellipsoid(x,y,z+.30,1.02,1.01,1.32,'#577054',7);
+      mesh.ellipsoid(x+side*.62,y+.21,z-.23,.71,.94,.78,'#657652',6);
+    }
+  }
+  buildDramaRoadPickup(mesh,3.58,-8.16,-.10);
+  // Rounded dark saloon for Teera, contrasted against the pickup bed.
+  const x=-3.92,y=-7.76;
+  const box=(u,v,z,w,d,h,col)=>mesh.box(x+u,y+v,z,w,d,h,col);
+  box(0,0,.37,1.73,4.29,.27,'#303845');
+  mesh.ellipsoid(x,y,.66,.887,2.21,.36,'#3d4a5b',12);
+  mesh.ellipsoid(x,y-.10,1.01,.74,1.27,.44,'#66777f',12);
+  mesh.ellipsoid(x,y-.14,1.32,.68,.91,.14,'#485568',12);
+  for(const s of [-1,1]){
+    box(s*.699,.08,1.034,.045,.07,.36,'#465364');
+    box(s*.57,1.96,.71,.29,.12,.12,'#dbdfd6');
+    box(s*.62,-1.86,.725,.31,.11,.105,'#88423f');
+    for(const axle of [-1.32,1.31]){
+      mesh.cylinder([x+s*.65,y+axle,.339],[x+s*.88,y+axle,.339],.345,'#272f35',14);
+      mesh.cylinder([x+s*.88,y+axle,.339],[x+s*.902,y+axle,.339],.203,'#8d9498',12);
+    }
+  }
+  box(0,2.049,.52,.63,.087,.13,'#262d39');
+}
+// Family office, late afternoon. +Y points toward the closed rear bookcase.
+// The desk is solid; actors walk around the west/east edges, not through it.
+const DRAMA_OFFICE_MARKS=Object.freeze({
+  deskCenter:[0,1.35,.88],folderRest:[.29,1.76,.907],
+  mala:[.61,2.32,0],teera:[-.20,.49,0],
+  approach:[-1.70,-.42,0],ribbonRest:[.52,1.83,.919]
+});
+function buildDramaOfficeSet(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const quad=(x0,x1,y0,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
+  const oak='#684c3c',dark='#47382f',gold='#b99a6d', wall='#9a8b77';
+  quad(-6.1,6.1,-5.1,6.1,-.038,'#7e6852');
+  for(let i=0;i<31;i++){
+    const u=-6.1+i*.393;
+    quad(u+.006,u+.385,-5.09,6.11,-.031,['#8a7058','#88705a','#957b61','#79644f'][i%4]);
+  }
+  // A flat rug under the desk is thinner than the characters' foot clearance.
+  quad(-2.30,2.30,-.70,3.72,-.023,'#69534d');
+  quad(-2.13,2.13,-.54,3.56,-.019,'#79595a');
+  quad(-1.89,1.89,-.30,3.32,-.016,'#6d5856');
+  box(0,5.76,-.035,11.87,.23,4.39,wall);
+  box(5.82,.49,-.035,.23,10.65,4.39,wall);
+  box(-5.82,.49,-.035,.23,10.65,4.39,wall);
+  box(0,-4.78,-.035,11.80,.24,4.39,wall);
+  box(0,.50,4.24,11.81,10.70,.16,'#b8ad96');
+  for(const x of [-5.66,5.66])box(x,.55,.03,.105,10.45,.77,'#6e5546');
+  for(const y of [-4.60,5.57])box(0,y,.03,11.30,.105,.77,'#6e5546');
+  for(const y of [-4.55,5.53])box(0,y,.79,11.25,.12,.085,'#786452');
+  box(-3.64,-4.615,.035,1.32,.10,2.64,oak);
+  box(-3.64,-4.553,.084,1.18,.032,2.47,dark);
+  box(-3.21,-4.505,1.051,.086,.074,.052,gold);
+  box(2.12,-4.58,1.91,1.36,.10,.89,oak);
+  box(2.12,-4.512,1.995,1.20,.034,.72,'#788476');
+  for(const x of [-3.49,0,3.49])box(x,.42,4.045,.14,10.51,.195,'#8a7862');
+
+  for(const x of [-4.9,4.9])box(x,5.59,-.01,.14,.08,3.88,'#786857');
+  box(0,5.59,.02,11.73,.12,.19,'#594939');
+  box(0,5.59,2.67,11.72,.09,.12,'#78644f');
+  // A side window split into four panes. Those quads go behind a thin casing
+  // so the broad glass and the frame do not fight in the fallback renderer.
+  box(5.683,-.37,1.34,.053,3.05,1.65,'#b8b7a0');
+  box(5.617,-.37,1.48,.035,2.82,1.40,'#b8c0a7');
+  for(const y of [-1.77,-.39,1.01])box(5.574,y,1.40,.070,.045,1.57,'#635a48');
+  for(const z of [1.42,2.19,2.96])box(5.57,-.37,z,.071,2.83,.045,'#635a48');
+  box(5.57,-.37,1.33,.32,3.20,.11,oak);
+  for(const y of [-1.91,1.17]){
+    box(5.43,y,.78,.12,.26,2.60,'#6a615b');
+    for(const d of [-.07,.02,.11])box(5.34,y+d,.78,.061,.049,2.57,'#756b60');
+  }
+  // Low shelves are a backdrop, never foreground occluders.
+  for(const x of [-3.58,3.58]){
+    box(x,5.07,.03,2.86,.80,.29,dark);
+    box(x,5.39,.30,2.78,.13,2.02,oak);
+    for(const dx of [-1.35,1.35])box(x+dx,5.1,.26,.13,.78,2.17,dark);
+    for(const z of [.35,.97,1.62,2.30])box(x,5.11,z,2.71,.73,.097,dark);
+    for(let n=0;n<10;n++)for(let k=0;k<3;k++){
+      const slot=(n*5+k*3)%11;
+      if(slot<2)continue;
+      const h=.25+((n+k*2)%4)*.047;
+      box(x-1.18+n*.238,4.92,.45+[0,.62,1.27][k],.145+(n%3)*.013,.23,h,
+        ['#817364','#ab9580','#637568','#6f4d55','#a0815a'][(n+k)%5]);
+    }
+  }
+  // Focal backdrop is an abstract landscape, not legible paperwork.
+  box(0,5.54,2.19,2.13,.10,1.18,oak);
+  box(0,5.475,2.27,1.97,.042,1.02,'#bbc0ac');
+  mesh.tri([-.97,5.445,2.30],[.97,5.445,2.30],[-.40,5.445,2.99],'#7b9584');
+  mesh.tri([.97,5.444,2.30],[-.22,5.444,2.30],[.67,5.444,2.84],'#82998e');
+  // The table surface is at z=.885, with clear negative space for two hands.
+  box(0,1.35,.805,2.94,1.12,.080,oak);
+  box(0,1.35,.716,2.78,.96,.090,dark);
+  for(const x of [-1.27,1.27])for(const y of [.94,1.76])box(x,y,-.013,.122,.145,.742,dark);
+  box(0,1.29,.886,1.52,.79,.009,'#69504a');
+  // Brass lamp stays on the west corner and does not intercept the folder.
+  const x=-1.03,y=1.61;
+  mesh.cylinder([x,y,.89],[x,y,.936],.152,gold,12,.131);
+  mesh.cylinder([x,y,.936],[x,y,1.30],.023,gold,8);
+  mesh.cylinder([x,y,1.27],[x,y,1.46],.197,'#cbb994',12,.093);
+}
+
+function drawDramaOfficeProps(mesh,frame){
+  for(const prop of frame.props||[]){
+    const [x,y,z]=prop.point;
+    if(prop.id==='inheritance-folder'){
+      const angle=prop.angle||0;
+      const box=(u,v,up,w,d,h,c)=>mesh.box(
+        x+u*Math.cos(angle)-v*Math.sin(angle),y+u*Math.sin(angle)+v*Math.cos(angle),z+up,w,d,h,c,angle);
+      box(0,0,0,.32,.418,.02,'#8c5840');
+      box(.011,-.01,.019,.282,.383,.012,'#e5d9bc');
+      box(0,-.004,.03,.318,.415,.015,'#9b6345');
+      box(0,-.059,.047,.216,.094,.003,'#cdc09f');
+      for(const u of [-.071,-.021,.028,.067])box(u,-.059,.051,.023,.009,.002,'#7b756b');
+    } else if(prop.id==='mourning-ribbon'){
+      const col='#353035';
+      if(prop.flat){
+        mesh.box(x,y,z,.14,.106,.009,col,-.38);
+        mesh.box(x-.030,y-.039,z+.009,.103,.032,.008,'#454044',-.62);
+      }else{
+        mesh.box(x,y,z,.107,.025,.09,col,.16);
+        mesh.box(x-.016,y-.009,z-.035,.034,.022,.06,'#423c40',.33);
+      }
+    }
+  }
 }
