@@ -98,12 +98,26 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   assert.equal(scripts.length,12);
   const cues=scripts.flatMap(s=>s.lines);
   assert.equal(cues.length,134);
+  // Match the current Studio SDK's allowlist and ordering rules, even when
+  // a director preset is richer than the host's supported synthesis moods.
+  const studioMoods=['neutral','warm','question','urgent','firm','concern','relief','sorrow','tender','wonder'];
+  for(const script of scripts){
+    let end=0;
+    for(const cue of script.lines){
+      assert.ok(studioMoods.includes(cue.delivery),cue.actor+' '+cue.delivery);
+      assert.ok(cue.direction.length<=240&&cue.start>=end-.001&&cue.end>cue.start&&cue.end<=3600);
+      end=cue.end;
+    }
+  }
   assert.ok(cues.every(c=>c.direction&&c.voice&&c.scene&&c.pace>=.8&&c.pace<=1.18&&c.mixGain>=.65&&c.mixGain<=1.15));
   const [pilot]=scripts;
   const lada=pilot.lines.find(c=>c.actor==='ลดา'),mala=pilot.lines.find(c=>c.actor==='มาลา');
   assert.equal(lada.voice,mala.voice);
   assert.notEqual(lada.direction,mala.direction);assert.notEqual(lada.mixGain,mala.mixGain);
-  assert.match(pilot.lines.find(c=>c.actor==='ธีรวัฒน์').direction,/สุภาพ/);
+  const denial=pilot.lines.find(c=>c.actor==='ธีรวัฒน์');
+  assert.equal(denial.delivery,'firm');assert.match(denial.direction,/สุภาพ/);
+  const whisper=pilot.lines.find(c=>c.text.includes('กลิ่นไฟ'));
+  assert.equal(whisper.delivery,'tender');assert.match(whisper.direction,/กระซิบ/);
   const archive=cues.find(c=>c.name==='เสียงในคลิป (ธีรวัฒน์)');
   assert.equal(archive.actor,'ธีรวัฒน์');assert.equal(archive.channel,'archive');
   const tape=cues.find(c=>c.name==='เสียงแม่ (จากเทป)');

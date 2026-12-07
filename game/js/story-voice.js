@@ -46,10 +46,14 @@ function storySpeechText(text){
   // Proper names can retain a phonetic spelling without changing their meaning.
   return text.replaceAll('ศรัณย์','สะรัน');
 }
+// The Studio voice protocol has a fixed mood list. Keep finer directions in
+// the notes/lab and map them to native synthesis styles at the handoff.
+const STORY_STUDIO_MOOD=Object.freeze({hush:'tender',restrained:'firm'});
 function storyVoiceScript(story){
   const lines=storyVoiceLines(story).map(line=>{
-    const actor=line.actor||storyVoiceIdentity(line.name),delivery=line.direction?line.delivery:
-      (STORY_VOICE_DIRECTIONS[line.delivery]?line.delivery:'neutral');
+    const actor=line.actor||storyVoiceIdentity(line.name);
+    const mood=STORY_STUDIO_MOOD[line.delivery]||line.delivery;
+    const delivery=Object.hasOwn(STORY_VOICE_DIRECTIONS,mood)?mood:'neutral';
     return {...line,actor,delivery,direction:line.direction||STORY_VOICE_DIRECTIONS[delivery],
       voice:line.voice||STORY_VOICE_CAST[actor]||''};
   });
