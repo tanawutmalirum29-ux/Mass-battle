@@ -682,3 +682,18 @@ test('Sai looks toward Rin while asking for help and the wagon stays readable in
   assert.equal(api.filmFrameAt(133.001).shot.number,19);
   assert.equal(api.filmFrameAt(133.001).actors.find(a=>a.id==='mother').gazeTarget,null);
 });
+
+test('the market question holds both faces in a close two-shot above Thai captions',()=>{
+  for(let i=0;i<48;i++){
+    const t=290.05+i*.2,frame=api.filmFrameAt(t);
+    assert.equal(frame.shot.number,32);
+    const faces=['mother','child'].map(id=>landmarks(frame,frame.actors.find(a=>a.id===id))
+      .find(x=>x.name==='head').p);
+    for(const ratio of [16/9,1,9/16]){
+      const facing=faces.map(p=>project(p,frame.camera,ratio));
+      for(const p of facing)assert.ok(p.depth>.12&&p.depth<3.55&&p.x>.07&&p.x<.93&&p.y>.12&&p.y<.72,
+        'both story faces stay readable at '+t+' for '+ratio);
+      assert.ok(Math.abs(facing[0].x-facing[1].x)>.16,'mother and child remain visually separate');
+    }
+  }
+});
