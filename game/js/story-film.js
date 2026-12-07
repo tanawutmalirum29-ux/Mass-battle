@@ -173,7 +173,7 @@ const FILM_FROM_WARD=[[238,18,6],[241,17,2.3],[247,9.6,-2],[249,7.9,-4.2],[250.4
 const filmBeside=(route,dx)=>route.map(([at,x,y,...rest])=>[at,x+dx,y,...rest]);
 const FILM_PATHS = Object.freeze({
   king:[[0,0,28],[181,0,28],[188,1.3,18],[195,1.3,2],[201,-.35,-15],[208,1,-21],[246,1,-21],[258,2.6,-24,0,'stop'],[FILM_DURATION,2.6,-24]],
-  queen:[[0,3,25],[18,3,25],[24,.9,17.4],[26,.9,15],[39,-18.6,15],[43.5,-21.5,19.15],[45,-21.66,19.75,0,'stop'],[49.7,-21.66,19.75],[54,-19.5,11.8],[56,-18.1,9.1],[60,-10.4,9.1],[64,1.8,12],[66,6.4,11.25],[67.15,7.65,12,0,'stop'],[70.15,7.65,12],[75.5,18.8,12],[79,19.4,6,0,'stop'],[237.35,19.4,6],...filmBeside(FILM_FROM_WARD,1.4)],
+  queen:[[0,3,25],[18,3,25],[24,.9,17.4],[26,.9,15],[39,-18.6,15],[43.5,-21.5,19.15],[45,-21.66,19.75,0,'stop'],[49.7,-21.66,19.75],[54,-19.5,11.8],[56,-18.1,12.3],[60,-10.4,12.3],[64,1.8,12],[66,6.4,11.25],[67.15,7.65,12,0,'stop'],[70.15,7.65,12],[75.5,18.8,12],[79,19.4,6,0,'stop'],[237.35,19.4,6],...filmBeside(FILM_FROM_WARD,1.4)],
   commander:[[0,-3,26],[44,-3,26],[49,.8,18],[70,.8,-14],[91,2,-24],[119,2,-24],[126,2.8,-43],[132.65,3.55,-64.95],[134.3,2.35,-65.45],[135.65,.55,-65.38],[136,0,-65.2,0,'stop'],[143.6,0,-65.2],[146,0,-64.84],[148,-2.8,-64.2],[166,-2.8,-40],[179,0,-27.2],[185,.8,-24.75],[192,.75,-24.65],[202,-1.5,-23],[224,-1.5,-23],[246,4,-24,0,'stop'],[FILM_DURATION,4,-24]],
   scout:[[0,0,-23],[14,0,-22],[30,0,17.8],[33,0,22.2],[35.4,0,24,0,'stop'],[44,0,24],[48,-1.2,18],[72,-1.2,-10],[94,-1.2,-24],[109,-1.2,-24],[112.7,-1.2,-29.6,0,'stop'],[115.4,-1.2,-29.6],[126,.3,-59.6],[129.5,1.24,-60.94,0,'stop'],[132,1.24,-60.94],[136.5,1.91,-60.45,0,'stop'],[140,1.91,-60.45],[144.6,1.8,-60,0,'stop'],[146,1.8,-60],[155,1.8,-48.6],[158,2.37,-45.1],[161,1.8,-41.5],[168,1.8,-31],[180,1.8,-19],[183,2.5,-22],[188,-3,-24],[191,-3,-24],[195,-3,-22],[200,-4.48,-22],[204,-4.51,-23.73],[235,-4.51,-23.73],[244,-3.1,-21],[251,-3.1,-21],[258,-3.1,-25,0,'stop'],[FILM_DURATION,-3.1,-25]],
   engineer:[[0,-4.43,-24.45],[24,-4.43,-24.45],[30,-5.4,-22],[105,-5.4,-22],[107.4,-4.61,-23.23,0,'stop'],[114.25,-4.61,-23.23],[117,-5.4,-22,0,'stop'],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.45,-24.47],[230,-4.45,-24.47],[232.5,-3.62,-24.23],[240,-3.62,-16],[250,-9,-16],[252,...FILM_FAMILY_PARK.engineer,0,'stop'],[FILM_DURATION,...FILM_FAMILY_PARK.engineer]],
@@ -382,8 +382,8 @@ function filmActorDefinitions() {
       actors.push({...STORY_FILM.supportingCast[0],scale:1,heading:Math.PI/2,
         path:[[0,-15,FILM_KITCHEN.guardY],[43,-15,FILM_KITCHEN.guardY],[48,-15,16.8,0,'stop'],[49.35,-15,16.8],[49.82,-15.27,16.99,0,'stop'],[49.97,-15.27,16.99],[50.45,-15,16.8,0,'stop'],[54,-15,16.8],[59,-15,FILM_KITCHEN.guardY,0,'stop'],[240,-15,FILM_KITCHEN.guardY],...approach,...convoy],
         gear:[[0,1],[48.45,0]],actions:[{start:43,end:48,action:'shield'},{start:48,end:49.14,action:'inspect',lookAt:'queen'},{start:49.14,end:50,action:'inspect',lookAt:[-15,17.24,.55]},
-          {start:50,end:52,action:'pickup',heldItem:'sack'},{start:52,end:59,action:'carry',heldItem:'sack',lookAt:[-15,12.96,.85],turn:1.25},
-          {start:59,end:61,action:'setdown',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},{start:238,end:240,action:'pickup',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},
+          {start:50,end:52,action:'pickup',heldItem:'sack'},{start:52,end:59,action:'carry',heldItem:'sack',lookAt:filmKitchenMark([-15,12.96,.85]),turn:1.25},
+          {start:59,end:61,action:'setdown',heldItem:'sack',lookAt:filmKitchenMark([-15,12.96,.85]),cargoRestHeight:.85},{start:238,end:240,action:'pickup',heldItem:'sack',lookAt:filmKitchenMark([-15,12.96,.85]),cargoRestHeight:.85},
           {start:240,end:300,action:'carry',heldItem:'sack'}]});
       continue;
     }
@@ -392,7 +392,7 @@ function filmActorDefinitions() {
     // sacks for the ration convoy; each porter owns a separate lane and slot.
     const porter=filmVillager('porter-'+i,'porter'),x=-15+i*1.3;
     const depart=45.3+i*2.2,pickup=depart+3.4,carry=pickup+2.2,unload=carry+8+(i===1?2.0:0);
-    const slot=i===1?-12.55:-10.85,stationY=12.25;
+    const slot=i===1?-12.55:-10.85,stationY=filmKitchenY(12.25);
     const rest=[slot,FILM_KITCHEN.reserve.y,FILM_KITCHEN.reserve.z+FILM_KITCHEN.reserve.height+.30*porter.scale];
     actors.push({...porter,
       path:[[0,x,16],[depart,x,16],[pickup,x,18,0,'stop'],[carry,x,18],
@@ -489,9 +489,9 @@ function filmActorDefinitions() {
   actors.push(
     {...filmVillager('granary-keeper','porter'),name:'ผู้ดูแลคลัง',path:[[0,-20.54,20.13],[49,-20.54,20.13],[50.65,-20.25,19.9,0,'stop']],
       heading:Math.PI,actions:[{start:45,end:46.8,action:'bow',lookAt:'queen'},{start:46.8,end:49.4,action:'idle',lookAt:'queen'},{start:49.4,end:52,action:'idle',lookAt:'store-guard'}]},
-    {...filmVillager('market-cook','baker'),name:'คนครัวตลาด',path:[[0,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[55,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[58,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[68,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[69,-13.38,12.77],[71,-13.38,10.15],[72,-14.1,10.15,0,'stop']],
-      heading:Math.PI,actions:[{start:54,end:58.78,action:'wave',lookAt:'store-guard'},{start:58.78,end:59.71,action:'inspect',lookAt:[-14.60,13.21,1.065]},
-        {start:59.71,end:65,action:'work',lookAt:[-14.12,12.12,.78]}]},
+    {...filmVillager('market-cook','baker'),name:'คนครัวตลาด',path:[[0,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[55,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[58,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[68,FILM_KITCHEN.cookX,FILM_KITCHEN.cookY],[69,-13.38,filmKitchenY(12.77)],[71,-13.38,filmKitchenY(10.15)],[72,-14.1,filmKitchenY(10.15),0,'stop']],
+      heading:Math.PI,actions:[{start:54,end:58.78,action:'wave',lookAt:'store-guard'},{start:58.78,end:59.71,action:'inspect',lookAt:filmKitchenMark([-14.60,13.21,1.065])},
+        {start:59.71,end:65,action:'work',lookAt:filmKitchenMark([-14.12,12.12,.78])}]},
     {...filmVillager('ward-orderly','herbalist'),name:'ผู้ช่วยหอผู้ป่วย',path:[[0,...FILM_WARD_NEAR.orderlyStart],[63,...FILM_WARD_NEAR.orderlyStart],[65.6,...FILM_WARD_NEAR.orderlyEnd,0,'stop']],
       heading:Math.PI/2,actions:[{start:58,end:66.5,action:'work',lookAt:FILM_WARD_NEAR.water}]},
     {...filmVillager('ward-runner','courier'),name:'คนส่งน้ำ',path:[[0,18.2,9.2],[55,18.2,9.2],[59,18.2,12],[64.2,10.15,13.12],[65,9.5,13.12,0,'stop'],[70.1,9.5,13.12],[76,17.3,12.7,0,'stop']],
@@ -553,7 +553,7 @@ const FILM_SHOTS = [
   {start:46,end:49.25,eye:[-20.25,16.75,1.89],target:[-21.98,19.78,1.39],fov:47,
     finishOn:{start:47.99,end:48.90,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-14.30,19.83,2.61],endEye:[-14.45,19.60,2.34],target:[-15.65,17.0,.65],endTarget:[-15.49,16.82,.71],fov:53,finishOn:{start:51.24,end:51.96,eye:[-14.55,20.08,2.49],target:[-15.38,16.71,1.06]},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
-  {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,finishOn:{start:57.1,end:58.81,eye:[-16.68,11.65,2.2],target:[-14.68,13.06,1.08]},label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
+  {start:54,end:61,eye:filmKitchenMark([-16.35,10.45,2.75]),endEye:filmKitchenMark([-16.53,10.73,2.3]),target:[-14.67,12.15,1.0],endTarget:filmKitchenMark([-14.72,12.9,.95]),fov:58,finishOn:{start:57.1,end:58.81,eye:filmKitchenMark([-16.68,11.65,2.2]),target:filmKitchenMark([-14.68,13.06,1.08])},label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
   {start:61,end:66,eye:[20.75,2.15,2.39],endEye:[20.4,4,2.32],target:[22.84,5.80,1.03],endTarget:[23.1,5.93,1.06],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.
   {start:66,end:70,eye:[12,11.3,2.65],endEye:[12.1,11.3,2.5],target:[7.55,12.4,1.18],endTarget:[8.45,12.55,1.18],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},

@@ -18,10 +18,13 @@ const FILM_CHILD_SEAT=[FILM_CART_STOP[0]-FILM_CART_SEAT.side-.22,FILM_CART_STOP[
 const FILM_DYER_YARD=Object.freeze({x:25,y:-48,pierX:22.7,boatX:26,boatY:-40.35});
 // Physical kitchen furniture and reserve platform share the same marks with
 // the authored walking routes, cargo score and stage mesh.
-const FILM_KITCHEN={bench:{x:-15,y:12.96,z:.44,width:.86,depth:.76,height:.11},
-  pot:{x:-14.12,y:12.12,z:.04,width:.75,depth:.62,height:.48},
-  reserve:{x:-11.7,y:11.5,z:.04,width:2.5,depth:.60,height:.16},
-  guardY:13.82,cookX:-14.23,cookY:12.77};
+const FILM_KITCHEN_SHIFT=-4.45;
+const filmKitchenY=y=>y+FILM_KITCHEN_SHIFT;
+const filmKitchenMark=([x,y,z])=>[x,filmKitchenY(y),z];
+const FILM_KITCHEN={bench:{x:-15,y:filmKitchenY(12.96),z:.44,width:.86,depth:.76,height:.11},
+  pot:{x:-14.12,y:filmKitchenY(12.12),z:.04,width:.75,depth:.62,height:.48},
+  reserve:{x:-11.7,y:filmKitchenY(11.5),z:.04,width:2.5,depth:.60,height:.16},
+  guardY:filmKitchenY(13.82),cookX:-14.23,cookY:filmKitchenY(12.77)};
 const FILM_WHEEL_SINK=.54;
 // The near bed sits beside the south entrance, not in the patient aisle.
 const FILM_WARD_NEAR={bed:[23.95,4.95],pim:[23.45,6.47],orderlyStart:[22.93,5.76],
@@ -89,13 +92,13 @@ function filmHand(actor,side,point,weight,shape='grip'){
 const FILM_KITCHEN_TRACKS=[
   // Finish scooping, visibly tip the ladle and leave the rice in the pot
   // before Pim speaks in the ward at 61 seconds.
-  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,[-14.13,12.22,.72]],[59.66,[-14.13,12.22,.72]],
-    [59.86,[-14.57,12.54,1.27]],[60.04,['store-guard-cargo',.06,-.04,.27]],[60.13,['store-guard-cargo',.06,-.04,.27]],
-    [60.28,[-14.12,12.12,1.25]],[60.61,[-14.12,12.12,1.25]],[60.92,[-14.13,12.22,.72]]],
+  {id:'kitchen-ladle',kind:'ladle',name:'ทัพพีครัวตลาด',keys:[[0,filmKitchenMark([-14.13,12.22,.72])],[59.66,filmKitchenMark([-14.13,12.22,.72])],
+    [59.86,filmKitchenMark([-14.57,12.54,1.27])],[60.04,['store-guard-cargo',.06,-.04,.27]],[60.13,['store-guard-cargo',.06,-.04,.27]],
+    [60.28,filmKitchenMark([-14.12,12.12,1.25])],[60.61,filmKitchenMark([-14.12,12.12,1.25])],[60.92,filmKitchenMark([-14.13,12.22,.72])]],
     grips:[['market-cook',0,59.62,61.34,[.08,-.08,.19]]]},
   {id:'kitchen-grain',kind:'grain',name:'ข้าวลงหม้อครัวตลาด',keys:[[0,['store-guard-cargo',0,0,0]],
     [60.05,['store-guard-cargo',0,0,.12]],[60.15,['kitchen-ladle',0,0,.04]],[60.35,['kitchen-ladle',.06,0,.04]],
-    [60.60,[-14.12,12.12,.68]]]}
+    [60.60,filmKitchenMark([-14.12,12.12,.68])]]}
 ];
 const FILM_BOWL_SHOW=[-22.84,-4.80,1.16];
 const FILM_DRESSING_TABLE=[17.24,5.55,.82];
@@ -170,7 +173,7 @@ function filmPlanCargo(def){
       rest??=floorAt(clip.start+.85);
       keys.push([clip.start,rest],[clip.start+.86,rest],[clip.end,held]);
     }else if(clip.action==='setdown'){
-      rest=clip.restPoint??(def.id==='store-guard'&&clip.start<100?[-15,12.96,.85]:floorAt(clip.start+1.2));
+      rest=clip.restPoint??(def.id==='store-guard'&&clip.start<100?filmKitchenMark([-15,12.96,.85]):floorAt(clip.start+1.2));
       keys.push([clip.start,held],[clip.start+1.18,rest],[clip.end,rest]);
     }else if(!keys.length)keys.push([clip.start,held]);
   }
@@ -209,7 +212,7 @@ function filmStagePerformance(time,actors,cart,winch){
     let point=filmTrackPoint(track.keys,time,cast,byId);
     if(track.id==='store-guard-cargo'&&time>=58.82&&time<60.25){
       const transfer=filmPhase(time,58.82,59.22),settle=filmPhase(time,59.47,59.72);
-      point=filmVector(filmVector(point,[-14.60,13.21,1.065],transfer),[-15,12.96,.85],settle);
+      point=filmVector(filmVector(point,filmKitchenMark([-14.60,13.21,1.065]),transfer),filmKitchenMark([-15,12.96,.85]),settle);
     }
     const prop={id:track.id,kind:track.kind,name:track.name,point};
     if(track.id==='kitchen-ladle')prop.tilt=filmContactWeight(time,60.18,60.80,.16)*1.05;

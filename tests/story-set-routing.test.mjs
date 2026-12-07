@@ -73,9 +73,10 @@ test('both wagons keep their wheels and forward shafts clear of buildings and ro
 });
 
 test('all actors stay clear of the actual kitchen bench, cooking pedestal and reserve platform',()=>{
-  const furniture=[];
+  const furniture=[],kitchen=vm.runInContext('FILM_KITCHEN',context);
+  const layout=[kitchen.bench,kitchen.pot,kitchen.reserve];
   api.buildStorySet({box(x,y,z,width,depth,height,colour,rotation=0){
-    if(['#987550','#8d7962','#886d47'].includes(colour)&&x>-16&&x<-10&&y>10&&y<14)
+    if(['#987550','#8d7962','#886d47'].includes(colour)&&layout.some(p=>p.x===x&&p.y===y))
       furniture.push({x,y,z,width,depth,height,rotation});
   },quad(){},tri(){},cylinder(){},ellipsoid(){}});
   assert.equal(furniture.length,3,'test the actual three mesh footprints');
