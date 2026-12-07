@@ -557,3 +557,21 @@ test('Mali and the chipped rim are readable together, and Mali looks up to ask t
     assert.ok(fr.actors.filter(p=>p.id!==a.id&&p.visible!==false).every(p=>!rayHitsActor(fr.camera.eye,mark,p)));
   }
 });
+
+test('the last shot holds both faces above the dialogue and the end card in landscape and portrait',()=>{
+  for(let i=0;i<=140;i++){
+    const t=Math.min(335.999,322+i*.1),f=api.filmFrameAt(t);
+    assert.equal(f.shot.number,36);
+    const family=['mother','child'].map(id=>f.actors.find(a=>a.id===id));
+    for(const a of family){
+      const h=landmarks(f,a).find(m=>m.name==='head').p;
+      const eyes=[h[0],h[1],h[2]-.04*a.scale];
+      for(const ratio of [16/9,9/16]){
+        const place=project(eyes,f.camera,ratio);
+        assert.ok(place.depth>0&&place.depth<2.88,'hold a consistent two-shot instead of a distant wide shot');
+        assert.ok(place.x>.12&&place.x<.88&&place.y>.11&&place.y<.63,a.id+' eyes stay in the protected picture area at '+t);
+      }
+      assert.ok(f.actors.filter(other=>a.id!==other.id&&other.visible!==false).every(other=>!rayHitsActor(f.camera.eye,eyes,other)),a.id+' face stays clear of foreground at '+t);
+    }
+  }
+});
