@@ -7,8 +7,8 @@ const filmSeries = [{
     ...PLANNED_EPISODES.map(story=>({story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)}))
   ]
 }];
-filmSeries.push({id:'series-still-alive',title:DRAMA_PREVIEW_TITLE,preview:true,episodes:DRAMA_PREVIEW_EPISODES.map(story=>({
-  story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,plannedEpisodeFrame)
+filmSeries.push({id:'series-still-alive',title:DRAMA_PREVIEW_TITLE,preview:true,episodes:DRAMA_PREVIEW_EPISODES.map(dramaFuneralEpisode).map(story=>({
+  story,shots:story.scenes,create:()=>new CinematicStory(story,story.scenes,dramaFuneralFrame)
 }))});
 const filmLibrary = filmSeries.flatMap(series=>series.episodes);
 const seriesForStory = story=>filmSeries.find(series=>series.episodes.some(entry=>entry.story===story));
@@ -59,7 +59,7 @@ function showModeMenu(series) {
   $('filmChoices').hidden = !series;
   if(series){
     $('filmChoices').replaceChildren(...series.episodes.map(({story,shots})=>{
-      const detail=storyTimeLabel(story.duration)+' นาที · '+(story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก';
+      const detail=storyTimeLabel(story.duration)+' นาที · '+(story.illustratedShots?'3D '+story.illustratedShots+' ฉาก · ที่เหลือเป็นบทฉากดำ':story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก';
       const card=libraryCard(story.id,episodeLabel(story),detail);
       card.dataset.film=story.id;
       return card;

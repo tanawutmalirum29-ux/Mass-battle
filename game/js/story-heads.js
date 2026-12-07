@@ -24,7 +24,11 @@ const STORY_VILLAGE_FACES = [
 function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
   const child=role==='child',far=level===0,fine=level===2;
   const resident=actor.villager,young=resident?.age==='youth';
-  const shape=STORY_VILLAGE_FACES[resident?.face]||STORY_HEAD_SHAPES[role]||STORY_HEAD_SHAPES.civilian;
+  const baseShape=STORY_VILLAGE_FACES[resident?.face]||STORY_HEAD_SHAPES[role]||STORY_HEAD_SHAPES.civilian;
+  // Only opt-in character models change the rig geometry. The old medieval
+  // cast and extras keep their exact default profile and animation.
+  const model=actor.facialGeometry;
+  const shape=model?{...baseShape,...model}:baseShape;
   const {skin,hair}=palette,{width,jaw,nose,iris}=shape;
   const expression=pose.expression;
   const scale=Number.isFinite(actor.scale)?actor.scale:(child?.62:1);
@@ -37,7 +41,10 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     const across=y*cr-z*sr,up=y*sr+z*cr,along=x*cp+up*sp;
     return [along*cy-across*sy,along*sy+across*cy,up*cp-x*sp];
   }
-  function point(p){const n=rotate(p);return origin.map((v,i)=>v+n[i]*size);}
+  function point(p){
+    const shaped=model?[p[0],p[1],p[2]*(model.height??1)]:p;
+    const n=rotate(shaped);return origin.map((v,i)=>v+n[i]*size);
+  }
   function face(vertices,colour) {
     const p=vertices.map(point);
     if(p.length===4)mesh.quad(p[0],p[1],p[2],p[3],colour);
@@ -56,6 +63,13 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     [.087,.99,.180,.188,-.004],[.154,.93,.170,.179,-.014],
     [.205,.73,.134,.143,-.022],[.233,.38,.073,.09,-.023]
   ];
+  if(model){
+    const chin=model.chin??1, cheek=model.cheek??1, zygoma=model.zygoma??0;
+    profile[0][1]*=chin;profile[1][1]*=(chin+1)*.5;
+    profile[0][4]+=model.chinForward??0;profile[1][4]+=(model.chinForward??0)*.58;
+    profile[3][1]*=cheek;profile[4][1]*=cheek;profile[5][1]*=(cheek+1)*.5;
+    profile[3][2]+=zygoma*.56;profile[4][2]+=zygoma;profile[5][2]+=zygoma*.64;
+  }
   if(child||young)for(const row of profile)if(row[0]<.035)row[0]=.035+(row[0]-.035)*.86;
   const sections=far?[profile[0],profile[2],profile[4],profile[6],profile[9]]:profile;
   const surface=sections.map(([z,w,front,back,x])=>ring(a=>{
@@ -73,7 +87,8 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
       const n=row.length,prev=closed?(i+n-1)%n:Math.max(0,i-1),next=closed?(i+1)%n:Math.min(n-1,i+1);
       const tangent=row[next].map((v,axis)=>v-row[prev][axis]);
       const below=rows[Math.max(0,k-1)][i],above=rows[Math.min(rows.length-1,k+1)][i];
-      return rotate(storyActorUnit(storyActorCross(tangent,above.map((v,axis)=>v-below[axis]))));
+      const normal=storyActorUnit(storyActorCross(tangent,above.map((v,axis)=>v-below[axis])));
+      return rotate(model?storyActorUnit([normal[0],normal[1],normal[2]/(model.height??1)]):normal);
     }));
     for(let k=1;k<vertices.length;k++)for(let i=0;i<(closed?vertices[k].length:vertices[k].length-1);i++){
       const j=(i+1)%vertices[k].length;
@@ -93,16 +108,17 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     return section(lo)+(section(hi)-section(lo))*u;
   }
   const onFace=(y,z,out=.005)=>[skinX(y,z)+out,y,z];
-  const noseTip=child?-.012:-.026;
+  const noseTip=(child?-.012:-.026)+(model?.tipRise??0);
+  const noseWidth=model?.noseWidth??1,bridge=model?.bridge??1;
   if(far){
     const tip=[.170+nose,0,noseTip];
-    const bridge=onFace(0,.066),left=onFace(-.034,-.040),right=onFace(.034,-.040);
+    const bridge=onFace(0,.066),left=onFace(-.034*noseWidth,-.040),right=onFace(.034*noseWidth,-.040);
     face([bridge,left,tip],skin);face([bridge,tip,right],skin);
   }else{
     const ridge=[[-.049,.023,.04],[-.039,.038,.39],[noseTip,.034,1],[.003,.025,.75],
       [.041,.022,.36],[.072,.021,.05]];
     softSurface(ridge.map(([z,half,depth])=>[-1,-.55,0,.55,1].map(u=>
-      onFace(u*half,z,.002+nose*depth*(1-u*u)))),false);
+      onFace(u*half*noseWidth,z,.002+nose*depth*(z>.001?bridge:1)*(1-u*u)))),false);
     if(fine)for(const side of [-1,1])face([onFace(side*.013,-.042,.019),
       onFace(side*.026,-.039,.016),onFace(side*.021,-.044,.012)],'#b77860');
   }
@@ -111,10 +127,10 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     for(const side of [-1,1]){
       oval([-.021,side*width,-.016],[.041,.030,.060],skin,6);
       if(fine)oval([-.014,side*(width+.023),-.018],[.019,.011,.032],'#ae765f',5);
-      const centre=width*.42,half=child?.057:.050,open=expression.eyeOpen;
+      const centre=width*.42*(model?.eyeSpacing??1),half=(child?.057:.050)*(model?.eyeWidth??1),open=expression.eyeOpen;
       function eye(u,v,depth=.010){
         const y=side*(centre+u*half),arch=Math.max(0,1-u*u);
-        const z=.035+u*.004+v*(v<0?.015:.020)*arch*open;
+        const z=.035+u*(model?.eyeSlant??.004)+v*(v<0?.015:.020)*arch*open*(model?.eyeHeight??1);
         return onFace(y,z,depth+.007*arch);
       }
       const samples=[-1,-.54,0,.54,1];
@@ -134,13 +150,13 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
       }
       const brow=(u,edge)=>{
         const y=side*(centre+u*half),mix=(u+1)/2;
-        const z=.077+.012*(1-u*u)+expression.innerBrow*(1-mix)+expression.outerBrow*mix+edge*(.006-.003*u);
+        const z=.077+(model?.browRise??0)+(model?.browArch??.012)*(1-u*u)+expression.innerBrow*(1-mix)+expression.outerBrow*mix+edge*(.006-.003*u);
         return onFace(y,z,.012);
       };
       for(const [a,b] of [[-1,-.18],[-.18,.48],[.48,1]])
         face([brow(a,-1),brow(b,-1),brow(b,1),brow(a,1)],hair);
     }
-    const half=(child?.050:.057)-expression.round*.017;
+    const half=(child?.050:.057)*(model?.mouthWidth??1)-expression.round*.017;
     const opening=.0015+expression.jaw*.034;
     function lip(u,level) {
       const bow=1-u*u,z=(child?-.079:-.089)+(.003+expression.smile)*u*u;

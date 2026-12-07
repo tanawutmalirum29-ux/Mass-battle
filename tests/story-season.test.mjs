@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-props','story-film','story-season','story-drama-preview'])
+for(const file of ['story-gait','story-props','story-film','story-season','story-drama-preview','story-drama-funeral','story-drama-stage','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const {STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS}=
   vm.runInContext('({STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS})',context);
@@ -114,5 +114,52 @@ test('the separate drama preview has 12 playable episodes, 55 cuts and isolated 
     assert.equal(film.seek(story.duration).finished,true);
     assert.equal(film.restart().shot.number,1);
   }
-  assert.equal(cuts,55);assert.equal(lines,134);
+  assert.equal(cuts,55);assert.equal(lines,111);
+});
+
+test('the first Still Alive shot has a separate Thai pavilion and timed cast, leaving later cards and voice cues intact',()=>{
+  const x=vm.runInContext(`(()=>{
+    const source=DRAMA_PREVIEW_EPISODES[0], story=dramaFuneralEpisode(source);
+    const film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const mesh=new StoryMesh();buildDramaFuneralSet(mesh);
+    return {source,story,film,mesh,second:dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1])};
+  })()`,context);
+  const {source,story,film,mesh,second}=x;
+  assert.equal(story.illustratedShots,1);
+  assert.equal(second.illustratedShots,undefined);
+  assert.equal(source.duration,story.duration);assert.equal(source.scenes,story.scenes);
+  assert.equal(mesh.data.length%27,0);
+  assert.ok(mesh.data.every(Number.isFinite));
+  assert.ok(mesh.data.length/27>=1000&&mesh.data.length/27<12000,'dedicated static scene budget');
+  const at=film.sample(6),after=film.sample(14.3);
+  assert.equal(at.setId,'drama-funeral');assert.ok(!at.board&&at.camera);
+  const a=at.actors.find(a=>a.id==='lada'),b=after.actors.find(a=>a.id==='lada');
+  assert.ok(a.moving&&a.y<0);assert.ok(!b.moving&&b.y>4);
+  assert.equal(at.actors.find(a=>a.id==='lada').villager.face,at.actors.find(a=>a.id==='mala').villager.face);
+  assert.notEqual(at.actors.find(a=>a.id==='lada').villager.palette.cloth,at.actors.find(a=>a.id==='mala').villager.palette.cloth);
+  for(const line of source.scenes[0].moments.map(m=>m.subtitle).filter(Boolean)){
+    const f=film.sample(line.start+.08);
+    assert.equal(f.subtitle.text,line.text);
+    assert.equal(f.actors.filter(a=>a.speaking).length,1);
+    assert.equal(f.actors.find(a=>a.speaking).name,line.speaker);
+  }
+  assert.ok(film.sample(story.scenes[1].start).board);
+  assert.equal(film.sample(story.scenes[1].start).setId,undefined);
+  assert.deepEqual(film.seek(6),at);
+});
+
+
+test('Mala is the subject of the staged funeral, Lada survives and both conspirators knowingly work together',()=>{
+  const season=vm.runInContext('DRAMA_PREVIEW_EPISODES',context);
+  const opening=season[0],funeral=opening.scenes[0];
+  assert.equal(opening.title,'งานศพของน้อง');
+  assert.match(funeral.moments[0].description,/กรอบรูปหน้าศาลา.*มาลา/);
+  assert.match(funeral.moments[1].description,/ลดาในชุดคนไข้/);
+  const middle=season.flatMap(e=>e.scenes.flatMap(s=>s.moments));
+  const admissions=middle.map(m=>m.subtitle).filter(Boolean);
+  assert.match(admissions.find(c=>c.text.includes('ถ่วงน้ำ')).text,/เราร่วมกัน.*ถ่วงน้ำ.*งานศพของฉัน/);
+  assert.ok(admissions.some(c=>c.speaker==='ลุงเสริม'&&c.text.includes('ชีพจร')));
+  assert.ok(admissions.some(c=>c.speaker==='ผู้จัดการมรดก'&&c.text.includes('ลูกสาวคนโต')));
+  assert.ok(admissions.some(c=>c.speaker==='ธีรวัฒน์'&&c.text.includes('ร่วมตัดสินใจตั้งแต่ก่อนจัดงานศพ')));
+  assert.ok(!admissions.some(c=>/ไฟไหม้|กลิ่นไฟ|ลบเทป/.test(c.text)));
 });

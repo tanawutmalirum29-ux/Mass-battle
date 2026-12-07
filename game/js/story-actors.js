@@ -1122,6 +1122,8 @@ function drawStoryActor(mesh,actor,time) {
         royal?gold:palette.dark,arm*.85,6);
     }
     if(detail)tube(storyActorMix(elbow,wrist,.64),storyActorMix(elbow,wrist,.92),warrior?.072:.060,leather,warrior?.053:.048,5);
+    if(actor.costume==='hospital-gown'&&side===0)
+      tube(storyActorMix(elbow,wrist,.90),storyActorMix(elbow,wrist,.965),.058,'#dae6df',.055,6);
     if(!warrior){
       // Sleeve continues past the elbow: rolled to mid-forearm for workers,
       // long to the wrist with a banded cuff for royalty.
