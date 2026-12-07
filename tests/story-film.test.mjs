@@ -564,6 +564,38 @@ test('wagon helpers turn into their lifting marks in forward steps without overs
   }
 });
 
+test('the wagon escort plants its turn before stepping and walks forward through both return shots',()=>{
+  const film=new CinematicStory(),ids=['guard-0','guard-1','commander'];
+  const turnEnds=[146.50,146.57,146.55],stepDot=(a,p)=>{
+    const dx=a.x-p.x,dy=a.y-p.y,d=Math.hypot(dx,dy);
+    return d>.0004?(dx*Math.cos(a.heading)+dy*Math.sin(a.heading))/d:1;
+  };
+  ids.forEach((id,i)=>{
+    const from=actor(film.sample(146.001),id),turned=actor(film.sample(turnEnds[i]-.001),id);
+    assert.equal(turned.moving,false);
+    assert.equal(turned.x,from.x);assert.equal(turned.y,from.y);
+    assert.ok(Math.cos(turned.heading-from.heading)<.8,id+' visibly turns before the first step');
+    assert.ok(stepDot(actor(film.sample(turnEnds[i]+.012),id),turned)>.95);
+  });
+  for(let i=0;i<560;i++){
+    const t=146+i*.05,frame=film.sample(t),before=film.sample(t-.01);
+    for(const id of ids){
+      const a=actor(frame,id),p=actor(before,id);
+      if(!a.moving)continue;
+      assert.equal(a.backpedal,false,id+' at '+t);
+      assert.ok(stepDot(a,p)>.35,id+' forward body and steps at '+t);
+      if(t>=147.30&&id.startsWith('guard')){
+        assert.ok(Math.abs(a.x)-Math.abs(frame.cart.x)>.20+1.54,id+' clears the wagon side at '+t);
+      }
+    }
+  }
+  const screenshot=film.sample(153.2);
+  assert.equal(screenshot.shot.number,20);
+  assert.ok(ids.every(id=>actor(screenshot,id).moving));
+  assert.ok(actor(screenshot,'commander').gear.shield>.99);
+  assert.ok(actor(screenshot,'scout').handholdWeight>.95);
+});
+
 test('the market kitchen keeps the cross street open and still receives supplies at its real position',()=>{
   const southKerb=12-5.7/2;
   for(const part of [kitchen.bench,kitchen.pot,kitchen.reserve])
