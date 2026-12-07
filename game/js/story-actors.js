@@ -1185,6 +1185,7 @@ function drawStoryActor(mesh,actor,time) {
       face([handle,storyActorAdd(middle,edge),tip],'#e0e4db');
       face([handle,tip,storyActorAdd(middle,storyActorScale(edge,-1))],iron);
     }
+    if(actor.stagedShield)return;
     const pointOnShield=(side,up,depth=0)=>[center[0]-side*normal[1]+depth*normal[0],
       center[1]+side*normal[0]+depth*normal[1],center[2]+up];
     const outline=[[-.25,.27],[0,.35],[.25,.27],[.22,-.12],[0,-.38],[-.22,-.12]];

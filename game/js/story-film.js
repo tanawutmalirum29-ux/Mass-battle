@@ -380,7 +380,7 @@ function filmActorDefinitions() {
       // On the later convoy the guard takes the lane north of both worktops.
       convoy.splice(2,0,[248.7,-19,14],[252.8,-9,14]);
       actors.push({...STORY_FILM.supportingCast[0],scale:1,heading:Math.PI/2,
-        path:[[0,-15,FILM_KITCHEN.guardY],[43,-15,FILM_KITCHEN.guardY],[48,-15,16.8,0,'stop'],[54,-15,16.8],[59,-15,FILM_KITCHEN.guardY,0,'stop'],[240,-15,FILM_KITCHEN.guardY],...approach,...convoy],
+        path:[[0,-15,FILM_KITCHEN.guardY],[43,-15,FILM_KITCHEN.guardY],[48,-15,16.8,0,'stop'],[49.35,-15,16.8],[49.82,-15.27,16.99,0,'stop'],[49.97,-15.27,16.99],[50.45,-15,16.8,0,'stop'],[54,-15,16.8],[59,-15,FILM_KITCHEN.guardY,0,'stop'],[240,-15,FILM_KITCHEN.guardY],...approach,...convoy],
         gear:[[0,1],[48.45,0]],actions:[{start:43,end:48,action:'shield'},{start:48,end:49.14,action:'inspect',lookAt:'queen'},{start:49.14,end:50,action:'inspect',lookAt:[-15,17.24,.55]},
           {start:50,end:52,action:'pickup',heldItem:'sack'},{start:52,end:59,action:'carry',heldItem:'sack',lookAt:[-15,12.96,.85],turn:1.25},
           {start:59,end:61,action:'setdown',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},{start:238,end:240,action:'pickup',heldItem:'sack',lookAt:[-15,12.96,.85],cargoRestHeight:.85},
@@ -546,7 +546,7 @@ const FILM_SHOTS = [
     insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
   {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
     finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
-  {start:49.25,end:54,eye:[-15.3,20.1,2.13],endEye:[-15.55,19.65,1.87],target:[-14.98,16.83,.89],fov:54,foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
+  {start:49.25,end:54,eye:[-14.30,19.83,2.61],endEye:[-14.45,19.60,2.34],target:[-15.65,17.0,.65],endTarget:[-15.49,16.82,.71],fov:53,finishOn:{start:51.24,end:51.96,eye:[-14.55,20.08,2.49],target:[-15.38,16.71,1.06]},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
   {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
   {start:61,end:66,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.

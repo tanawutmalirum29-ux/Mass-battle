@@ -1006,6 +1006,25 @@ function drawStoryProp(mesh,prop){
     case 'bowl':
       storyStageBowl(mesh,x,y,z,FILM_MARKET_BOWL.radius,FILM_MARKET_BOWL.height,'#377c81',true);
       break;
+    case 'rested-shield': {
+      const a=prop.normal,tilt=prop.tilt,nx=Math.cos(a),ny=Math.sin(a);
+      const at=(across,up,depth=0)=>[x-ny*across+nx*(depth-up*Math.sin(tilt)),
+        y+nx*across+ny*(depth-up*Math.sin(tilt)),z+up*Math.cos(tilt)];
+      const outline=[[-.25,.27],[0,.35],[.25,.27],[.22,-.12],[0,-.38],[-.22,-.12]];
+      const back=outline.map(([u,v])=>at(u,v,-.045)),rim=outline.map(([u,v])=>at(u,v));
+      const face=outline.map(([u,v])=>at(u*.88,v*.88,.018));
+      for(let i=0;i<rim.length;i++){
+        const j=(i+1)%rim.length;
+        mesh.quad(back[i],back[j],rim[j],rim[i],'#af9b68');
+        mesh.tri(at(0,0,-.045),back[j],back[i],'#654639');
+        mesh.tri(at(0,0),rim[i],rim[j],'#af9b68');
+        mesh.tri(at(0,0,.018),face[i],face[j],'#4f6f89');
+      }
+      mesh.cylinder(at(0,-.17,.028),at(0,.23,.028),.019,'#c3ac77',6);
+      mesh.cylinder(at(-.17,.07,.03),at(.17,.07,.03),.018,'#c3ac77',5);
+      mesh.cylinder(at(0,.065,.03),at(0,.065,.09),.062,'#758491',6,.043);
+      break;
+    }
     case 'sack':drawStorySupplyBag(mesh,prop.point,s,prop.open);break;
     case 'box':
       mesh.box(x,y,z-.22*s,.44*s,.53*s,.44*s,'#ab8559');

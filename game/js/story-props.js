@@ -229,6 +229,21 @@ function filmStagePerformance(time,actors,cart,winch){
     const mark=filmVector([.13,-.15,-.015],FILM_CHIP_OFFSET,thumb);
     grip('town-0',1,filmOffset(byId['saved-bowl'].point,mark),16.05,22.85,'thumb');
   }
+  // The store guard sets the shield against the wagon before taking the bag.
+  // Keep a single prop: the rig hides its shield as the prop leaves the hand.
+  if(time>=49.0){
+    const guard=cast['store-guard'],park=[-16.0,17.69,.385];
+    const move=filmPhase(time,49,49.91),arc=Math.sin(move*Math.PI);
+    const center=filmVector([-15.576,16.858,.68],park,move);
+    center[2]+=.15*arc;
+    const normal=filmMix(2.725,0,move),tilt=.24*move;
+    guard.stagedShield=true;guard.gear.shield=0;
+    const crouch=filmPhase(time,49.48,49.88)*(1-filmPhase(time,49.95,50.21));
+    if(crouch>0)guard.effort={crouch:.44*crouch,lean:.17*crouch};
+    props.push({id:'store-guard-rested-shield',kind:'rested-shield',name:'โล่พิงเกวียน',point:center,normal,tilt});
+    const atHandle=[center[0]-.10*Math.cos(normal),center[1]-.10*Math.sin(normal),center[2]];
+    filmHand(guard,1,atHandle,1-filmPhase(time,49.91,50.04));
+  }
   // The receiver takes the opposite side before the guard lets go. The bag
   // remains on the low kitchen bench beside the open pot.
   grip('market-cook',1,filmOffset(byId['store-guard-cargo'].point,[.21,-.06,.065]),58.85,60.20);

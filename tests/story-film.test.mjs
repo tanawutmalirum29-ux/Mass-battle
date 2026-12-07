@@ -275,7 +275,14 @@ test('palace card, ration work and camp gestures follow the same clock after a s
   const guard=t=>actor(film.sample(t),'store-guard');
   assert.ok(guard(46).moving && guard(46).gear.shield===1);
   assert.ok(guard(48.5).gear.sword<1 && guard(48.5).gear.sword>0);
-  assert.ok(guard(49.48).gear.shield<1 && guard(49.48).gear.shield>0);
+  const shield=t=>film.sample(t).props.find(prop=>prop.id==='store-guard-rested-shield');
+  assert.equal(shield(48.99),undefined,'the visible shield is still on the arm before placement');
+  assert.equal(guard(49.48).stagedShield,true,'suppress the attached model while its world prop is being parked');
+  assert.ok(guard(49.48).contacts[1].weight>.99);
+  assert.ok(shield(49.48).point[2]-shield(49.91).point[2]>.18);
+  assert.ok(shield(49.91).tilt>.2,'the released shield leans against the cart');
+  assert.deepEqual(plain(shield(51).point),plain(shield(49.91).point),'the shield remains at its resting point during pickup');
+  assert.notDeepEqual(plain(guard(50.6).contacts[1].point),plain(guard(49.48).contacts[1].point),'free hand moves on to the bag');
   const sack=t=>film.sample(t).props.find(prop=>prop.id==='store-guard-cargo').point;
   assert.deepEqual(plain(sack(49)),plain(sack(50.8)),'the bag stays on the ground until both hands arrive');
   assert.ok(sack(52)[2]-sack(50)[2]>.6,'the same sack rises with the guard');
