@@ -513,3 +513,25 @@ test('the stuck cart gives each speaker a clear face and shows the flooded axle 
     assert.ok(q.depth>.4&&q.x>.12&&q.x<.88&&q.y>.15&&q.y<.72,JSON.stringify(q));
   }
 });
+
+test('Pa Pan faces Mali and neither face is lost when Mali returns to the pottery stall',()=>{
+  for(let n=0;n<70;n++){
+    const t=272+n*.1,frame=api.filmFrameAt(t);
+    const potter=frame.actors.find(a=>a.id==='town-0'),child=frame.actors.find(a=>a.id==='child');
+    assert.equal(frame.shot.number,30);
+    assert.equal(frame.subtitle.speaker,'town-0');
+    const direction=Math.atan2(child.y-potter.y,child.x-potter.x);
+    assert.equal(potter.moving,false,'inside the greeting the potter stays at the stall');
+    assert.ok(Math.cos(direction-potter.heading)>.8,'body stays oriented toward Mali at '+t);
+    for(const who of [potter,child]){
+      const head=landmarks(frame,who).find(p=>p.name==='head').p;
+      for(const ratio of [16/9,9/16]){
+        const image=project(head,frame.camera,ratio);
+        assert.ok(image.depth>0&&image.x>.15&&image.x<.85&&image.y>.06&&image.y<.70,
+          who.id+' stays below the top edge and above the caption at '+t);
+      }
+      const other=frame.actors.filter(a=>a.id!==who.id&&a.visible!==false);
+      assert.ok(other.every(a=>!rayHitsActor(frame.camera.eye,head,a)),who.id+' face is unobstructed at '+t);
+    }
+  }
+});
