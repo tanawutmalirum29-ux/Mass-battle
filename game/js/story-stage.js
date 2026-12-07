@@ -765,7 +765,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   storyStageFloor(mesh,0,68,146,5.2,.028,'#b1aa90');
   for(const x of [-52,52])storyStageFloor(mesh,x,36,44,4.8,.028,'#aaa48b');
   storyStageFloor(mesh,0,89,140,4.5,.028,'#a9a58c');
-  storyStageFloor(mesh,-19,0,16,17,.03,'#b3ad92');
+  storyStageFloor(mesh,-18.325,.125,17.35,17.25,.03,'#b3ad92');
   // The cross-aisle runs between the stalls, leaving the route from the
   // fountain to the pottery shelf clear for the returning family.
   for(let i=0;i<4;i++){
@@ -832,13 +832,16 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   storyStageStockLink(mesh);
   // Market kitchen receiving bench, pot and ladle. The sac arrives on top.
   const {bench,pot,reserve}=FILM_KITCHEN;
+  // Flush pavers join the market edge; the cross street starts at y=9.15.
+  for(const x of [-15.42,-13.72,-12.02,-10.32])
+    mesh.quad([x,6.56,.035],[x+.036,6.56,.035],[x+.036,8.74,.035],[x,8.74,.035],'#aa9a80');
   const furniture=(part,colour)=>mesh.box(part.x,part.y,part.z,part.width,part.depth,part.height,colour);
   furniture(bench,'#987550');
-  for(const x of [-15.34,-14.66])mesh.box(x,12.96,.04,.10,.51,.4,'#776047');
+  for(const x of [-15.34,-14.66])mesh.box(x,bench.y,.04,.10,.51,.4,'#776047');
   furniture(pot,'#8d7962');
   furniture(reserve,'#886d47');
   for(let i=0;i<5;i++)mesh.box(reserve.x-.98+i*.49,reserve.y,.19,.03,.60,.01,'#715737');
-  storyStageBowl(mesh,-14.12,12.12,.52,.35,.34,'#585f54');
+  storyStageBowl(mesh,pot.x,pot.y,.52,.35,.34,'#585f54');
   const [jugX,jugY,jugTop]=FILM_WARD_NEAR.water;
   mesh.box(jugX,jugY,jugTop-.08,.52,.45,.08,'#9d8965');
   for(const dx of [-.18,.18])for(const dy of [-.15,.15])

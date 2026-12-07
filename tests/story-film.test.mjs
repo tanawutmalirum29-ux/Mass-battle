@@ -8,6 +8,7 @@ for(const file of ['story-gait','story-props','story-film'])vm.runInContext(read
 vm.runInContext('globalThis.filmInternals={dialogue:FILM_DIALOGUE,shots:FILM_SHOTS,actors:FILM_ACTORS};',context);
 const {STORY_FILM,CinematicStory,filmInternals,filmShotIndex}=context;
 const plain=value=>JSON.parse(JSON.stringify(value));
+const kitchen=vm.runInContext('FILM_KITCHEN',context);
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
 const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect','tap','sit']);
 
@@ -290,7 +291,7 @@ test('palace card, ration work and camp gestures follow the same clock after a s
   assert.deepEqual(plain(guard(55).gear),{sword:0,shield:0});
   assert.ok(guard(55).moving && guard(55).heldItem==='sack');
   assert.equal(guard(60).action,'setdown');
-  assert.deepEqual(plain(sack(61)),[-15,12.96,.85],'the delivered bag rests on the kitchen bench before the camera leaves');
+  assert.deepEqual(plain(sack(61)),[kitchen.bench.x,kitchen.bench.y,.85],'the delivered bag rests on the kitchen bench before the camera leaves');
   assert.equal(actor(film.sample(72),'woundedEnemy').action,'inspect');
   assert.equal(actor(film.sample(85),'enemyCommander').action,'point');
   assert.equal(actor(film.sample(91),'enemyCommander').action,'talk');
@@ -431,9 +432,9 @@ test('shots eight and nine complete the sack handoff and visible rice pour befor
   assert.ok(grip.weight>.95&&grip.point.every((v,i)=>Math.abs(v-expected[i])<1e-8),'the hand follows the tilted handle');
   const finished=film.sample(60.75);
   assert.equal(finished.shotIndex,8);
-  assert.deepEqual(plain(prop(finished,'kitchen-grain').point),[-14.12,12.12,.68]);
+  assert.deepEqual(plain(prop(finished,'kitchen-grain').point),[kitchen.pot.x,kitchen.pot.y,.68]);
   assert.deepEqual(plain(prop(film.sample(60.99),'kitchen-grain').point),plain(prop(finished,'kitchen-grain').point));
-  assert.deepEqual(plain(prop(film.sample(60.95),'kitchen-ladle').point),[-14.13,12.22,.72]);
+  assert.deepEqual(plain(prop(film.sample(60.95),'kitchen-ladle').point),[-14.13,vm.runInContext('filmKitchenY(12.22)',context),.72]);
   assert.equal(film.sample(60.999).shotIndex,8);
   assert.equal(film.sample(60.999).subtitle,null);
   for(const time of [61,65.999]){
@@ -480,7 +481,7 @@ test('both porters move real reserve sacks to separate storage slots and retriev
     const origin=find(source,id),stored=find(delivered,id),person=actor(film.sample(delivered),id);
     assert.ok(Math.hypot(origin.point[0]-stored.point[0],origin.point[1]-stored.point[1])>6,
       'a reserve delivery must not be a short return to the pickup mark');
-    assert.equal(stored.point[0],slot);assert.equal(stored.point[1],11.5);
+    assert.equal(stored.point[0],slot);assert.equal(stored.point[1],kitchen.reserve.y);
     assert.ok(Math.abs(stored.point[2]-.30*person.scale-.20)<1e-8,'sack rests on the raised platform');
     assert.deepEqual(plain(find(200,id).point),plain(stored.point),'same sack remains stored');
     assert.deepEqual(plain(find(238.5,id).point),plain(stored.point),'pickup starts at the actual stored mark');
@@ -560,5 +561,16 @@ test('wagon helpers turn into their lifting marks in forward steps without overs
     assert.ok((dx*Math.cos(a.heading)+dy*Math.sin(a.heading))/Math.hypot(dx,dy)>.94,
       `${id} faces the cart before lifting`);
     assert.ok(a.contacts.some(c=>c?.weight>.1));
+  }
+});
+
+test('the market kitchen keeps the cross street open and still receives supplies at its real position',()=>{
+  const southKerb=12-5.7/2;
+  for(const part of [kitchen.bench,kitchen.pot,kitchen.reserve])
+    assert.ok(southKerb-(part.y+part.depth/2)>.25);
+  const film=new CinematicStory();
+  for(let t=56;t<=60;t+=.05){
+    const f=film.sample(t),q=actor(f,'queen'),a=actor(f,'store-guard');
+    assert.ok(Math.hypot(q.x-a.x,q.y-a.y)>1.15,'the queen clears the guard and his handoff');
   }
 });
