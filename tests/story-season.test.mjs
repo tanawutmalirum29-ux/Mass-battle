@@ -117,7 +117,7 @@ test('the separate drama preview has 12 playable episodes, 55 cuts and isolated 
   assert.equal(cuts,55);assert.equal(lines,111);
 });
 
-test('the first Still Alive shot has a separate Thai pavilion and timed cast, leaving later cards and voice cues intact',()=>{
+test('the first three Still Alive shots share a separate Thai pavilion and timed cast, leaving later cards and voice cues intact',()=>{
   const x=vm.runInContext(`(()=>{
     const source=DRAMA_PREVIEW_EPISODES[0], story=dramaFuneralEpisode(source);
     const film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
@@ -125,7 +125,7 @@ test('the first Still Alive shot has a separate Thai pavilion and timed cast, le
     return {source,story,film,mesh,second:dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1])};
   })()`,context);
   const {source,story,film,mesh,second}=x;
-  assert.equal(story.illustratedShots,1);
+  assert.equal(story.illustratedShots,3);
   assert.equal(second.illustratedShots,undefined);
   assert.equal(source.duration,story.duration);assert.equal(source.scenes,story.scenes);
   assert.equal(mesh.data.length%27,0);
@@ -143,8 +143,16 @@ test('the first Still Alive shot has a separate Thai pavilion and timed cast, le
     assert.equal(f.actors.filter(a=>a.speaking).length,1);
     assert.equal(f.actors.find(a=>a.speaking).name,line.speaker);
   }
-  assert.ok(film.sample(story.scenes[1].start).board);
-  assert.equal(film.sample(story.scenes[1].start).setId,undefined);
+  for(const s of story.scenes.slice(1,3)){
+    for(const {subtitle} of s.moments.filter(m=>m.subtitle)){
+      const f=film.sample(subtitle.start+.11);
+      assert.equal(f.subtitle.text,subtitle.text);assert.equal(f.setId,'drama-funeral');
+      assert.equal(f.actors.filter(a=>a.speaking).length,1);
+      assert.equal(f.actors.find(a=>a.speaking).name,subtitle.speaker);
+    }
+  }
+  assert.ok(film.sample(story.scenes[3].start).board);
+  assert.equal(film.sample(story.scenes[3].start).setId,undefined);
   assert.deepEqual(film.seek(6),at);
 });
 
@@ -162,4 +170,34 @@ test('Mala is the subject of the staged funeral, Lada survives and both conspira
   assert.ok(admissions.some(c=>c.speaker==='ผู้จัดการมรดก'&&c.text.includes('ลูกสาวคนโต')));
   assert.ok(admissions.some(c=>c.speaker==='ธีรวัฒน์'&&c.text.includes('ร่วมตัดสินใจตั้งแต่ก่อนจัดงานศพ')));
   assert.ok(!admissions.some(c=>/ไฟไหม้|กลิ่นไฟ|ลบเทป/.test(c.text)));
+});
+
+
+test('the funeral exchange keeps distinct private and public delivery, safe marks, and one visible speaker',()=>{
+  const result=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[0]),film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const project=(f,aspect)=>{
+      const fov=aspect<1?Math.min(102,2*Math.atan(Math.tan(f.camera.fov*Math.PI/360)*1.35/aspect)*180/Math.PI):f.camera.fov;
+      const m=storyStageMultiply(storyStagePerspective(aspect,fov),storyStageLookAt(f.camera.eye,f.camera.target));
+      const a=f.actors.find(a=>a.speaking),x=a.x,y=a.y,z=a.z+1.62*a.scale,w=m[3]*x+m[7]*y+m[11]*z+m[15];
+      return {x:.5+(m[0]*x+m[4]*y+m[8]*z+m[12])/(2*w),y:.5-(m[1]*x+m[5]*y+m[9]*z+m[13])/(2*w),w};
+    };
+    const privateLine=story.scenes[1].moments[1].subtitle,publicLine=story.scenes[2].moments[1].subtitle;
+    const tone=line=>film.sample(line.start+.6).actors.find(a=>a.id==='mala').performance.tone;
+    const samples=[];
+    for(const s of story.scenes.slice(1,3))for(let t=s.start;t<s.end;t+=.15){
+      const f=film.sample(t),cast=f.actors.slice(0,3);
+      const sep=Math.min(...cast.flatMap((a,i)=>cast.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))));
+      samples.push({t,sep,projected:f.subtitle?[16/9,9/16].map(r=>project(f,r)):[]});
+    }
+    const before=film.sample(story.scenes[1].start-.001).actors.slice(0,3),after=film.sample(story.scenes[1].start).actors.slice(0,3);
+    return {whisper:tone(privateLine),public:tone(publicLine),samples,travel:before.map((a,i)=>Math.hypot(a.x-after[i].x,a.y-after[i].y))};
+  })()`,context);
+  assert.equal(result.whisper,'concern');assert.equal(result.public,'warm');
+  assert.ok(result.travel.every(d=>d<.01),'continues from the opening marks');
+  for(const {t,sep,projected} of result.samples){
+    assert.ok(sep>.60,'cast intersects at '+t);
+    for(const p of projected)assert.ok(p.w>.12&&p.x>.05&&p.x<.95&&p.y>.08&&p.y<.76,
+      'speaking face visible '+t+' '+JSON.stringify(p));
+  }
 });

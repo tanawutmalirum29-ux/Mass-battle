@@ -793,11 +793,19 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       seekStoryFilm(16.55);
       const voicePhase=storyPlayer.frame;
       const cue=voicePhase.subtitle.text,who=voicePhase.actors.filter(a=>a.speaking).map(a=>a.name);
-      const other=storyPlayer.film.shots[1].start+.1;
+      const staged=[];
+      for(const index of [1,2]){
+        const scene=storyPlayer.film.shots[index],line=scene.moments.find(x=>x.subtitle).subtitle;
+        seekStoryFilm(line.start+.15);
+        const frame=storyPlayer.frame;
+        staged.push({shot:frame.shot.number,board:!!frame.board,set:frame.setId,
+          voice:frame.subtitle.speaker,talkers:frame.actors.filter(a=>a.speaking).map(a=>a.name)});
+      }
+      const other=storyPlayer.film.shots[3].start+.1;
       seekStoryFilm(other);
       const tail={board:!!storyPlayer.frame.board,shot:storyPlayer.frame.shot.number};
       selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
-      return {first,tail,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
+      return {first,tail,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
     });
     assert.equal(report.first.shot,1);assert.equal(report.first.set,'drama-funeral');
     assert.equal(report.first.board,false);assert.ok(report.first.pixel>70);assert.equal(report.first.mode,noGL);
@@ -806,7 +814,11 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       assert.ok(report.cityStage.staticVertices>report.first.metric.staticVertices);
     }
     assert.equal(report.cue,'ธีร... ทำไมมาลาถึงยืนอยู่ข้างคุณ');assert.deepEqual(report.who,['ลดา']);
-    assert.deepEqual(report.tail,{board:true,shot:2});assert.ok(report.city>10);
+    assert.deepEqual(report.staged,[
+      {shot:2,board:false,set:'drama-funeral',voice:'มาลา',talkers:['มาลา']},
+      {shot:3,board:false,set:'drama-funeral',voice:'มาลา',talkers:['มาลา']}
+    ]);
+    assert.deepEqual(report.tail,{board:true,shot:4});assert.ok(report.city>10);
     await page.close();
   }
 });
