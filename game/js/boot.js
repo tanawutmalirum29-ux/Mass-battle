@@ -13,4 +13,5 @@ document.body.classList.add('collapsed');
 $('togglePanel').setAttribute('aria-expanded', 'false');
 setupLauncher();
 register();
+globalThis.massPerf?.setup();
 requestAnimationFrame(loop);

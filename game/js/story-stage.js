@@ -1664,12 +1664,21 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
       if(!inverse){words.fill(rgba,base+left,base+right);continue;}
       const span=maxX-minX,step=(rightDepth-leftDepth)/span;
       const rStep=(rr-lr)/span,gStep=(rg-lg)/span,bStep=(rb-lb)/span,offset=left+.5-minX;
-      let iz=leftDepth+offset*step,cr=lr+offset*rStep,cg=lg+offset*gStep,cb=lb+offset*bStep;
+      let iz=leftDepth+offset*step;
+      // Most terrain and masonry are flat shaded. Avoid colour interpolation
+      // and the per-pixel smooth/flat branch on this identical depth path.
+      if(!shades){
+        for(let x=left;x<right;x++,iz+=step){
+          const at=base+x;if(iz<depth[at]||iz<=0)continue;
+          depth[at]=iz;words[at]=rgba;
+        }
+        continue;
+      }
+      let cr=lr+offset*rStep,cg=lg+offset*gStep,cb=lb+offset*bStep;
       for(let x=left;x<right;x++,iz+=step,cr+=rStep,cg+=gStep,cb+=bStep){
         const at=base+x;
         if(iz<depth[at]||iz<=0)continue;
         depth[at]=iz;
-        if(!shades){words[at]=rgba;continue;}
         const red=Math.min(255,Math.max(0,Math.round(cr/iz))),green=Math.min(255,Math.max(0,Math.round(cg/iz))),blue=Math.min(255,Math.max(0,Math.round(cb/iz)));
         words[at]=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
       }
@@ -1679,25 +1688,46 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
   target.save();target.imageSmoothingEnabled=true;target.imageSmoothingQuality='medium';target.drawImage(r.layer,0,0,w,h);target.restore();
   return true;
 }
+// Conservative bounding spheres for contiguous static triangle blocks.
+const STORY_CULL_STRIDE=27*32;
+function storySoftwareBounds(data){
+  const out=[];
+  for(let start=0;start<data.length;start+=STORY_CULL_STRIDE){
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+    for(let i=start;i<Math.min(data.length,start+STORY_CULL_STRIDE);i+=9){
+      x0=Math.min(x0,data[i]);x1=Math.max(x1,data[i]);y0=Math.min(y0,data[i+1]);y1=Math.max(y1,data[i+1]);z0=Math.min(z0,data[i+2]);z1=Math.max(z1,data[i+2]);
+    }
+    out.push([(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.hypot(x1-x0,y1-y0,z1-z0)/2+1e-5]);
+  }
+  return out;
+}
+function storySoftwareBlockOutside(bound,view,near,halfW,halfH){
+  const [x,y,z,r]=bound;
+  const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],d=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
+  // The view matrix is orthonormal; a small conservative tolerance covers rounding.
+  const margin=1e-4+1e-6*(Math.abs(vx)+Math.abs(vy)+Math.abs(d)+r);
+  return d+r+margin<near||d-r-margin>750||Math.abs(vx)>d*halfW+r*Math.hypot(1,halfW)+margin||Math.abs(vy)>d*halfH+r*Math.hypot(1,halfH)+margin;
+}
 let storySoftwareCache=null;
-function drawStorySoftware(ctx,frame,width,height) {
+function drawStorySoftware(ctx,frame,width,height,providedCache=null) {
   if(!frame?.camera||!ctx)return false;
   if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
-  if(!storySoftwareCache)storySoftwareCache={world:null,drama:new Map(),canvas:document.createElement('canvas'),key:null};
+  const perf=globalThis.massPerf,setupStart=perf?.stamp();
+  const cache=providedCache||(storySoftwareCache??={world:null,drama:new Map(),canvas:document.createElement('canvas'),key:null});
   const drama=storyDramaSetBuilder(frame.setId);
-  if(drama&&!storySoftwareCache.drama.has(frame.setId)){
-    const set=new StoryMesh();drama(set);storySoftwareCache.drama.set(frame.setId,set.data);
+  if(drama&&!cache.drama.has(frame.setId)){
+    const set=new StoryMesh();drama(set);cache.drama.set(frame.setId,set.data);
   }
   const usesCity=!drama||frame.setId==='city';
-  if(!frame.portrait&&usesCity&&!storySoftwareCache.world) {
+  if(!frame.portrait&&usesCity&&!cache.world) {
     // Preserve the broad source floors and partition equal-height roads.
     // Raised surfaces are resolved by depth; coplanar road intersections
     // still need explicit boundaries to keep the visible material stable.
     const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
-    storySoftwareCache.world=world.data;
+    cache.world=world.data;
   }
   const night=!!frame.season?.night||frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
-  const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
+  const eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
   const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.props,frame.season,frame.winch,frame.effects]);
@@ -1705,8 +1735,9 @@ function drawStorySoftware(ctx,frame,width,height) {
     actors,props].join('|');
   const cameraKey=[...eye,...target].join('|');
   if(cache.key===key&&(time!==cache.time||cache.cameraKey===cameraKey)) {
-    ctx.drawImage(cache.canvas,0,0,width,height);return true;
+    ctx.drawImage(cache.canvas,0,0,width,height);perf?.mark('canvasSetup',setupStart);perf?.count('canvasCached');return true;
   }
+  perf?.mark('canvasSetup',setupStart);perf?.count('canvasRebuild');
   cache.key=key;cache.time=time;cache.cameraKey=cameraKey;
   const scale=Math.min(1,960/Math.max(width,height)),w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
   if(cache.canvas.width!==w||cache.canvas.height!==h){cache.canvas.width=w;cache.canvas.height=h;}
@@ -1718,14 +1749,15 @@ function drawStorySoftware(ctx,frame,width,height) {
   const fov=Math.max(24,Math.min(78,frame.camera.fov||46));
   const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
   const view=storyStageLookAt(eye,target),halfH=Math.tan(safeFov*Math.PI/360),halfW=halfH*w/h;
-  const dynamic=new StoryMesh();
+  const geometryStart=perf?.stamp(),dynamic=new StoryMesh();
   if(!frame.portrait)drawStoryStageMotion(dynamic,frame,!!drama);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
     const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast,frame.camera.distantCast);
     drawStoryActors(dynamic,visible,frame.time||0,cast);
   }
-  const triangles=[];
+  perf?.mark('geometry',geometryStart);
+  const projectStart=perf?.stamp(),triangles=[];
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
   const lightTint=night?[.66,.77,.91]:warm?[1.07,.90,.65]:[.99,.98,.82],ambient=[.48,.52,.53];
@@ -1747,8 +1779,11 @@ function drawStorySoftware(ctx,frame,width,height) {
     }
     return polygon;
   };
-  const add=data=>{
+  const add=(data,bounds)=>{
     for(let n=0;n<data.length;n+=27) {
+      if(bounds&&n%STORY_CULL_STRIDE===0&&storySoftwareBlockOutside(bounds[n/STORY_CULL_STRIDE],view,near,halfW,halfH)){
+        n+=STORY_CULL_STRIDE-27;perf?.count('culledBlocks');continue;
+      }
       // Most city geometry lies outside a close camera. Transform and reject
       // it before allocating lighting colours or doing any fog calculations.
       const polygon=[];
@@ -1811,17 +1846,25 @@ function drawStorySoftware(ctx,frame,width,height) {
       triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour,inverse,shades});
     }
   };
+  const addStatic=data=>{
+    cache.bounds??=new WeakMap();
+    if(!cache.disableCull&&!cache.bounds.has(data))cache.bounds.set(data,storySoftwareBounds(data));
+    add(data,cache.disableCull?null:cache.bounds.get(data));
+  };
   if(!frame.portrait){
-    if(usesCity)add(cache.world);
-    if(drama)add(cache.drama.get(frame.setId));
+    if(usesCity)addStatic(cache.world);
+    if(drama)addStatic(cache.drama.get(frame.setId));
   }
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
+  perf?.mark('projection',projectStart);perf?.count('triangles',triangles.length);
+  const rasterStart=perf?.stamp();
   if(!storySoftwareRasterLayer(cache,g,w,h,triangles))for(const t of triangles){
     g.beginPath();g.moveTo(t.points[0],t.points[1]);
     for(let i=2;i<t.points.length;i+=2)g.lineTo(t.points[i],t.points[i+1]);
     g.closePath();g.fillStyle='rgb('+t.colour.join(',')+')';g.fill();
   }
+  perf?.mark('raster',rasterStart);
   ctx.drawImage(cache.canvas,0,0,width,height);
   return true;
 }
