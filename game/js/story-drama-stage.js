@@ -1127,3 +1127,106 @@ function drawDramaEvidenceLedger(mesh,frame){
     for(let i=0;i<5;i++)mesh.box(a+.003,b+.098-i*.025,c+.01,.176,.010,.003,'#999477',.13);
   }
 }
+const DRAMA_DRESSING_MARKS={mala:[-.73,1.44,.066],teera:[1.04,.19,.004],paper:[-.32,1.77,.811]};
+function buildDramaDressingRoom(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const wall='#b6aaa3',wood='#796d61',cloth='#9e9bab',metal='#899d9b';
+  box(0,.81,-.148,9.7,8.4,.149,'#a99c8a');
+  for(const x of [-4.76,4.76])box(x,.81,0,.196,8.41,3.68,wall);
+  for(const y of [-3.36,4.97])box(0,y,0,9.61,.199,3.68,wall);
+  box(0,.81,3.57,9.70,8.45,.15,'#c9beb0');
+  box(-.5,2.15,.754,2.16,.8,.054,wood);
+  box(-.5,2.23,.524,2.08,.61,.225,'#a19686');
+  for(const x of [-1.39,.38])for(const y of [1.91,2.39])box(x,y,.016,.084,.084,.722,wood);
+  box(-.58,2.56,.799,1.79,.068,1.37,'#8f8776');
+  box(-.58,2.509,.89,1.61,.057,1.19,'#8eaaa8');
+  box(-.58,2.473,.92,.044,.026,1.09,'#acb9ad');
+  for(const x of [-1.17,.06]){
+    box(x,2.39,.814,.142,.15,.12,'#8e9685');
+    mesh.cylinder([x,2.39,.929],[x,2.39,1.18],.025,metal,8);
+    mesh.cylinder([x,2.39,1.158],[x,2.39,1.33],.119,'#dfcba7',8,.071);
+  }
+  box(-.75,1.38,.479,.49,.50,.075,cloth);
+  box(-.75,1.13,.54,.50,.061,.61,'#918b96');
+  for(const x of [-.92,-.58])for(const y of [1.22,1.55])box(x,y,.019,.054,.054,.46,wood);
+  box(-.32,1.77,.809,.494,.278,.011,'#dccdb0');
+  box(-.079,1.739,.823,.069,.015,.017,'#807c79',.20);
+  box(-3.53,4.17,.058,1.93,1.29,2.67,'#928475');
+  for(const x of [-3.98,-3.06]){
+    box(x,3.46,.131,.87,.067,2.49,'#a09280');
+    box(x+.27,3.401,1.18,.061,.029,.162,metal);
+  }
+  box(2.33,4.83,.88,2.56,.054,2.34,'#9aaea7');
+  for(const x of [1.10,2.30,3.60])box(x,4.769,.83,.069,.06,2.42,wood);
+  box(2.33,4.739,1.48,2.60,.09,.069,wood);
+  for(const x of [1.07,3.66])box(x,4.56,.48,.24,.224,2.85,'#9694a2');
+  box(1.90,-3.236,.04,1.54,.092,2.67,'#8c8e81');
+  box(1.9,-3.177,.115,1.40,.038,2.46,'#aaa086');
+  box(2.39,-3.14,.99,.079,.09,.051,metal);
+}
+
+function buildDramaOfficeParking(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,1,-.15,21,19,.15,'#777a79');
+  b(-5.8,5,.01,3.2,7,.11,'#aca99c');
+  b(-6.89,7.2,.1,1.9,.20,3.5,'#9a9890');
+  b(-6.89,7.07,.1,1.40,.045,2.49,'#656e72');
+  b(-6.21,7.03,1.05,.09,.031,.19,'#aeb5ad');
+  b(-5.38,2.5,0,.67,.67,3.54,'#9c9a8a');
+  b(-5.38,2.5,.13,.69,.69,.23,'#a19159');
+  b(-3.12,8.1,3.48,7.2,2.6,.25,'#939187');
+  b(2.25,5.45,0,.53,.53,3.68,'#949388');
+  b(4.56,7.44,3.49,10,4,.25,'#8b8a82');
+  for(const x of [-2.7,.3,3.3,6.3,9.3])b(x,5.34,.002,.075,5.1,.008,'#b9b49e');
+  for(const x of [-8,-2,4,9])b(x,10.18,0,3.68,.20,1.05,'#a7a79b');
+  buildDramaRoadPickup(mesh,4.79,5.68,Math.PI);
+  buildDramaBangkokSkyline(mesh,73,true);
+}
+
+function buildDramaPerfumeHall(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const metal='#73928a',stone='#a7ad9d';
+  b(0,3,-.13,8.2,13,.13,'#c3c8bb');
+  for(let j=0;j<12;j++)b(0,-2.6+j,0,8.05,.014,.008,'#a4aa9d');
+  for(const x of [-3,-1,1,3])b(x,3,0,.014,12.25,.008,'#a5af9c');
+  b(0,9.1,0,8.2,.16,3.35,'#959d8d');
+  b(.46,9.00,.02,1.19,.10,2.21,'#677d76');
+  b(.92,8.925,1.05,.13,.038,.032,'#aab5ad');
+  b(-3.92,4.15,0,.18,9.82,3.25,'#a2aa98');
+  b(3.92,4.15,0,.18,9.82,3.25,'#b2bcaa');
+  b(-2.42,3.81,0,.24,6.11,3.14,stone);
+  b(-1.91,.872,0,1.18,.22,3.14,stone);
+  b(-1.34,1.05,.04,.064,.13,2.30,metal);
+  b(-3.28,2.45,.0,.59,2.42,.91,'#959a88');
+  for(let i=0;i<6;i++){
+    const c=['#a8c3b1','#c9b995','#a1aaa4'][i%3];
+    const y=1.55+i*.34;
+    mesh.cylinder([-3.28,y,.91],[-3.28,y,1.028],.080,c,8);
+    mesh.cylinder([-3.28,y,1.02],[-3.28,y,1.081],.037,'#807768',8);
+  }
+  for(const y of [-.42,1.65,4.33,7.15]){
+    b(0,y,3.30,4.97,.13,.10,'#9ea995');
+    b(.42,y,3.28,2.24,.078,.034,'#e1e4d2');
+    b(3.78,y,.12,.16,.21,2.83,metal);
+  }
+  // Two softly coloured garments in the same sightline; never use a text prop
+  // to explain the discrepancy before the mother actually speaks.
+  b(3.62,5.4,1.87,.22,1.37,.044,metal);
+  b(3.60,5.09,1.08,.12,.42,.58,'#979459');
+  b(3.66,5.71,1.07,.12,.46,.65,'#5b8066');
+}
+
+function drawDramaDressingProps(mesh,frame){
+  const obj=frame.props?.find(h=>h.id==='dressing-keepsake');
+  if(!obj)return;
+  const [x,y,z]=obj.point,f=obj.open||0,c='#675248';
+  mesh.box(x,y,z,.33,.24,.028,c);
+  mesh.box(x,y,z+.030,.254,.172,.006,'#c7d1bb');
+  // An abstract portrait, not an image or identity evidence.
+  mesh.box(x,y-.023,z+.038,.071,.094,.004,'#605b61');
+  mesh.box(x,y+.046,z+.038,.042,.043,.004,'#b8a689');
+  const r=.24,a=f*1.17,edge=[y+.12-r*Math.cos(a),z+.043+r*Math.sin(a)];
+  mesh.quad([x-.165,y+.12,z+.043],[x+.165,y+.12,z+.043],[x+.165,...edge],[x-.165,...edge],c);
+  const [u,v,w]=frame.props.find(h=>h.id==='dressing-documents').point;
+  for(let i=0;i<3;i++)mesh.box(u+i*.006,v-i*.013,w+i*.008,.34,.205,.007,i===2?'#d9c4a2':'#a99576');
+}
