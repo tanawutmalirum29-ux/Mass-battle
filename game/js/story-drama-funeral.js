@@ -30,7 +30,9 @@ const DRAMA_FORMAL=[
   {face:0,garment:'wrap',hat:'braid',build:.92,age:'adult',trade:'guest',palette:dramaPalette('#34323a','#292632','#a9a5a1')}
 ];
 function dramaFuneralEpisode(story){
-  return story.id==='still-alive-ep01'?{...story,illustratedShots:5,cast:DRAMA_FUNERAL_CAST}:story;
+  if(story.id==='still-alive-ep01')return {...story,illustratedShots:5,cast:DRAMA_FUNERAL_CAST};
+  if(story.id==='still-alive-ep02')return {...story,illustratedShots:2,cast:[DRAMA_FUNERAL_CAST[0],DRAMA_FUNERAL_CAST[3],DRAMA_NURSE]};
+  return story;
 }
 function dramaFuneralCamera(t,scene){
   const words=scene.moments.flatMap(beat=>beat.subtitle?[beat.subtitle]:[]);
@@ -100,6 +102,8 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 }
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
+  if(story.id==='still-alive-ep02'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
+    return board.shotIndex===0?dramaRiverBankFrame(t,board):dramaEmergencyFrame(t,board);
   if(!story.illustratedShots||board.shotIndex>=story.illustratedShots||story.id!=='still-alive-ep01')return board;
   const {subtitle,shotIndex}=board;
   if(shotIndex===3)return dramaTempleRoadFrame(t,board);
@@ -235,4 +239,84 @@ function dramaOfficeFrame(t,board){
   return {...frame,setId:'drama-office',mood:'solemn',camera,actors,
     props:[{id:'inheritance-folder',name:'แฟ้มนัดโอนหุ้น',point:file,angle:-.25*(1-put)},
       {id:'mourning-ribbon',name:'ริบบิ้นไว้ทุกข์',point:ribbon,flat:remove>.84}]};
+}
+
+const DRAMA_RIVER_LADA={...DRAMA_FORMAL[0],garment:'plain',palette:dramaPalette('#79878b','#444d5d','#a2a5a3')};
+function dramaRiverBankFrame(t,board){
+  const {scene,subtitle}=board,[offer,answer]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  // Cut directly from empty water to the two characters already on shore.
+  // The only activity we stage is recovery, recognition and conversation.
+  const p={x:-.42,y:1.65,z:.004,heading:.05},q={x:.62,y:1.58,z:.006,heading:3.02};
+  const breath=filmPhase(t,1.72,2.12)*(1-filmPhase(t,2.66,3.30));
+  const build=(i,pos,op,vest,action)=>{
+    const actor=DRAMA_FUNERAL_CAST[i],speaking=subtitle?.speaker===actor.name;
+    const weight=speaking?filmPhase(t,subtitle.start,subtitle.start+.22)*(1-filmPhase(t,subtitle.end-.25,subtitle.end)):0;
+    const mouth=weight*.52*Math.sin(Math.PI*(t-(subtitle?.start||0))*2.45)**2;
+    const face=i===0?filmVector([-.08,1.31,.61],dramaHeadMark(op,1.18),filmPhase(t,2.49,offer.start+.22)):
+      dramaHeadMark(p,1.24);
+    return {...actor,...pos,visible:t>=1.47,featured:true,costume:i===0?'river-clothes':'work-shirt',scale:i===0?.98:1.01,villager:vest,
+      facialGeometry:DRAMA_FACIAL_GEOMETRY[actor.id],lookAt:face,action,actionTime:t,
+      speaking,performance:speaking?{tone:i===0?'concern':'firm',weight,mouth,round:mouth*.18,accent:.22*weight}:null,
+      reaction:i===0&&!speaking?{tone:'concern',weight:.44+.43*breath}:null,
+      contacts:i===0?[{point:[-.09,1.43,.72],weight:.67*breath},null]:[null,{point:[.21,1.84,.79],weight:.48}]};
+  };
+  const actors=[build(0,p,q,DRAMA_RIVER_LADA,'sit'),build(3,q,p,DRAMA_SERM_FORM,'kneel')];
+  const shots=[
+    {end:1.47,eye:[-3.94,3.05,3.18],to:[-3.78,2.89,3.12],target:[.2,-50.75,6.0],next:[2.0,-48.94,5.95],fov:40,label:'ริมแม่น้ำในความมืด'},
+    {end:offer.start-.16,eye:[-.95,3.72,1.51],to:[-.91,3.43,1.48],target:[.04,1.61,1.02],next:[.04,1.62,1.10],fov:44,label:'ลดาอยู่บนฝั่งแล้ว ลุงเสริมอยู่ข้าง ๆ'},
+    {end:answer.start-.14,eye:[-.64,.53,1.33],to:[-.48,.56,1.32],target:[.61,1.57,1.14],next:[.62,1.57,1.16],fov:40,label:'ลุงเสริมบอกให้ลดาพักก่อน'},
+    {end:scene.end,eye:[.86,2.62,1.42],to:[.76,2.51,1.37],target:[-.40,1.66,1.31],next:[-.41,1.65,1.30],fov:39,label:'ลดาหยุดกลางประโยคก่อนเอ่ยถึงธีร'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],a=filmPhase(t,i?shots[i-1].end:0,s.end);
+  const camera={eye:filmVector(s.eye,s.to,a),target:filmVector(s.target,s.next,a),fov:s.fov,label:s.label,foregroundCast:['lada','serm']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-river-bank',mood:'solemn',camera,actors,props:[],
+    openingTitle:t<1.44?'กรุงเทพฯ · ริมเจ้าพระยา':null};
+}
+
+const DRAMA_NURSE={id:'somjai',name:'สมใจ',role:'civilian',description:'พยาบาลเวรห้องฉุกเฉิน'};
+const DRAMA_NURSE_FORM={face:2,garment:'plain',hat:'bun',build:.98,age:'adult',
+  trade:'guest',palette:dramaPalette('#a899b4','#635672','#ded6dd','#be997e','#3f3539')};
+const DRAMA_NURSE_FACE={width:.182,height:1.018,jaw:.98,chin:1.08,chinForward:.004,
+  cheek:1.115,zygoma:.008,nose:.046,noseWidth:1.12,bridge:.82,tipRise:.009,
+  eyeSpacing:1.113,eyeHeight:.94,eyeWidth:.98,browArch:.010,mouthWidth:1.07};
+function dramaEmergencyFrame(t,board){
+  const {scene,subtitle}=board,u=scene.start,[first,reply]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const a={x:.81,y:1.58,z:.076,heading:0,moving:false,segmentStart:u};
+  const b=filmPathSample([[u,-1.64,3.31,.003],[u+.40,-1.64,3.31,.003],
+    [u+3.58,1.81,3.31,.003],[u+4.18,2.02,2.64,.003],[u+5.32,1.89,1.62,.003,'stop'],
+    [scene.end,1.89,1.62,.003]],t,0);
+  const open=t<u+3.58?Math.min(1,Math.max(0,(b.x+1.64)/3.45)):1;
+  const handle=[-2.26+.44+open*3.86,3.719,1.45];
+  const touch=[1.35,1.70,1.0],hold=filmPhase(t,u+5.26,u+5.83)*(1-filmPhase(t,first.end+.20,first.end+.72));
+  const renderActor=(cast,pos,other,form,nurse)=>{
+    const speaking=subtitle?.speaker===cast.name;
+    const vr=nurse?dramaHeadMark(a,1.28):dramaHeadMark(b,1.62);
+    const toBed=filmPhase(t,u+3.68,u+5.60);
+    const head=nurse?filmVector(handle,vr,toBed):filmVector([1.21,1.65,.87],vr,filmPhase(t,u+1.64,u+4.98));
+    const angle=Math.atan2(other.y-pos.y,other.x-pos.x);
+    const emphasis=nurse?'warm':'concern';
+    const w=speaking?filmPhase(t,subtitle.start,subtitle.start+.18)*(1-filmPhase(t,subtitle.end-.25,subtitle.end)):0;
+    const mouth=w*.48*Math.sin(Math.PI*(t-(subtitle?.start||0))*(nurse?2.55:2.33))**2;
+    const pulling=filmPhase(t,u+.14,u+.36)*(1-filmPhase(t,u+3.51,u+3.91));
+    const contact=nurse&&t<u+4.05?{point:handle,weight:pulling}:{
+      point:[touch[0]+(nurse?.027:-.029),touch[1],touch[2]-(nurse?0:.028)],weight:hold};
+    return {...cast,...pos,heading:pos.moving?pos.heading:nurse?filmAngle(pos.heading,angle,filmPhase(t,u+5.27,u+5.68)):angle,
+      scale:nurse?1.00:.98,lookAt:head,visible:true,featured:true,villager:form,costume:nurse?'hospital-uniform':'hospital-gown',
+      facialGeometry:nurse?DRAMA_NURSE_FACE:DRAMA_FACIAL_GEOMETRY[cast.id],speaking,
+      performance:speaking?{tone:emphasis,weight:w,mouth,round:mouth*.21,accent:w*.17}:null,
+      contacts:nurse&&t>=u+4.05?[contact,null]:[null,contact],
+      action:nurse?(pos.moving?'walk':speaking?'talk':'idle'):'sit',actionTime:nurse&&pos.moving?t-pos.segmentStart:t};
+  };
+  const actors=[renderActor(DRAMA_FUNERAL_CAST[0],a,b,DRAMA_FORMAL[0],false),renderActor(DRAMA_NURSE,b,a,DRAMA_NURSE_FORM,true)];
+  const shots=[
+    {end:u+3.75,eye:[2.83,-1.51,2.00],to:[2.71,-1.21,1.88],target:[.21,2.75,1.24],next:[.51,2.61,1.35],fov:46,label:'สมใจเลื่อนม่านกั้นเตียง'},
+    {end:first.start-.13,eye:[1.43,-.22,1.54],to:[1.39,-.01,1.48],target:[1.34,1.66,1.04],next:[1.32,1.65,1.09],fov:46,label:'ลดาขอให้สมใจอยู่ใกล้ ๆ'},
+    {end:reply.start-.14,eye:[.72,.02,1.77],to:[.80,.14,1.70],target:[1.86,1.63,1.49],next:[1.88,1.62,1.49],fov:43,label:'สมใจบอกว่าจะรอจนลดาพร้อม'},
+    {end:scene.end,eye:[2.68,2.83,1.48],to:[2.52,2.73,1.41],target:[.81,1.58,1.22],next:[.81,1.59,1.24],fov:43,label:'ลดากังวลว่าจะไม่มีใครเชื่อ'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],p=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,p),target:filmVector(s.target,s.next,p),fov:s.fov,label:s.label,foregroundCast:['lada','somjai']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-emergency',mood:'solemn',camera,actors,props:[{id:'privacy-curtain',name:'ม่านกั้นเตียง',point:handle,open}]};
 }

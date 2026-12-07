@@ -1219,12 +1219,16 @@ function createStoryStage() {
     out vec2 uv;
     void main(){uv=p[gl_VertexID]*.5+.5;gl_Position=vec4(p[gl_VertexID],1.,1.);}
   `,`#version 300 es
-    precision highp float;in vec2 uv;uniform float uWarm;uniform bool uPortrait;out vec4 frag;
+    precision highp float;in vec2 uv;uniform float uWarm;uniform bool uPortrait;uniform bool uRiverNight;out vec4 frag;
     void main(){
       if(uPortrait){
         float glow=1.-smoothstep(.08,.91,length((uv-vec2(.42,.64))*vec2(.93,1.)));
         frag=vec4(mix(vec3(.075,.14,.18),vec3(.26,.36,.37),glow),1.);
         return;
+      }
+      if(uRiverNight){
+        vec3 tint=mix(vec3(.35,.45,.49),vec3(.115,.18,.25),smoothstep(.04,1.,uv.y));
+        frag=vec4(tint,1.);return;
       }
       vec3 horizon=mix(vec3(.76,.82,.75),vec3(.92,.79,.59),uWarm);
       vec3 zenith=mix(vec3(.37,.57,.66),vec3(.51,.65,.68),uWarm);
@@ -1237,7 +1241,7 @@ function createStoryStage() {
   const vpLoc=gl.getUniformLocation(sceneProgram,'uVP'),eyeLoc=gl.getUniformLocation(sceneProgram,'uEye');
   const hazeLoc=gl.getUniformLocation(sceneProgram,'uHaze'),lightLoc=gl.getUniformLocation(sceneProgram,'uLight');
   const sunLoc=gl.getUniformLocation(sceneProgram,'uSun');
-  const warmLoc=gl.getUniformLocation(skyProgram,'uWarm'),portraitLoc=gl.getUniformLocation(skyProgram,'uPortrait');
+  const warmLoc=gl.getUniformLocation(skyProgram,'uWarm'),portraitLoc=gl.getUniformLocation(skyProgram,'uPortrait'),nightLoc=gl.getUniformLocation(skyProgram,'uRiverNight');
   const staticMesh=new StoryMesh();buildStorySet(staticMesh);
   const dynamicMesh=new StoryMesh();
   const buffer=()=>{
@@ -1276,10 +1280,10 @@ function createStoryStage() {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl.viewport(0,0,w,h);
       gl.clearColor(.58,.70,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22;
+      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22,night=frame.setId==='drama-river-bank';
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(false);
       gl.bindVertexArray(null);gl.useProgram(skyProgram);gl.uniform1f(warmLoc,warm);
-      gl.uniform1i(portraitLoc,frame.portrait?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.uniform1i(portraitLoc,frame.portrait?1:0);gl.uniform1i(nightLoc,night?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
       gl.useProgram(sceneProgram);
       const fov=Number.isFinite(frame.camera.fov)?Math.max(24,Math.min(78,frame.camera.fov)):46;
@@ -1287,8 +1291,8 @@ function createStoryStage() {
       const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
       lastVP=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),storyStageLookAt(eye,target));
       gl.uniformMatrix4fv(vpLoc,false,lastVP);gl.uniform3fv(eyeLoc,eye);
-      gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
-      gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
+      gl.uniform3fv(hazeLoc,night?[.35,.45,.49]:warm>.5?[.79,.78,.65]:[.69,.77,.71]);
+      gl.uniform3fv(lightLoc,night?[.66,.77,.91]:warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
       gl.uniform3fv(sunLoc,frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
       const drama=storyDramaSetBuilder(frame.setId);
       if(drama&&!dramaSets.has(frame.setId)){
@@ -1310,6 +1314,8 @@ function createStoryStage() {
         dynamicMesh.clear();
         if(!frame.portrait&&!drama)drawStorySetMotion(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamicMesh,frame);
+        if(!frame.portrait&&night)drawDramaRiverSurface(dynamicMesh,frame);
+        if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
           const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
@@ -1342,6 +1348,8 @@ function storyDramaSetBuilder(id){
   if(id==='drama-funeral')return buildDramaFuneralSet;
   if(id==='drama-temple-road')return buildDramaTempleRoad;
   if(id==='drama-office')return buildDramaOfficeSet;
+  if(id==='drama-river-bank')return buildDramaRiverBank;
+  if(id==='drama-emergency')return buildDramaEmergencyBay;
   return null;
 }
 let storySoftwareCache=null;
@@ -1362,6 +1370,7 @@ function drawStorySoftware(ctx,frame,width,height) {
     const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
     storySoftwareCache.world=world.data;
   }
+  const night=frame.setId==='drama-river-bank';
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
@@ -1377,7 +1386,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(cache.canvas.width!==w||cache.canvas.height!==h){cache.canvas.width=w;cache.canvas.height=h;}
   const g=cache.canvas.getContext('2d',{alpha:false});
   const sky=g.createLinearGradient(0,0,frame.portrait?w*.4:0,h);
-  sky.addColorStop(0,frame.portrait?'#435c5e':'#7faaa9');sky.addColorStop(1,frame.portrait?'#14242f':'#d6d0b4');
+  sky.addColorStop(0,frame.portrait?'#435c5e':night?'#202f44':'#7faaa9');
+  sky.addColorStop(1,frame.portrait?'#14242f':night?'#60767e':'#d6d0b4');
   g.fillStyle=sky;g.fillRect(0,0,w,h);
   const fov=Math.max(24,Math.min(78,frame.camera.fov||46));
   const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
@@ -1385,6 +1395,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   const dynamic=new StoryMesh();
   if(!frame.portrait&&!drama)drawStorySetMotion(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamic,frame);
+  if(!frame.portrait&&night)drawDramaRiverSurface(dynamic,frame);
+  if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
     const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast);
@@ -1392,7 +1404,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   }
   const triangles=[];
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
-  const warm=frame.mood==='dawn'||frame.mood==='hope',haze=warm?[.79,.78,.65]:[.69,.77,.71];
+  const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
   const near=storyStageNear(frame.camera);
   const clipPlanes=[p=>p[2]-near,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
     p=>p[1]+p[2]*halfH,p=>-p[1]+p[2]*halfH];
