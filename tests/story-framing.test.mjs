@@ -575,3 +575,23 @@ test('the last shot holds both faces above the dialogue and the end card in land
     }
   }
 });
+
+test('the market introduction moves in for Yai Un’s question without obscuring faces or the chipped rim',()=>{
+  for(let i=0;i<59;i++){
+    const t=7.05+i*.1,frame=api.filmFrameAt(t);
+    assert.equal(frame.shot.number,2);assert.equal(frame.subtitle.speaker,'town-1');
+    for(const who of ['town-0','town-1']){
+      const a=frame.actors.find(b=>b.id===who),head=landmarks(frame,a).find(p=>p.name==='head').p;
+      for(const ratio of [16/9,9/16]){
+        const p=project(head,frame.camera,ratio);
+        assert.ok(p.depth>0&&p.x>.10&&p.x<.90&&p.y>.038&&p.y<.64,who+' face protected at '+t);
+        if(who==='town-1'&&t>=8.10)assert.ok(p.depth<3.05,'the speaker is closer in the dialogue beat');
+      }
+      assert.ok(frame.actors.filter(b=>b.id!==who&&b.visible!==false).every(b=>!rayHitsActor(frame.camera.eye,head,b)),who+' unobstructed at '+t);
+    }
+    for(const r of [16/9,9/16]){
+      const p=project(api.FILM_BOWL_CHIP,frame.camera,r);
+      assert.ok(p.x>.10&&p.x<.88&&p.y>.38&&p.y<.74,'the chip stays above the subtitle at '+t);
+    }
+  }
+});
