@@ -364,3 +364,35 @@ test('the camp conversation keeps the listeners and the rice pour clear of the f
   assert.equal(cue.start,82);
   assert.equal(cue.end,88);
 });
+
+test('the bridge camera clears the captain’s speaking gesture without changing the opening or winch cut',()=>{
+  const initial=api.filmFrameAt(96.2).camera;
+  assert.deepEqual(Array.from(initial.eye),[3.8,-17,7]);
+  assert.deepEqual(Array.from(initial.target),[0,-30,1.5]);
+  assert.ok(api.filmFrameAt(97.5).camera.eye[2]<7&&api.filmFrameAt(97.5).camera.eye[2]>5.5,
+    'establish the gate, then move smoothly down before the cue');
+  for(let i=0;i<140;i++){
+    const frame=api.filmFrameAt(99+i/20);
+    assert.equal(frame.shot.number,16);
+    assert.equal(frame.subtitle.speaker,'commander');
+    assert.equal(frame.subtitle.start,99);
+    assert.equal(frame.subtitle.end,106);
+    const sar=frame.actors.find(actor=>actor.id==='commander');
+    assert.equal(sar.action,'point');
+    const rin=frame.actors.find(actor=>actor.id==='scout');
+    const points=[...landmarks(frame,sar).filter(mark=>!mark.name.startsWith('sole')),
+      landmarks(frame,rin).find(mark=>mark.name==='head'),{name:'gate passage',p:[0,-31,0]}];
+    for(const aspect of [16/9,9/16])for(const mark of points){
+      const p=project(mark.p,frame.camera,aspect);
+      assert.ok(p.depth>.12&&p.x>.11&&p.x<.88&&p.y>.13&&p.y<.72,
+        `${mark.name} at ${frame.time} should clear the caption: ${p.x}, ${p.y}`);
+    }
+  }
+  for(const time of [108,108.5,109,113.999]){
+    const frame=api.filmFrameAt(time);
+    assert.deepEqual(Array.from(frame.camera.eye),[-2,-25.6,2.30]);
+    assert.equal(frame.subtitle.speaker,'engineer');
+  }
+  assert.equal(api.filmFrameAt(114).shot.number,17);
+  assert.notDeepEqual(api.filmFrameAt(114).camera.eye,api.filmFrameAt(113.999).camera.eye);
+});
