@@ -5,7 +5,7 @@
 // a fixed mark, including before its first pickup and after its last release.
 const FILM_MARKET_BOWL={x:-22.94,y:-4.47,base:.77,radius:.225,height:.165};
 const FILM_CHIP_ANGLE=-Math.PI/4;
-const FILM_CHIP_LIP=.50;
+const FILM_CHIP_LIP=.66;
 const FILM_CHIP_OFFSET=[Math.cos(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,
   Math.sin(FILM_CHIP_ANGLE)*FILM_MARKET_BOWL.radius,FILM_CHIP_LIP*FILM_MARKET_BOWL.height];
 const FILM_BOWL_HOME=[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,FILM_MARKET_BOWL.base];

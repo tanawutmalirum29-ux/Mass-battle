@@ -154,3 +154,17 @@ test('the flooded cart road has a continuous muddy shoulder and a deeper bed bel
   assert.ok(Math.abs(axle-.044)<.02,'water reaches close to the axle while it is stuck');
   assert.ok(api.filmFrameAt(145.65).cart.sink<.001,'the rescue still raises the wheel fully');
 });
+
+test('the chipped bowl has an uneven clay fracture and the rim matches the shared thumb mark',()=>{
+  const {bowl,mark}=vm.runInContext('({bowl:FILM_MARKET_BOWL,mark:FILM_BOWL_CHIP})',context);
+  const m=new api.StoryMesh();
+  context.storyStageBowl(m,bowl.x,bowl.y,bowl.base,bowl.radius,bowl.height,'#317970',true,0);
+  const lip=[];
+  for(let i=0;i<m.data.length;i+=9){
+    const p=m.data.slice(i,i+3), radius=Math.hypot(p[0]-bowl.x,p[1]-bowl.y);
+    if(Math.abs(radius-bowl.radius)<1e-7&&p[2]>(bowl.base+bowl.height*.5))lip.push(p);
+  }
+  assert.ok(lip.some(p=>Math.hypot(...p.map((v,i)=>v-mark[i]))<1e-7));
+  const intermediate=new Set(lip.filter(p=>p[2]>mark[2]+.01&&p[2]<bowl.base+bowl.height-.005).map(p=>p[2].toFixed(4)));
+  assert.ok(intermediate.size>=4,'the broken lip has several unequal cut heights rather than one triangular notch');
+});
