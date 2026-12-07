@@ -41,10 +41,14 @@ function storyBoardDelivery(text,description) {
   return 'neutral';
 }
 // Pronunciation belongs to the audio input, never to the subtitle or cue key.
-function storySpeechText(text){
+function storySpeechText(text,storyId){
   // The screenplay itself uses แกนล้อ; no spoken synonym may diverge from it.
   // Proper names can retain a phonetic spelling without changing their meaning.
-  return text.replaceAll('ศรัณย์','สะรัน');
+  const spoken=text.replaceAll('ศรัณย์','สะรัน');
+  // Read the longest name first so a replacement for the nickname cannot
+  // fragment the full name. Captions and signed cue keys remain unchanged.
+  return storyId?.startsWith('still-alive-')?
+    spoken.replace(/ธีรวัฒน์|ธีร/gu,name=>name==='ธีรวัฒน์'?'ทีระวัด':'ทีระ'):spoken;
 }
 // The Studio voice protocol has a fixed mood list. Keep finer directions in
 // the notes/lab and map them to native synthesis styles at the handoff.
@@ -75,7 +79,7 @@ function storyVoiceLines(story) {
   if(story.storyboard) return story.scenes.flatMap(scene=>scene.moments.flatMap(beat=>{
     const subtitle=beat.subtitle;
     if(!subtitle)return [];
-    return [{...subtitle,speechText:storySpeechText(subtitle.text),name:subtitle.speaker,
+    return [{...subtitle,speechText:storySpeechText(subtitle.text,story.id),name:subtitle.speaker,
       delivery:storyBoardDelivery(subtitle.text,beat.description),
       ...(beat.voiceDirection?{scene:scene.label,...beat.voiceDirection}:{})}];
   }));
