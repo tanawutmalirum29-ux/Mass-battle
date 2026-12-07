@@ -24,8 +24,23 @@ function makeFigureMesh(kind, detail=2) {
     for(const p of points) vertices.push(...p,...n,material,joint);
     for(let i=1;i<points.length-1;i++)indices.push(first,first+i,first+i+1);
   }
+  // Share normals within one organic primitive only, never across eyes, seams or cloth.
+  function smoothNormals(first) {
+    const normals=new Map(), keys=[];
+    for(let i=first;i<vertices.length;i+=8) {
+      const key=vertices.slice(i,i+3).join(','), sum=normals.get(key)||[0,0,0];
+      for(let axis=0;axis<3;axis++)sum[axis]+=vertices[i+3+axis];
+      normals.set(key,sum);keys.push(key);
+    }
+    for(const [key,sum] of normals)normals.set(key,figureUnit(sum));
+    for(let i=first,k=0;i<vertices.length;i+=8,k++){
+      const norm=normals.get(keys[k]);
+      for(let axis=0;axis<3;axis++)vertices[i+3+axis]=norm[axis];
+    }
+  }
   // Ascending rings. An optional colour on a ring paints the band above it.
   function loft(rows,material,count=sides,start=Math.PI/count) {
+    const first=vertices.length;
     let prev=null;
     for(let h=0;h<rows.length;h++){
       const [z,rx,ry,x=0,y=0]=rows[h];
@@ -41,9 +56,17 @@ function makeFigureMesh(kind, detail=2) {
       if(h===rows.length-1)face(ring,material);
       prev=ring;
     }
+    if(kind===0&&detail>0&&material>=m.olive) smoothNormals(first);
   }
   function oval(x,y,z,rx,ry,rz,material,count=sides) {
-    loft([[z-rz,rx*.43,ry*.43,x,y],[z-rz*.24,rx,ry,x,y],
+    if(kind===0&&detail>0&&material>=m.olive) {
+      const steps=compact||rz<.09?4:5;
+      const rings=Array.from({length:steps},(_,i)=>{
+        const latitude=-1.36+2.72*i/(steps-1), r=Math.cos(latitude);
+        return [z+rz*Math.sin(latitude),rx*r,ry*r,x,y];
+      });
+      loft(rings,material,compact?Math.min(count,6):Math.min(count,7));
+    } else loft([[z-rz,rx*.43,ry*.43,x,y],[z-rz*.24,rx,ry,x,y],
       [z+rz*.45,rx*.90,ry*.90,x,y],[z+rz,rx*.42,ry*.42,x,y]],material,count);
   }
   function rod(a,b,r,material,tip=r,count=compact?4:6) {
@@ -189,8 +212,9 @@ function makeFigureMesh(kind, detail=2) {
     }
     joint++;
     if(zombie) {
-      loft([[-.18,.34,.206,.107,0,m.oliveShade],[-.11,.36,.218,.115],
-        [-.044,.32,.222,.122],[.045,.24,.196,.067],[.155,.159,.141,-.018]],flesh);
+      loft([[-.18,.32,.195,.107,0,m.oliveShade],[-.147,.35,.209,.115,0,m.oliveShade],
+        [-.095,.355,.217,.119],[-.044,.32,.222,.122],[.018,.273,.209,.09],
+        [.073,.210,.178,.045],[.155,.159,.141,-.018]],flesh,compact?8:10);
       if(!compact)for(let i=0;i<4;i++) {
         const y=(i-1.5)*.094;
         oval(.366-Math.abs(y)*.35,y,-.095,.101,.049,.075,i%2?flesh:m.oliveShade,6);
@@ -310,8 +334,9 @@ function makeFigureMesh(kind, detail=2) {
     const headStart=vertices.length;
     const crown=[[-.125,.22,.32,.086],[.035,.37,.454,.103],[.195,.45,.485,.060],
       [.355,.49,.564,.035],[.548,.489,.573,.004],[.716,.420,.521,-.030],
-      [.846,.321,.414,-.062],[.934,.174,.245,-.077]];
-    const skullSides=compact?8:12;
+      [.795,.371,.469,-.046],[.861,.299,.389,-.065],[.913,.214,.292,-.074],
+      [.943,.118,.170,-.080],[.954,.042,.068,-.082]];
+    const skullSides=compact?10:14;
     loft(crown,flesh,skullSides);
     function headFront(y,z) {
       let r=crown.findIndex(row=>row[0]>=z);

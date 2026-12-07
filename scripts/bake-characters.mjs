@@ -38,7 +38,7 @@ function poseVertices(mesh,bones) {
   }
   return posed;
 }
-function renderTile(v,indices,d,scale,outline) {
+function renderTile(v,indices,d,scale,outline,smooth) {
   const angle=d*2*Math.PI/directions,c=Math.cos(angle),s=Math.sin(angle);
   const screen=new Float32Array(v.length/8*4), factor=scale*supersample;
   let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -54,7 +54,8 @@ function renderTile(v,indices,d,scale,outline) {
     let light=.59+sun*.62+nz*.065;
     if(mat>=PAINT.iron&&mat<=PAINT.gold)light+=.14*sun**6;
     if(mat>=PAINT.ember&&mat<=PAINT.eye)light=Math.max(1.02,light);
-    screen[j+3]=1+mat*levels+Math.max(0,Math.min(levels-1,Math.round((light-.49)/.093)));
+    const tone=(light-.49)/.093;
+    screen[j+3]=1+mat*levels+Math.max(0,Math.min(levels-1,smooth?tone:Math.round(tone)));
   }
   const left=Math.floor(x0*scale)-2, top=Math.floor(y0*scale)-2;
   const width=Math.ceil(x1*scale)-left+2,height=Math.ceil(y1*scale)-top+2;
@@ -72,7 +73,11 @@ function renderTile(v,indices,d,scale,outline) {
       if(u<0||t<0||u+t>1)continue;
       const z=screen[a+2]+u*(screen[b+2]-screen[a+2])+t*(screen[e+2]-screen[a+2]);
       const pos=y*w+x;
-      if(z>depth[pos]){depth[pos]=z;pixels[pos]=screen[a+3];}
+      if(z>depth[pos]){
+        depth[pos]=z;
+        const paint=screen[a+3];
+        pixels[pos]=smooth?Math.round(paint+u*(screen[b+3]-paint)+t*(screen[e+3]-paint)):paint;
+      }
     }
   }
   const data=new Uint8Array(width*height);
@@ -122,7 +127,7 @@ for(const [k,name] of names.entries()) {
     const verts=poseVertices(mesh,poses[frame]),row=[];
     let x=0,rowHeight=0;
     for(let d=0;d<directions;d++) {
-      const tile=renderTile(verts,mesh.indices,d,scale,outline);
+      const tile=renderTile(verts,mesh.indices,d,scale,outline,k===0);
       row.push(x,height,tile.width,tile.height,tile.left,tile.top);
       tiles.push({...tile,x,y:height});
       x+=tile.width;rowHeight=Math.max(rowHeight,tile.height);
