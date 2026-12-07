@@ -805,3 +805,110 @@ function drawDramaPickupTraffic(mesh,frame){
     }
   }
 }
+const DRAMA_BRIEFING_MARKS={manager:[0,3.31,.069],napha:[-1.88,.94,.068],
+  mala:[1.88,.94,.068],document:[.11,2.616,.891]};
+function buildDramaBriefingRoom(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const wall='#a8aa9c',wood='#816f5f',dark='#515454',trim='#aeb6ad';
+  box(0,.9,-.15,13.5,11.9,.152,'#a3ab9e');
+  box(0,-5.0,0,13.3,.23,4.11,wall);
+  box(-6.6,.9,0,.21,11.9,4.11,wall);
+  box(6.6,.9,0,.21,11.9,4.11,wall);
+  box(0,6.67,0,13.3,.22,4.11,wall);
+  box(0,.9,3.98,13.3,11.94,.15,'#c2c2b3');
+  // Daytime skyline behind passing blinds. No city addresses or real records.
+  box(0,6.516,.80,9.20,.04,2.53,'#a1b5bb');
+  for(let i=0;i<12;i++){
+    const x=-4.14+i*.745,h=.51+(i%4)*.39;
+    box(x,6.480,.87,.48+(i%3)*.08,.012,h,i%2?'#7d99a4':'#8da8b0');
+    for(let k=1;k<h/.17;k++)box(x,6.467,.93+k*.17,.24,.007,.04,'#b3bbb2');
+  }
+  for(const x of [-4.66,-2.30,0,2.30,4.66])box(x,6.439,.78,.074,.04,2.61,trim);
+  for(const z of [.76,1.7,3.35])box(0,6.430,z,9.3,.059,.10,trim);
+  for(const x of [-2.64,2.64])box(x,.94,3.90,.46,3.8,.06,'#dbe1d2');
+  // Table and side shelving, rails don't intrude into the front/reverse angles.
+  box(0,1.41,.793,2.64,2.87,.097,wood);
+  box(0,1.41,.72,2.39,2.58,.076,dark);
+  for(const x of [-1.09,1.09])for(const y of [.17,2.62])box(x,y,.008,.116,.146,.715,dark);
+  for(const x of [-1.67,1.67]){
+    box(x+Math.sign(x)*.19,.91,.467,.54,.61,.095,'#798480');box(x+Math.sign(x)*.43,.91,.55,.08,.54,.57,'#7d8884');
+    for(const u of [-.20,.20])for(const v of [-.22,.22])box(x+u,.91+v,.017,.055,.064,.47,dark);
+  }
+  box(0,3.33,.467,.67,.64,.097,'#798480');
+  box(0,3.61,.55,.64,.09,.58,'#7d8884');
+  for(const x of [-.24,.24])for(const y of [3.08,3.57])box(x,y,.02,.065,.070,.45,dark);
+  const [fx,fy,fz]=DRAMA_BRIEFING_MARKS.document;
+  box(fx,fy,fz,.46,.30,.022,'#667c7b');
+  box(fx-.006,fy,.911,.413,.26,.014,'#e4ddc4');
+  for(let j=0;j<6;j++)box(fx+.013,fy+.077-j*.027,.928,.21+(j%3)*.026,.004,.001,'#9d947f');
+  for(const side of [-1,1]){
+    const x=side*6.465;
+    box(x,1.04,1.87,.086,2.37,1.07,'#756a5b');
+    box(x-side*.057,1.04,1.932,.056,2.22,.947,side<0?'#a1ae9e':'#9ba6ac');
+    mesh.tri([x-side*.091,.08,1.96],[x-side*.091,2.11,1.96],[x-side*.091,1.43,2.67],'#7e9d9c');
+    mesh.tri([x-side*.093,.50,1.96],[x-side*.093,2.11,1.96],[x-side*.093,1.88,2.38],'#80948b');
+    box(x-side*.50,4.22,.02,.63,.61,.57,'#849386');
+    mesh.cylinder([x-side*.50,4.22,.58],[x-side*.47,4.22,1.38],.050,'#637969',6,.027);
+    mesh.ellipsoid(x-side*.49,4.24,1.33,.41,.43,.41,'#718c70',6);
+    mesh.ellipsoid(x-side*.61,4.08,1.04,.34,.28,.30,'#809775',5);
+  }
+  for(const x of [-4.86,4.86]){
+    box(x,5.67,.004,1.30,.55,.98,wood);box(x,5.66,.974,1.36,.59,.075,dark);
+    for(let i=0;i<4;i++)box(x-.43+i*.29,5.666,1.055,.14,.27,.31+(i%3)*.051,'#8e978d');
+  }
+}
+
+function drawDramaBriefingFolder(mesh,frame){
+  const h=frame.props?.find(p=>p.id==='inheritance-terms');
+  if(!h)return;
+  const [x,y]=h.point,a=h.angle||0;
+  const point=(u,v,d=0)=>[x-.222+u*Math.cos(a)-d*Math.sin(a),y+v,.941+u*Math.sin(a)+d*Math.cos(a)];
+  const face=(u0,v0,u1,v1,col,d)=>mesh.quad(point(u0,v0,d),point(u1,v0,d),point(u1,v1,d),point(u0,v1,d),col);
+  face(0,-.148,.448,.148,'#809393',.004);
+  face(.07,-.058,.379,.064,'#bcaf93',.005);
+  for(let i=0;i<4;i++)face(.136+i*.048,.008,.165+i*.048,.018,'#767769',.006);
+  mesh.quad(point(.448,-.148,0),point(.448,.148,0),point(.448,.148,.004),point(.448,-.148,.004),'#608582');
+}
+
+function buildDramaOfficeHall(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const wall='#afad9e',panel='#8a9b96',slate='#c0c4b2',trim='#728883';
+  box(0,1,-.15,12.5,13.0,.152,'#a5b2ac');
+  for(let i=-2;i<5;i++){
+    const y=i*1.84+.55;
+    mesh.quad([-6.12,y,.008],[6.12,y,.008],[6.12,y+.026,.008],[-6.12,y+.026,.008],'#839693');
+  }
+  box(0,-5.37,0,12.3,.22,4.0,wall);
+  box(0,7.35,0,12.3,.22,4.0,wall);
+  box(-6.04,1,0,.20,12.70,4.0,wall);
+  box(6.04,1,0,.20,12.70,4.0,wall);
+  box(0,1,3.91,12.3,13,.16,slate);
+  // Private room door stays shut, with a sealed threshold behind both actors.
+  box(0,-5.23,.018,2.82,.17,2.79,'#637975');
+  for(const x of [-.655,.655]){
+    box(x,-5.125,.104,1.21,.09,2.58,'#929b86');
+    box(x+.31,-5.066,1.05,.08,.064,.28,'#5e6860');
+    box(x,-5.071,1.97,.49,.024,.41,'#8ba2a1');
+  }
+  box(0,-5.035,2.94,.78,.051,.27,'#a9b3aa');
+  for(const x of [-4.45,4.45]){
+    box(x,-5.205,.101,2.39,.086,2.88,slate);
+    box(x,-5.154,.8,2.36,.036,.17,trim);
+  }
+  // Windows toward an everyday Bangkok skyline, above the private exchange.
+  box(0,7.209,.74,10.15,.044,2.63,'#b4c4bf');
+  for(let i=0;i<12;i++){
+    const x=-4.55+.81*i,w=.54+(i%3)*.054,h=.35+((i*3)%7)*.292;
+    box(x,7.17,.82,w,.014,h,['#859ea5','#849aa1','#98acaa'][i%3]);
+    for(let j=1;j<h/.27;j++)box(x,7.154,.86+j*.246,w*.61,.008,.061,'#a4b6b3');
+  }
+  for(const x of [-5.12,-2.58,0,2.58,5.12])box(x,7.122,.72,.093,.072,2.71,trim);
+  for(const z of [.65,1.79,3.34])box(0,7.108,z,10.34,.093,.090,trim);
+  for(const x of [-4.41,4.41]){
+    box(x,5.86,.02,.67,.64,.59,panel);
+    mesh.cylinder([x,5.86,.60],[x,5.83,1.49],.054,'#6d8379',6);
+    mesh.ellipsoid(x,5.86,1.45,.42,.35,.47,'#758d76',7);
+    mesh.ellipsoid(x+.12,5.76,1.79,.37,.31,.33,'#82947a',6);
+  }
+  for(const y of [-2.65,1.29,5.04])box(0,y,3.847,2.68,.42,.065,'#e6e3ce');
+}
