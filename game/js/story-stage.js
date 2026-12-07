@@ -724,7 +724,9 @@ function drawStoryWheelRut(mesh,floors) {
       patch(al,-halfWidth,-halfWidth,bl,brown);patch(halfWidth,ar,br,halfWidth,brown);
     }else patch(al,ar,br,bl,brown);
   }
-  // Shallow standing water on the shoulders; the axle sits in the deep cut.
+  // The silt bank stays warm; still water picks up cool daylight. Keeping
+  // the edge dark separates the puddle without bright blue floodwater.
+  // No extra geometry or height changes in either renderer.
   for(const [dx,dy,rx,ry] of [[2.50,-2.3,.73,1.36],[2.34,.26,.75,1.67],
     [-1.30,.07,.42,1.25],[1.06,2.91,.72,.56],[-.27,-3.4,.48,.60]]){
     const ring=(a,r,z)=>[x+dx+Math.cos(a)*rx*r*(1+.05*Math.sin(3*a)),
@@ -732,7 +734,7 @@ function drawStoryWheelRut(mesh,floors) {
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
       mesh.quad(ring(a,1.12,.037),ring(b,1.12,.037),ring(b,1,.042),ring(a,1,.042),'#746148');
-      mesh.tri([x+dx,y+dy,.042],ring(a,1,.042),ring(b,1,.042),i%5?'#766d60':'#7d7568');
+      mesh.tri([x+dx,y+dy,.042],ring(a,1,.042),ring(b,1,.042),i%5?'#667873':'#75847d');
     }
   }
   const rows=[[-1.68,0,0],[-1.29,.40,.11],[-.62,.56,.19],[.10,.60,.18],
@@ -751,7 +753,7 @@ function drawStoryWheelRut(mesh,floors) {
     // Opaque silt water sits near the axle, while the bed remains 32 cm below the road.
     const waterZ=bank?.044:road,w=width*.64;
     const surface=[point(bend-w,waterZ),point(bend+w,waterZ)];
-    if(previousWater)mesh.quad(previousWater[0],previousWater[1],surface[1],surface[0],'#74685a');
+    if(previousWater)mesh.quad(previousWater[0],previousWater[1],surface[1],surface[0],'#657571');
     previousWater=surface;
     previous=row;
   }
@@ -1586,7 +1588,7 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
     const rgba=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
     let minY=Infinity,maxY=-Infinity;
     for(let i=1;i<n;i+=2){const y=v[i]*ratio;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-    if(!local||!item.inverse||item.ground){
+    if(!local||!item.inverse||(item.ground&&!focus[4])){
       for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
         const y=(j+.5)/ratio;
         let minX=Infinity,maxX=-Infinity;
@@ -1603,7 +1605,7 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
     for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
       const y=(j+.5)/ratio;
       let minX=Infinity,maxX=-Infinity,leftDepth=0,rightDepth=0;
-      const measuring=local&&item.inverse&&!item.ground&&j>=y0&&j<y1;
+      const measuring=j>=y0&&j<y1;
       for(let k=0;k<n;k+=2){
         const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
         if((y1>y)===(y2>y))continue;
@@ -1692,21 +1694,28 @@ function drawStorySoftware(ctx,frame,width,height) {
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
   const near=storyStageNear(frame.camera);
-  // The three low pottery close-ups expose overlapping shelf triangles
-  // that can swallow the bowl. Depth-check just the small patch around it.
+  // Reconstruct depth only around small foreground details whose long
+  // supporting faces can otherwise paint over them in the 2D fallback.
   let focus=null;
-  if(!drama&&!frame.portrait&&[31,33,34].includes(frame.shot?.number)) {
-    const prop=(frame.props||[]).find(x=>x.id==='saved-bowl');
-    if(prop){
+  const bowlCloseUp=!drama&&!frame.portrait&&[31,33,34].includes(frame.shot?.number);
+  const axleCloseUp=!drama&&!frame.portrait&&frame.shot?.number===4&&time>=27.44&&time<28.99;
+  if(bowlCloseUp||axleCloseUp){
+    const prop=bowlCloseUp?(frame.props||[]).find(x=>x.id==='saved-bowl'):null;
+    const bounds=prop?[
+      [prop.point[0]-.30,prop.point[0]+.30],[prop.point[1]-.30,prop.point[1]+.30],[prop.point[2]-.05,prop.point[2]+.28]
+    ]:axleCloseUp?[
+      [FILM_CART_STOP[0]-2.08,FILM_CART_STOP[0]-.32],[FILM_CART_STOP[1]-.05,FILM_CART_STOP[1]+2.62],[-.31,.30]
+    ]:null;
+    if(bounds){
       const corners=[];
-      for(const x of [prop.point[0]-.30,prop.point[0]+.30])for(const y of [prop.point[1]-.30,prop.point[1]+.30])for(const z of [prop.point[2]-.05,prop.point[2]+.28]){
+      for(const x of bounds[0])for(const y of bounds[1])for(const z of bounds[2]){
         const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],
           d=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
         if(d>near)corners.push([(vx/(d*halfW)*.5+.5)*w,(.5-vy/(d*halfH)*.5)*h]);
       }
       if(corners.length===8) {
         const xx=corners.map(p=>p[0]),yy=corners.map(p=>p[1]);
-        focus=[Math.min(...xx),Math.min(...yy),Math.max(...xx),Math.max(...yy)];
+        focus=[Math.min(...xx),Math.min(...yy),Math.max(...xx),Math.max(...yy),axleCloseUp];
       }
     }
   }
@@ -1761,7 +1770,7 @@ function drawStorySoftware(ctx,frame,width,height) {
       // support; average-depth sorting alone incorrectly covers near houses.
       const ground=maxZ<=.075&&maxZ-minZ<1.4;
       let inverse=null;
-      if(focus&&!ground){
+      if(focus&&(!ground||focus[4])){
         let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
         for(let i=0;i<points.length;i+=2){
           x0=Math.min(x0,points[i]);x1=Math.max(x1,points[i]);
