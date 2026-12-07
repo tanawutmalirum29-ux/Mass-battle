@@ -535,3 +535,25 @@ test('Pa Pan faces Mali and neither face is lost when Mali returns to the potter
     }
   }
 });
+
+test('Mali and the chipped rim are readable together, and Mali looks up to ask the potter',()=>{
+  const f=api.filmFrameAt,town=fr=>fr.actors.find(a=>a.id==='town-0'),child=fr=>fr.actors.find(a=>a.id==='child');
+  const before=f(282.3),ask=f(284.1),after=f(287.3),lastGreeting=f(278.4);
+  assert.ok(child(before).gazeTarget[2]<.95);
+  assert.ok(child(ask).gazeTarget[2]>1.55);
+  assert.ok(Math.hypot(child(ask).gazeTarget[0]-town(ask).x,child(ask).gazeTarget[1]-town(ask).y)<1e-9);
+  assert.ok(child(after).gazeTarget[2]<.95);
+  assert.ok(Math.hypot(town(lastGreeting).gazeTarget[0]-child(lastGreeting).x,town(lastGreeting).gazeTarget[1]-child(lastGreeting).y)<1e-9);
+  for(let i=0;i<70;i++){
+    const fr=f(281+i*.1),a=child(fr),mark=landmarks(fr,a).find(p=>p.name==='head').p;
+    assert.equal(fr.subtitle.speaker,'child');assert.equal(fr.shot.number,31);
+    const dx=fr.camera.eye[0]-a.x,dy=fr.camera.eye[1]-a.y;
+    assert.ok((dx*Math.cos(a.heading)+dy*Math.sin(a.heading))/Math.hypot(dx,dy)>-.10,'camera sees face in profile or better');
+    if(i>10&&i<65)assert.ok(a.contacts[0]?.weight>.8,'thumb stays by the chipped rim when Mali looks up');
+    for(const ratio of [16/9,9/16])for(const point of [mark,api.FILM_BOWL_CHIP]){
+      const p=project(point,fr.camera,ratio);
+      assert.ok(p.depth>0&&p.x>.15&&p.x<.85&&p.y>.08&&p.y<.72,'head and chip remain above the caption');
+    }
+    assert.ok(fr.actors.filter(p=>p.id!==a.id&&p.visible!==false).every(p=>!rayHitsActor(fr.camera.eye,mark,p)));
+  }
+});
