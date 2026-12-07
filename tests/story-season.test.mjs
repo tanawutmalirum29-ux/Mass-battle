@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-props','story-film','story-season'])
+for(const file of ['story-gait','story-props','story-film','story-season','story-drama-preview'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const {STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS}=
   vm.runInContext('({STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS})',context);
@@ -79,4 +79,40 @@ test('a single unfinished cut inside an illustrated episode becomes a black card
     assert.equal(frame.actors.length,0);assert.equal(frame.camera,undefined);
     assert.ok(film.sample(saved.end).camera);
   }finally{FILM_SHOTS[1]=saved;}
+});
+
+test('the separate drama preview has 12 playable episodes, 55 cuts and isolated cue times',()=>{
+  const dramas=vm.runInContext('DRAMA_PREVIEW_EPISODES',context);
+  const existingIds=new Set([STORY_FILM,...PLANNED_EPISODES].map(s=>s.id));
+  assert.equal(dramas.length,12);
+  let cuts=0,lines=0;
+  for(const [i,story] of dramas.entries()){
+    assert.equal(story.episode,i+1);assert.equal(story.storyboard,true);
+    assert.equal(story.series,'ฉันยังไม่ตาย');assert.ok(!existingIds.has(story.id));existingIds.add(story.id);
+    const film=new CinematicStory(story,story.scenes,plannedEpisodeFrame);
+    let at=0;
+    for(const [index,scene] of story.scenes.entries()){
+      cuts++;assert.equal(scene.start,at);
+      for(const beat of scene.moments){
+        assert.equal(beat.start,at);assert.ok(beat.end>at);
+        const frame=film.seek(at);
+        assert.equal(frame.shotIndex,index);assert.equal(frame.board.location,scene.location);
+        assert.equal(frame.board.description,beat.description);assert.equal(frame.actors.length,0);
+        if(beat.subtitle){
+          lines++;
+          const s=beat.subtitle;
+          assert.ok(s.start>=at&&s.end<beat.end&&s.end>s.start);
+          const line=film.sample((s.start+s.end)/2).subtitle;
+          assert.equal(line.speaker,s.speaker);assert.equal(line.text,s.text);
+          assert.equal(film.sample(s.end).subtitle,null);
+        }
+        at=beat.end;
+      }
+      assert.equal(scene.end,at);
+    }
+    assert.equal(story.duration,at);
+    assert.equal(film.seek(story.duration).finished,true);
+    assert.equal(film.restart().shot.number,1);
+  }
+  assert.equal(cuts,55);assert.equal(lines,134);
 });

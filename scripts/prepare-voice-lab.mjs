@@ -38,9 +38,9 @@ const modelNotice='Pizza TTS model weights: Apache License 2.0, https://huggingf
 await writeFile(join(dest,'NOTICE.txt'),modelNotice+'\n');
 await copyFile(join(dest,'makham/LICENSE'),join(dest,'pizza/LICENSE-model-Apache-2.0.txt'));
 const context=vm.createContext({});
-for(const name of ['story-gait','story-props','story-film','story-season','story-voice']){
+for(const name of ['story-gait','story-props','story-film','story-season','story-drama-preview','story-voice']){
   const path=join(root,'game/js',name+'.js');vm.runInContext(await readFile(path,'utf8'),context,{filename:path});
 }
-const episodes=vm.runInContext('[STORY_FILM,...PLANNED_EPISODES].map(s=>({id:s.id,episode:s.episode,title:s.title,lines:storyVoiceLines(s)}))',context);
+const episodes=vm.runInContext('[STORY_FILM,...PLANNED_EPISODES,...DRAMA_PREVIEW_EPISODES].map(s=>({id:s.id,series:s.series,episode:s.episode,title:s.title,lines:s.id.startsWith("still-alive-")?storyVoiceScript(s).lines:storyVoiceLines(s)}))',context);
 await writeFile(join(lab,'screenplay.json'),JSON.stringify(episodes));
 console.log('Prepared local voice lab, '+episodes.length+' episodes.');

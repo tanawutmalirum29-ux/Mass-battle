@@ -91,3 +91,23 @@ test('a short voiced market take holds one bowl insert after the lift and preser
     assert.deepEqual(edits(),baseline);
   }finally{track.clear();}
 });
+
+test('the two drama twins share a base voice but not their delivery, and playback aliases keep their actor',()=>{
+  vm.runInContext(readFileSync(new URL('../game/js/story-drama-preview.js',import.meta.url),'utf8'),context);
+  const scripts=vm.runInContext('DRAMA_PREVIEW_EPISODES.map(storyVoiceScript)',context);
+  assert.equal(scripts.length,12);
+  const cues=scripts.flatMap(s=>s.lines);
+  assert.equal(cues.length,134);
+  assert.ok(cues.every(c=>c.direction&&c.voice&&c.scene&&c.pace>=.8&&c.pace<=1.18&&c.mixGain>=.65&&c.mixGain<=1.15));
+  const [pilot]=scripts;
+  const lada=pilot.lines.find(c=>c.actor==='ลดา'),mala=pilot.lines.find(c=>c.actor==='มาลา');
+  assert.equal(lada.voice,mala.voice);
+  assert.notEqual(lada.direction,mala.direction);assert.notEqual(lada.mixGain,mala.mixGain);
+  assert.match(pilot.lines.find(c=>c.actor==='ธีรวัฒน์').direction,/สุภาพ/);
+  const archive=cues.find(c=>c.name==='เสียงในคลิป (ธีรวัฒน์)');
+  assert.equal(archive.actor,'ธีรวัฒน์');assert.equal(archive.channel,'archive');
+  const tape=cues.find(c=>c.name==='เสียงแม่ (จากเทป)');
+  const present=cues.find(c=>c.name==='แม่');
+  assert.equal(tape.actor,present.actor);assert.equal(tape.voice,present.voice);
+  assert.equal(tape.channel,'archive');assert.equal(present.channel,'room');
+});

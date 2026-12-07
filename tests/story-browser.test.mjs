@@ -559,11 +559,12 @@ test('offline mobile build plays the market in both renderers and records later 
       const gesture=storyPlayer.frame.actors.find(a=>a.id==='child').action;
       const episodeCount=$('filmChoices').children.length;
       $('storyLibrary').click();$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
-      const art=storyPlayer.stage.render,boardIDs=[],outOfFrame=[];
+      const art=storyPlayer.stage.render,boardIDs=[],dramaIDs=[],outOfFrame=[];
       let paints=0,copied='',expected='';
       storyPlayer.stage.render=function(...args){paints++;return art.apply(this,args);};
       try{
-        for(const entry of filmLibrary.slice(1)){
+        // Traverse storyboard entries across both series without assuming library order.
+        for(const entry of filmLibrary.filter(({story})=>story.storyboard)){
           selectWorkspace(entry.story.id);
           const control=buildStorySceneControls().find(c=>c.id==='chapter');
           if(control.max!==entry.shots.length||$('storySeek').max!==String(entry.story.duration))throw Error('wrong episode controls');
@@ -571,7 +572,7 @@ test('offline mobile build plays the market in both renderers and records later 
           const frame=storyPlayer.frame;
           if(frame.shot.remaining>.11||!frame.board.description||!$('storyTab1').hidden)throw Error('wrong end card');
           const corner=ctx.getImageData(5,5,1,1).data;if(corner[0]+corner[1]+corner[2]!==0)throw Error('expected black');
-          boardIDs.push(entry.story.id);
+          (entry.story.series===STORY_FILM.series?boardIDs:dramaIDs).push(entry.story.id);
         }
         selectWorkspace('gate-of-dawn-2');seekStoryFilm(5);
         storyPlayer.captions=false;
@@ -587,11 +588,13 @@ test('offline mobile build plays the market in both renderers and records later 
         }finally{ctx.fillText=fill;}
       }finally{storyPlayer.stage.render=art;}
       selectWorkspace('gate-of-dawn');
-      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,paints,
+      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,dramaIDs,paints,
         captured:copied.includes(expected),outOfFrame,resumed:storyPlayer.film.time};
     });
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
-    assert.equal(result.episodeCount,12);assert.equal(new Set(result.boardIDs).size,11);
+    assert.equal(result.episodeCount,12);
+    assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
+    assert.deepEqual(result.dramaIDs,Array.from({length:12},(_,i)=>'still-alive-ep'+String(i+1).padStart(2,'0')));
     assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
     assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
     assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);

@@ -77,31 +77,66 @@ function download(bytes,name,type){
 }
 function selectedEpisode(){return episodes.find(e=>e.id===$('episode').value);}
 function speakers(){return [...(model?.speakers||[])].sort();}
-function casting(name){
+function casting(name,preferred){
   const pool=speakers();if(!pool.length)throw Error('โหลดโมเดลก่อน');
   const key=engine+':'+identity(name);
   if(pool.includes(profiles[key]))return profiles[key];
   // Proposed first casting, editable in the lab. Six real voices are reused
   // for supporting roles; labels are not voice clones or verified age/gender.
   const suggested={'มะลิ':'leda','สาย':'achernar','เดช':'iapetus','อัคริน':'orus','มาลินี':'kore','ศรัณย์':'iapetus','คราม':'orus','ริน':'puck','ธาม':'iapetus','พิม':'achernar','เมฆ':'puck','ป้าแป้น':'kore','ยายอุ่น':'achernar','ฝ้าย':'leda','ทหารคลังเสบียง':'orus','ช่างขนมปัง':'puck'}[identity(name)];
+  if(engine==='pizza'&&pool.includes(preferred))return preferred;
   if(engine==='pizza'&&pool.includes(suggested))return suggested;
   // Stable default, not a claim that arbitrary voice names match gender/age.
   let hash=2166136261;for(const c of identity(name))hash=Math.imul(hash^c.codePointAt(0),16777619);
   return pool[(hash>>>0)%pool.length];
 }
+function cueActor(cue){return cue.actor||identity(cue.name);}
 function renderCasting(){
   $('casting').replaceChildren();if(!model)return;
-  for(const name of [...new Set(selectedEpisode().lines.map(l=>identity(l.name)))]){
+  const roles=new Map(selectedEpisode().lines.map(cue=>[cueActor(cue),cue.voice]));
+  for(const [name,preferred] of roles){
     const label=document.createElement('label'),select=document.createElement('select');label.textContent=name;
-    for(const speaker of speakers())select.add(new Option(speaker,speaker));select.value=casting(name);
+    for(const speaker of speakers())select.add(new Option(speaker,speaker));select.value=casting(name,preferred);
     select.onchange=()=>{profiles[engine+':'+name]=select.value;remember();};label.append(select);$('casting').append(label);
   }
 }
+function selectedCue(){return selectedEpisode()?.lines[Number($('episodeCue').value)];}
+function renderEpisode(){
+  const episode=selectedEpisode(),select=$('episodeCue');
+  $('cuePreviewBlock').hidden=!episode?.lines.some(cue=>cue.direction);
+  select.replaceChildren(...(episode?.lines||[]).map((cue,i)=>new Option(
+    [cue.scene,cue.name,cue.text].filter(Boolean).join(' · '),String(i))));
+  renderCue();renderCasting();refresh();
+}
+function renderCue(){const cue=selectedCue();$('cueNotes').textContent=cue?.direction||'';}
+async function synthesizeCue(cue){
+  const text=cue.speechText??cue.text,speaker=casting(cueActor(cue),cue.voice);
+  const pace=cue.pace??1,pause=cue.pause??0;
+  const islands=pause>0?text.split(/…+|\.{3,}/).map(t=>t.trim()).filter(Boolean):[];
+  if(islands.length<2)return {...await synthesize(text,speaker,pace),speaker};
+  const start=performance.now(),parts=[];
+  for(const part of islands)parts.push(await synthesize(part,speaker,pace));
+  const gap=Math.round(24000*pause),samples=new Float32Array(parts.reduce((n,p)=>n+p.samples.length,0)+gap*(parts.length-1));
+  let at=0;
+  for(const [i,part] of parts.entries()){
+    samples.set(part.samples,at);
+    // Five-millisecond ramps at an explicit dramatic pause prevent clicks.
+    const n=Math.min(120,Math.floor(part.samples.length/2));
+    for(let j=0;j<n;j++){
+      if(i>0)samples[at+j]*=j/n;
+      if(i<parts.length-1)samples[at+part.samples.length-1-j]*=j/n;
+    }
+    at+=part.samples.length+gap;
+  }
+  const audio={samples,sampleRate:24000};
+  return {...audio,...validateAudio(audio),speaker,ms:performance.now()-start};
+}
 function refresh(){
-  for(const id of ['engine','load','release','speaker','text','episode','generate','preview'])$(id).disabled=busy;
+  for(const id of ['engine','load','release','speaker','text','episode','episodeCue','generate','preview','cuePreview'])$(id).disabled=busy;
   $('preview').disabled=busy||!model;$('generate').disabled=busy||!model;$('release').disabled=busy||!model;
   for(const s of $('casting').querySelectorAll('select'))s.disabled=busy;
   $('wav').disabled=busy||!lastAudio;
+  $('cuePreview').disabled=busy||!model||!selectedCue();
 }
 async function exclusive(task,out=$('status')){
   if(busy)return;busy=true;refresh();try{await task();}catch(e){out.textContent='เกิดข้อผิดพลาด: '+e.message;}finally{busy=false;refresh();}
@@ -115,15 +150,23 @@ async function makePack(episode,onProgress=()=>{}){
   const lines=[];let bytes=0;
   for(const cue of episode.lines){
     if(cancel)break;
-    const speaker=casting(cue.name),audio=await synthesize(cue.speechText??cue.text,speaker);
+    const audio=await synthesizeCue(cue),speaker=audio.speaker;
     const pcm=base64(pcm16(audio.samples));bytes+=pcm.length;if(bytes>32*1024*1024)throw Error('ชุดเสียงใหญ่เกินขีดจำกัด');
     lines.push({start:cue.start,end:cue.end,speaker:cue.speaker,text:cue.text,voice:speaker,sampleRate:24000,pcm});
     onProgress(lines.length,episode.lines.length,audio.seconds>cue.end-cue.start);
   }
   return {schema:1,episodeId:episode.id,engine,lines};
 }
-for(const e of episodes)$('episode').add(new Option('ตอน '+e.episode+' · '+e.title,e.id));
-$('episode').onchange=renderCasting;
+const groups=new Map();
+for(const episode of episodes){
+  const label=episode.series||'ประตูแห่งรุ่งอรุณ';
+  if(!groups.has(label)){
+    const group=document.createElement('optgroup');group.label=label;groups.set(label,group);$('episode').append(group);
+  }
+  groups.get(label).append(new Option('ตอน '+episode.episode+' · '+episode.title,episode.id));
+}
+$('episode').onchange=renderEpisode;$('episodeCue').onchange=renderCue;
+$('cuePreview').onclick=()=>exclusive(async()=>showAudio(await synthesizeCue(selectedCue())));
 $('load').onclick=()=>exclusive(async()=>{
   $('status').textContent='กำลังโหลดโมเดล...';
   const result=await loadEngine($('engine').value);$('speaker').replaceChildren(...result.speakers.map(s=>new Option(s,s)));renderCasting();
@@ -145,5 +188,5 @@ $('generate').onclick=()=>exclusive(async()=>{
 },$('batch'));
 window.addEventListener('pagehide',()=>{void releaseEngine();if(playerURL)URL.revokeObjectURL(playerURL);});
 // Local browser smoke-test hook; no external data or permissions.
-window.voiceLab={loadEngine,releaseEngine,synthesize,wav,episodes,makePack};
-refresh();
+window.voiceLab={loadEngine,releaseEngine,synthesize,synthesizeCue,wav,episodes,makePack};
+renderEpisode();
