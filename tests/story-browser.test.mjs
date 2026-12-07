@@ -604,8 +604,8 @@ test('offline mobile build plays the market in both renderers and records later 
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
     assert.equal(result.episodeCount,12);
     assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
-    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02']);
-    assert.deepEqual(result.dramaIDs,Array.from({length:10},(_,i)=>'still-alive-ep'+String(i+3).padStart(2,'0')));
+    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03']);
+    assert.deepEqual(result.dramaIDs,Array.from({length:9},(_,i)=>'still-alive-ep'+String(i+4).padStart(2,'0')));
     assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
     assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
     assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
@@ -826,7 +826,9 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       seekStoryFilm(storyPlayer.film.shots[1].start+.1);
       estate.next=storyPlayer.frame.setId;
       seekStoryFilm(storyPlayer.film.shots[2].start+.1);
-      estate.boardAfterHall=!!storyPlayer.frame.board;
+      estate.afterHall=storyPlayer.frame.setId;
+      seekStoryFilm(storyPlayer.film.shots[3].start+.1);
+      estate.lodging=storyPlayer.frame.setId;
       selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
       return {first,tail,river,bay,home,finale,estate,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
     });
@@ -847,7 +849,7 @@ test('Still Alive opens a real memorial scene in both renderers before returning
     assert.deepEqual(report.bay,{board:false,set:'drama-emergency'});
     assert.deepEqual(report.home,{board:false,set:'drama-family-house'});
     assert.deepEqual(report.tail,{board:false,shot:4});
-    assert.deepEqual(report.estate,{stage:'drama-inheritance-office',board:false,talker:'ผู้จัดการมรดก',next:'drama-office-hall',boardAfterHall:true});assert.ok(report.city>10);
+    assert.deepEqual(report.estate,{stage:'drama-inheritance-office',board:false,talker:'ผู้จัดการมรดก',next:'drama-office-hall',afterHall:'drama-bangkok-cafe',lodging:'drama-lodging'});assert.ok(report.city>10);
     await page.close();
   }
 });
