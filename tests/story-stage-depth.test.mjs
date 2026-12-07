@@ -205,3 +205,22 @@ test('the tree beyond the pharmacy no longer grows in the cross street',()=>{
   const row=trees.find(([x,y])=>x>32&&x<41&&y>9&&y<20);
   assert.ok(row&&row[1]-.45>14.85,'the complete trunk clears the edge of the paved street');
 });
+
+test('the bridge reads as a 7.8 metre wagon lane without erasing the two walked shoulders',()=>{
+  const b=vm.runInContext('STORY_BRIDGE_WALK',context),deck=new api.StoryMesh();
+  context.storyStageBridgeWalk(deck);
+  assert.equal(b.halfLane*2,7.8);assert.equal(b.halfDeck*2,12.1);
+  assert.ok(b.halfDeck-b.halfLane>2);
+  for(let i=0;i<deck.data.length;i+=9){
+    const [x,y,z]=deck.data.slice(i,i+3);
+    assert.ok(Math.abs(x)<b.halfDeck&&y>b.south&&y<b.north&&z-b.top<.01);
+  }
+  let shoulderUsed=false;
+  for(let t=0;t<240;t+=.3){
+    const f=api.filmFrameAt(t);
+    for(const a of f.actors)if(a.visible!==false&&a.y>b.south&&a.y<b.north&&Math.abs(a.x)>b.halfLane&&Math.abs(a.x)<b.halfDeck-.35)shoulderUsed=true;
+    if(f.cart&&f.cart.visible!==false&&f.cart.y>b.south&&f.cart.y<b.north)
+      assert.ok(Math.abs(f.cart.x)+1.9<b.halfLane);
+  }
+  assert.ok(shoulderUsed,'removing the shoulders would hide a used route');
+});

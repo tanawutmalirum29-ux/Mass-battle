@@ -227,6 +227,26 @@ function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
     mesh.ellipsoid(xx,yy,z,height*.3,height*.26,height*.27,colours[(n+variant)%3],7);
   }
 }
+const STORY_BRIDGE_WALK=Object.freeze({halfDeck:6.05,halfLane:3.90,south:-43.60,north:-32.40,top:.28});
+function storyStageBridgeWalk(mesh){
+  // Keep the historical outline, parapet and actor routes. Use a flush change
+  // of stone to read the narrow wagon lane and the two occupied foot shoulders.
+  const {halfDeck:d,halfLane:w,south:a,north:b,top}=STORY_BRIDGE_WALK;
+  const z=top+.004;
+  const pad=(lo,hi,begin,end,h,c)=>mesh.quad([lo,begin,h],[hi,begin,h],[hi,end,h],[lo,end,h],c);
+  pad(-w,w,a+.02,b-.02,z,'#a8997f');
+  pad(-d+.18,-w-.018,a+.025,b-.025,z,'#c7c4ae');
+  pad(w+.018,d-.18,a+.025,b-.025,z,'#c7c4ae');
+  for(const side of [-1,1]){
+    const x=side*w;
+    pad(x-.025,x+.025,a+.025,b-.025,z+.002,'#948971');
+    for(let i=1;i<5;i++){
+      const y=a+(b-a)*i/5;
+      const lo=side<0?-d+.24:w+.11,hi=side<0?-w-.11:d-.24;
+      pad(lo,hi,y-.017,y+.017,z+.002,'#b0aa91');
+    }
+  }
+}
 const STORY_NEAR_TREES=[[-35,31,6],[36.8,15.9,6.1],[-37,8,5.6],[30,34,6],[27,-3,4.4],[-29,-22,4.2]];
 const STORY_MARKET_STALLS=[[-25,-3,'#ad6753','pottery'],[-25,4,'#d6b775','cloth'],[-13.5,3.3,'#5c8580','produce'],[-13.8,-6.6,'#8b7393','bread']];
 
@@ -827,6 +847,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   // Stone bridge over the water and real supports underneath the road deck.
   mesh.box(0,-38,-.8,12.1,11.2,1.02,'#9f9f88');
   mesh.box(0,-38,.16,12.1,11.2,.12,'#c0b9a0');
+  storyStageBridgeWalk(mesh);
   mesh.quad([-6.05,-44.8,.03],[6.05,-44.8,.03],[6.05,-43.6,.28],[-6.05,-43.6,.28],'#bbb39a');
   mesh.quad([-6.05,-32.4,.28],[6.05,-32.4,.28],[6.05,-31.2,.03],[-6.05,-31.2,.03],'#bbb39a');
   for(const side of [-1,1]) {
