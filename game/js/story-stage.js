@@ -694,6 +694,9 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
   storyStageFloor(mesh,0,1.5,11.5,67,.025,'#bab39a');
   storyStageFloor(mesh,0,12,146,5.7,.028,'#aca88e');
   storyStageFloor(mesh,0,-13,146,5.6,.028,'#aaa88d');
+  // Pull-outs leave the paved north–south street and southern cross-lane open.
+  storyStageFloor(mesh,-8.4,-20.6,7.4,4.0,.026,'#a29174');
+  storyStageFloor(mesh,7.15,-9.8,5.4,5.35,.026,'#a49375');
   for(const x of [-43,43])storyStageFloor(mesh,x,31,6.5,114,.028,'#b4ac90');
   storyStageFloor(mesh,0,68,146,5.2,.028,'#b1aa90');
   for(const x of [-52,52])storyStageFloor(mesh,x,36,44,4.8,.028,'#aaa48b');
