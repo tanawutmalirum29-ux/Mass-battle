@@ -120,6 +120,15 @@ for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
       await resolution.tap();
       await resolution.selectOption('1080x1350');
       assert.equal(await resolution.inputValue(),'1080x1350');
+      const audioOnPreview=await page.evaluate(()=>{
+        const prompt=document.getElementById('unlock-audio'),hidden=prompt.hidden;
+        prompt.hidden=false;
+        try{
+          const a=prompt.getBoundingClientRect(),b=document.getElementById('stage').getBoundingClientRect();
+          return a.height>0&&a.top>=b.top&&a.bottom<=b.bottom+1;
+        }finally{prompt.hidden=hidden;}
+      });
+      assert.ok(audioOnPreview,'audio prompt must not cover playback on '+width+'×'+height);
       await page.locator('#storyPanelToggle').tap();
       assert.ok(await page.locator('.story-frame-review').isVisible(),'bring back frame review after closing settings');
       await page.evaluate(()=>{setResolution('1280x720');seekStoryFilm(62.4);});
