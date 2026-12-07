@@ -495,7 +495,9 @@ const FILM_SHOTS = [
     insert:{start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2,eye:[-22.37,-5.79,1.54],target:filmOffset(FILM_BOWL_SHOW,[.04,-.02,.05]),fov:36},label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
   {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.68,-57.16,2.49],target:[-.79,-61.82,.81],fov:41,label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
   {start:35,end:40,location:'พระราชวัง',eye:[2.1,26.5,2.13],target:[0,24.05,1.53],fov:39,label:'รินรายงานหน้าท้องพระโรง'},
-  {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,label:'การตัดสินใจของราชา'},
+  // Hold the speaker first, then let the reply and departure carry the cut.
+  {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,
+    insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
   {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
     finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-15.3,20.1,2.13],endEye:[-15.55,19.65,1.87],target:[-14.98,16.83,.89],fov:54,label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
