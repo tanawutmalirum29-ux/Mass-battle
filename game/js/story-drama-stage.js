@@ -1341,9 +1341,15 @@ function drawDramaArchiveNoticeProps(mesh,frame){
       }
     }else if(p.id==='drama-device'){
       const [x,y,z]=p.point;
-      mesh.box(x,y,z,.102,.054,.177,'#474d50');
-      mesh.box(x,y-.029,z+.015,.085,.009,.148,p.lit?'#9bbdc3':'#657477');
-      mesh.box(x,y-.035,z+.093,.062,.008,.024,'#bfd0c7');
+      if(p.flat){
+        mesh.box(x,y,z,.116,.202,.026,'#474d50');
+        mesh.box(x,y,z+.026,.096,.178,.006,'#9bbdc3');
+        mesh.box(x,y-.065,z+.032,.071,.009,.002,'#c9dad1');
+      }else{
+        mesh.box(x,y,z,.102,.054,.177,'#474d50');
+        mesh.box(x,y-.029,z+.015,.085,.009,.148,p.lit?'#9bbdc3':'#657477');
+        mesh.box(x,y-.035,z+.093,.062,.008,.024,'#bfd0c7');
+      }
     }
   }
 }
@@ -1374,4 +1380,32 @@ function buildDramaCompanyStairs(mesh){
     }
   }
   buildDramaBangkokSkyline(mesh,59,true);
+}
+
+function buildDramaFlowerShop(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,3,-.13,12.64,12.8,.13,'#ada894');
+  b(0,-3.93,-.12,13.9,2.9,.12,'#7d8581');
+  b(0,-2.66,.002,12.94,.09,.088,'#a3a08c');
+  b(.0,6.8,0,12.28,.22,.86,'#a6a38a');
+  for(const x of [-4.28,-2.26,2.23,4.20])b(x,6.82,.86,.25,.29,.89,'#a6997f');
+  for(const x of [-4.1,4.1])b(x,3.88,0,.13,.13,2.65,'#71594a');
+  for(let i=0;i<8;i++)
+    b(-3.63+i*1.035,3.59,2.52,1.035,3.05,.085,i%2?'#a99373':'#c0ac91');
+  b(-1.14,4.48,.761,2.46,.87,.07,'#927654');
+  for(const x of [-2.15,-.12])for(const y of [4.14,4.79])b(x,y,.02,.10,.12,.723,'#80664e');
+  for(let i=0;i<9;i++){
+    const side=i<6?-1:1,j=i<6?i:i-6;
+    const x=side===-1?-1.84+j*.26:2.69+j*.43,y=side===-1?4.72:4.2+j*.49,z=side===-1?.836:.06;
+    const hue=['#d8c2a1','#e0d1b0','#cdaa9b','#a496a3'][i%4];
+    mesh.cylinder([x,y,z],[x,y,z+.20+(i%3)*.065],.116,'#9a997a',7,.136);
+    for(const k of [-1,0,1]){
+      const xx=x+k*.076,yy=y+.043*k,z1=z+.33+(i%3)*.084;
+      mesh.cylinder([x,y,z+.19],[xx,yy,z1],.010,'#788260',5);
+      mesh.ellipsoid(xx,yy,z1,.060,.056,.063,hue,6);
+    }
+  }
+  b(-4.8,8.29,0,1.18,1.1,3.11,'#afa18b');
+  b(3.83,9.28,0,2.57,.33,1.2,'#9da394');
+  buildDramaBangkokSkyline(mesh,64,false);
 }

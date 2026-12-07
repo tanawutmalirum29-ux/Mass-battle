@@ -555,3 +555,23 @@ test('Still Alive episode seven lets the audience see both ways Teera evades the
   assert.match(r.lines[1].text,/บริษัทไม่หยุด/);assert.match(r.lines[3].text,/ทีมเดียวกัน/);
   for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.voice[i]),[r.lines[i].text,r.lines[i].speaker,true]);
 });
+
+test('Still Alive episode eight frames the public excerpt and the private review differently',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[7]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const stages=s.scenes.map(scene=>f.sample(scene.start+.15).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const voice=lines.map(line=>{const fr=f.sample(line.start+.18);return {text:fr.subtitle.text,talker:fr.actors.find(x=>x.speaking)?.id,
+      good:fr.camera.eye.every(Number.isFinite)&&fr.camera.target.every(Number.isFinite)};});
+    const clip=f.sample(7.7),room=f.sample(13.2),privateReplay=f.sample(45.3);
+    const final=f.sample(88.749);
+    return {stages,lines,voice,duration:s.duration,firstPart:s.scenes[3].start,clip:clip.setId,
+      room:room.setId,archiveSteps:privateReplay.props.map(x=>[x.id,x.flat]),last:final.shot.number};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-bangkok-cafe','drama-flower-shop','drama-perfume-archive','drama-office','drama-family-house']);
+  assert.equal(r.duration,88.75);assert.equal(r.firstPart,54.75);assert.equal(r.lines.length,10);assert.equal(r.last,5);
+  assert.equal(r.clip,'drama-funeral');assert.equal(r.room,'drama-bangkok-cafe');
+  assert.deepEqual(Array.from(r.archiveSteps,p=>Array.from(p)),[['drama-device',true]]);
+  assert.deepEqual(Array.from(r.voice,q=>q.talker),['teera','ploen','flower-vendor','lada',undefined,'registrar','mala','teera','napha','lada']);
+  for(let i=0;i<r.lines.length;i++){assert.equal(r.voice[i].text,r.lines[i].text);assert.ok(r.voice[i].good);}
+});
