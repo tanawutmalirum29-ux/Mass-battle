@@ -674,3 +674,134 @@ function drawDramaEmergencyCurtain(mesh,frame){
     const x=left+width*t;mesh.cylinder([x,3.76,2.64],[x,3.76,2.72],.018,'#95a9a9',5);
   }
 }
+
+function buildDramaFamilyHouse(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
+  const wall='#bcb4a1', walnut='#675346', neutral='#aa9987', dark='#4d4039';
+  flat(-5.8,-4.9,5.8,5.1,-.01,'#a2927b');
+  for(let i=0;i<17;i++){
+    const x=-5.6+i*.66;
+    flat(x,-4.89,x+.645,5.08,-.007,['#9d8469','#ab9379','#a99275'][i%3]);
+  }
+  box(0,-4.7,.00,11.4,.25,3.80,wall);
+  box(-5.64,.15,.00,.25,9.9,3.8,wall);
+  box(5.64,.15,.00,.25,9.9,3.8,wall);
+  box(0,4.98,.00,11.4,.25,3.8,wall);
+  box(0,.14,3.71,11.48,10.1,.18,'#dbd2be');
+  flat(-2.98,-1.25,2.92,3.0,.006,'#766d65');
+  flat(-2.82,-1.11,2.77,2.85,.009,'#8a7769');
+  // Townhouse entry and bench. Keep the three cast marks in the conversation
+  // area clear rather than forcing them to step through seats or the table.
+  box(-3.14,4.82,.02,1.52,.10,2.82,walnut);
+  box(-3.14,4.747,.096,1.36,.051,2.58,dark);
+  box(-3.57,4.711,1.03,.146,.049,.06,'#b59a6d');
+  for(const x of [-3.53,-2.75])box(x,4.72,.23,.047,.035,2.35,neutral);
+  box(-3.96,3.98,.40,1.41,.55,.084,walnut);
+  for(const x of [-4.52,-3.39])for(const y of [3.77,4.17])
+    box(x,y,.009,.073,.073,.42,dark);
+  // Background: layered city beyond a floor-to-ceiling fixed pane.
+  box(1.78,4.83,.69,5.42,.032,2.47,'#526778');
+  for(const [x,w,h,c] of [[-.48,.47,.96,'#677886'],[.23,.67,1.72,'#6e8490'],[.97,.62,1.11,'#708792'],
+    [1.65,.48,1.82,'#6c7c8c'],[2.41,.53,1.2,'#869090'],[3.07,.62,1.61,'#778895'],[3.87,.42,1.1,'#77858a']]){
+    box(x,4.803,.76,w,.013,h,c);
+    for(let i=0;i<h/.26;i++)if(i%3!==1)box(x,4.790,.88+i*.26,w*.53,.008,.057,'#b2a88c');
+  }
+  for(const x of [-.91,.83,2.71,4.46])box(x,4.76,.65,.074,.07,2.58,'#62584c');
+  for(const z of [.64,1.36,3.24])box(1.78,4.74,z,5.5,.085,.102,walnut);
+  for(const x of [-1.03,4.57]){
+    box(x,4.59,.53,.23,.14,2.87,'#a39a89');
+    for(const d of [-.067,.02,.095])box(x+d,4.484,.54,.043,.063,2.82,'#b6aa93');
+  }
+  // Sofa stays back from the performance, with a narrow side table at frame left.
+  const x=.57,y=3.83;
+  box(x,y,.076,3.51,.88,.34,dark);
+  for(const d of [-1.02,0,1.02])
+    box(x+d,y-.11,.412,1.006,.67,.165,'#9b9195');
+  box(x,y+.32,.49,3.37,.232,.67,'#87818b');
+  for(const d of [-1.68,1.68])box(x+d,y,.29,.23,.84,.50,'#928990');
+  box(-2.14,3.74,.018,.53,.48,.66,walnut);
+  box(-2.14,3.74,.674,.59,.54,.047,dark);
+  mesh.cylinder([-2.14,3.74,.728],[-2.14,3.74,1.12],.026,'#a99775',8);
+  mesh.cylinder([-2.14,3.74,1.09],[-2.14,3.74,1.32],.211,'#d4c09e',10,.117);
+  box(1.82,-.94,.036,.79,.53,.37,walnut);
+  box(1.82,-.94,.405,.82,.59,.044,dark);
+  box(1.8,-.93,.448,.18,.21,.026,'#a1a095');
+  box(1.61,-.90,.448,.17,.16,.033,'#827777');
+}
+
+function buildDramaPickupCabin(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const rod=(a,b,r,c,n=7)=>mesh.cylinder(a,b,r,c,n);
+  const exterior='#557264', trim='#435c57', dash='#465353', fabric='#7f847c';
+  mesh.quad([-80,-72,-.22],[80,-72,-.22],[80,94,-.22],[-80,94,-.22],'#556563');
+  mesh.quad([-3.9,-68,-.19],[3.9,-68,-.19],[3.9,92,-.19],[-3.9,92,-.19],'#687577');
+  buildDramaBangkokSkyline(mesh,86);
+  box(0,-.06,.048,1.87,2.54,.13,exterior);
+  box(0,1.64,.44,1.81,1.25,.25,exterior);
+  box(0,1.80,.686,1.76,1.05,.038,'#658176');
+  for(const side of [-1,1]){
+    const x=side*.955;
+    box(x,.12,.14,.155,2.03,.76,trim);
+    box(x,.10,.882,.171,2.19,.079,exterior);
+    rod([x,.945,.93],[x*.92,.61,1.74],.068,exterior);
+    rod([x,-.92,.92],[x*.92,-.82,1.74],.072,exterior);
+    box(x*.94,-.065,1.716,.125,1.57,.077,exterior);
+    box(x*.86,.23,.75,.07,.26,.11,'#778479');
+    box(x*.88,.01,.934,.075,.18,.054,'#8b9985');
+    const sx=side*.414;
+    box(sx,-.33,.22,.69,.58,.22,fabric);
+    box(sx,-.62,.35,.64,.15,.70,fabric);
+    box(sx,-.68,1.066,.26,.16,.19,fabric);
+    rod([x,.59,.89],[side*1.11,.73,1.00],.029,trim);
+    box(side*1.141,.75,.997,.241,.091,.14,trim);
+    box(side*1.141,.704,1.001,.209,.021,.121,'#81938d');
+  }
+  box(0,-.087,1.748,1.85,1.55,.073,exterior);
+  box(0,.633,1.69,1.73,.088,.13,exterior);
+  box(0,-.84,1.71,1.8,.12,.12,exterior);
+  box(0,-.965,.12,1.83,.095,.9,trim);
+  box(0,.91,.52,1.73,.48,.334,dash);
+  box(0,.81,.848,1.76,.42,.047,'#596565');
+  box(0,.65,.63,.44,.052,.20,'#3e4b4d');
+  for(let i=0;i<5;i++)box(.128-i*.059,.614,.747,.018,.012,.015,i===1?'#bdab81':'#71898c');
+  box(.409,.758,.854,.423,.177,.143,'#526465');
+  const hub=[.436,.595,1.035];
+  for(let i=0;i<18;i++){
+    const a=2*Math.PI*i/18,b=2*Math.PI*(i+1)/18;
+    const p=v=>[hub[0]+.192*Math.cos(v),hub[1]+.033*Math.sin(v),hub[2]+.182*Math.sin(v)];
+    rod(p(a),p(b),.020,'#3e4f50',6);
+  }
+  rod([.304,.579,1.012],[.568,.589,1.012],.026,'#46585b',6);
+  rod([hub[0],hub[1],.875],hub,.049,'#46585b',7);
+  box(.0,-.08,.142,.139,.281,.28,'#5c6b68');
+  rod([.0,.032,.431],[.006,.10,.58],.027,'#535f61');
+  box(.006,.098,.577,.073,.068,.041,'#6f7d76');
+  // The rear-view mirror keeps the cut readable; it reflects city colour
+  // without rendering a second world or inventing a new witness.
+  rod([0,.594,1.700],[0,.595,1.591],.022,dash,6);
+  box(0,.587,1.531,.277,.061,.083,dash);
+  box(0,.553,1.539,.254,.016,.066,'#788b8a');
+}
+function drawDramaPickupTraffic(mesh,frame){
+  const u=frame.time-frame.scene.start;
+  for(let i=0;i<3;i++){
+    const p=((u*.39+i*.34)%1),x=-1.239+.193*p,z=1.034+i*.021;
+    mesh.quad([x,.691,z],[x+.018,.691,z],[x+.012,.691,z+.017],[x-.005,.691,z+.012],i===1?'#c9ad81':'#a4b5a1');
+  }
+  for(let i=0;i<9;i++){
+    const y=23+i*8-((u*4.35+61)%72);
+    mesh.box(0,y,-.184,.083,3.42,.013,'#c5b795');
+    for(const side of [-1,1]){
+      const x=side*(6.0+(i%3)*.47);
+      mesh.box(x,y,-.18,2.3,5.5,.16,'#788781');
+      mesh.box(x+side*.54,y,-.14,.098,.098,2.85,'#768684');
+      mesh.box(x+side*.36,y,2.69,.41,.17,.1,'#cabd96');
+      if(i%2===0){
+        mesh.box(x+side*2.8,y,-.16,3.6,4.9,3.6+(i%3)*.5,i%3===0?'#879592':'#8c9388');
+        mesh.box(x+side*1.01,y,.22,.075,2.30,1.80,'#6b8386');
+        mesh.box(x+side*1.14,y,1.9,.38,2.72,.14,'#9b907d');
+      }
+    }
+  }
+}
