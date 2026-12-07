@@ -114,7 +114,7 @@ test('the separate drama preview has 12 playable episodes, 55 cuts and isolated 
     assert.equal(film.seek(story.duration).finished,true);
     assert.equal(film.restart().shot.number,1);
   }
-  assert.equal(cuts,55);assert.equal(lines,111);
+  assert.equal(cuts,55);assert.equal(lines,112);
 });
 
 test('the first three Still Alive shots share a separate Thai pavilion and timed cast, leaving later cards and voice cues intact',()=>{
@@ -126,7 +126,7 @@ test('the first three Still Alive shots share a separate Thai pavilion and timed
   })()`,context);
   const {source,story,film,mesh,second}=x;
   assert.equal(story.illustratedShots,5);
-  assert.equal(second.illustratedShots,2);
+  assert.equal(second.illustratedShots,4);
   assert.equal(source.duration,story.duration);assert.equal(source.scenes,story.scenes);
   assert.equal(mesh.data.length%27,0);
   assert.ok(mesh.data.every(Number.isFinite));
@@ -316,7 +316,7 @@ test('Somjai clears the bed, draws the privacy curtain and stays distinct from L
         finite:m.data.every(Number.isFinite)&&c.point.every(Number.isFinite),subtitle:f.subtitle?.speaker,spoken:f.actors.find(a=>a.speaking)?.name});
     }
     const hand=film.sample(scene.start+5.95).actors.map(a=>a.contacts.find(Boolean));
-    return {range,handGap:Math.hypot(...hand[0].point.map((x,i)=>x-hand[1].point[i])),next:!!film.sample(scene.end).board};
+    return {range,handGap:Math.hypot(...hand[0].point.map((x,i)=>x-hand[1].point[i])),next:film.sample(scene.end).setId==='drama-family-house'};
   })()`,context);
   assert.ok(out.next&&out.handGap<.07);
   assert.equal(out.range[0].open,0);
@@ -325,5 +325,72 @@ test('Somjai clears the bed, draws the privacy curtain and stays distinct from L
     const f=out.range[i];assert.ok(f.clear&&f.dual&&f.finite,JSON.stringify(f));
     assert.equal(f.set,'drama-emergency');assert.equal(f.spoken,f.subtitle);
     if(i)assert.ok(f.open+1e-9>=out.range[i-1].open);
+  }
+});
+
+test('the family confrontation poses one question and two evasions without moving adjacent audio cues',()=>{
+  const data=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1]),s=story.scenes[2],film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const lines=s.moments.map(m=>m.subtitle).filter(Boolean);
+    const final=film.sample(s.end-.025),table=[];
+    for(let t=s.start;t<s.end;t+=.10){
+      const f=film.sample(t),cast=f.actors;
+      const sep=Math.min(...cast.flatMap((a,i)=>cast.slice(i+1).map(b=>Math.hypot(a.x-b.x,a.y-b.y))));
+      table.push({t,set:f.setId,sep,count:cast.filter(a=>a.speaking).length,voice:cast.find(a=>a.speaking)?.name,sub:f.subtitle?.speaker});
+    }
+    return {table,lines,anchors:story.scenes.map(s=>s.start),neighbours:[story.scenes[1].moments[1].subtitle.start,
+      story.scenes[3].moments[1].subtitle.start],cutoff:s.end,last:final.camera.label,
+      held:final.actors.filter(a=>a.speaking).length,next:film.sample(s.end).setId==='drama-pickup-cabin'};
+  })()`,context);
+  assert.deepEqual(Array.from(data.anchors),[0,14.25,32.5,46.75]);
+  assert.deepEqual(Array.from(data.neighbours),[20.57,54.07]);
+  assert.match(data.lines[0].text,/ใครบอก/);assert.match(data.lines[1].text,/พักก่อน/);
+  assert.match(data.lines[2].text,/ดีใจ/);
+  assert.deepEqual(Array.from(data.lines,l=>l.speaker),['คุณนภา','ธีรวัฒน์','มาลา']);
+  assert.equal(data.last,'คุณนภาฟัง แต่ยังไม่เชื่อ');
+  assert.equal(data.held,0);assert.ok(data.next);
+  for(const f of data.table){
+    assert.equal(f.set,'drama-family-house');
+    assert.ok(f.sep>.76,JSON.stringify(f));assert.equal(f.count,f.sub?1:0);assert.equal(f.voice,f.sub);
+  }
+});
+
+test('Mala finishes the public reassurance before her private reaction gives her away',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[0]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const line=s.scenes[2].moments[1].subtitle;
+    const visible=t=>{const a=f.sample(t).actors.find(x=>x.id==='mala');return [!!a.speaking,a.performance?.tone,a.reaction?.tone,a.gazeWeight];};
+    return {speak:visible(line.end-.55),slip:visible(line.end+.50),settle:visible(line.end+1.19)};
+  })()`,context);
+  assert.equal(out.speak[0],true);assert.equal(out.speak[1],'warm');
+  assert.equal(out.slip[0],false);assert.equal(out.slip[2],'concern');assert.ok(out.slip[3]>.7);
+  assert.equal(out.settle[2],undefined);
+});
+
+test('the pickup keeps the original closing cues, seated performers and both hands at the wheel',()=>{
+  const data=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1]),c=s.scenes[3];
+    const film=new CinematicStory(s,s.scenes,dramaFuneralFrame),mesh=new StoryMesh();buildDramaPickupCabin(mesh);
+    const rows=[];
+    for(let t=c.start;t<c.end;t+=.19){
+      const f=film.sample(t),serm=f.actors.find(a=>a.id==='serm'),pose=storyActorPose(serm,t);
+      const handErrors=pose.hands.map((h,i)=>{
+        const w=[serm.x-h[1]*serm.scale,serm.y+h[0]*serm.scale,serm.z+h[2]*serm.scale];
+        return Math.hypot(...w.map((x,j)=>x-serm.contacts[i].point[j]));
+      });
+      const motion=new StoryMesh();drawDramaPickupTraffic(motion,f);
+      rows.push({t,set:f.setId,seated:f.actors.every(a=>a.action==='sit'),hand:Math.max(...handErrors),
+        light:motion.data.every(Number.isFinite),voice:f.actors.find(a=>a.speaking)?.name,sub:f.subtitle?.speaker});
+    }
+    return {rows,finite:mesh.data.every(Number.isFinite),triangles:mesh.data.length/27,len:c.end,
+      cues:c.moments.map(b=>b.subtitle?.start).filter(Boolean),mirror:film.sample(c.start+2.2).camera.label};
+  })()`,context);
+  assert.equal(data.len,66.25);
+  assert.deepEqual(Array.from(data.cues),[54.07,61.07]);
+  assert.equal(data.mirror,'ไฟบนถนนไหลผ่านกระจกข้าง');
+  assert.ok(data.finite&&data.triangles<5500);
+  for(const f of data.rows){
+    assert.equal(f.set,'drama-pickup-cabin');assert.equal(f.voice,f.sub);
+    assert.ok(f.seated&&f.light&&f.hand<.04,JSON.stringify(f));
   }
 });

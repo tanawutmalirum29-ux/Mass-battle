@@ -1280,7 +1280,7 @@ function createStoryStage() {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl.viewport(0,0,w,h);
       gl.clearColor(.58,.70,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22,night=frame.setId==='drama-river-bank';
+      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22,night=frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(false);
       gl.bindVertexArray(null);gl.useProgram(skyProgram);gl.uniform1f(warmLoc,warm);
       gl.uniform1i(portraitLoc,frame.portrait?1:0);gl.uniform1i(nightLoc,night?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
@@ -1314,7 +1314,8 @@ function createStoryStage() {
         dynamicMesh.clear();
         if(!frame.portrait&&!drama)drawStorySetMotion(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamicMesh,frame);
-        if(!frame.portrait&&night)drawDramaRiverSurface(dynamicMesh,frame);
+        if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamicMesh,frame);
+        if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
           const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast);
@@ -1350,6 +1351,8 @@ function storyDramaSetBuilder(id){
   if(id==='drama-office')return buildDramaOfficeSet;
   if(id==='drama-river-bank')return buildDramaRiverBank;
   if(id==='drama-emergency')return buildDramaEmergencyBay;
+  if(id==='drama-family-house')return buildDramaFamilyHouse;
+  if(id==='drama-pickup-cabin')return buildDramaPickupCabin;
   return null;
 }
 let storySoftwareCache=null;
@@ -1370,7 +1373,7 @@ function drawStorySoftware(ctx,frame,width,height) {
     const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
     storySoftwareCache.world=world.data;
   }
-  const night=frame.setId==='drama-river-bank';
+  const night=frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
@@ -1395,7 +1398,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   const dynamic=new StoryMesh();
   if(!frame.portrait&&!drama)drawStorySetMotion(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamic,frame);
-  if(!frame.portrait&&night)drawDramaRiverSurface(dynamic,frame);
+  if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamic,frame);
+  if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);

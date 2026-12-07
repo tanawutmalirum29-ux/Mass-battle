@@ -97,7 +97,7 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   const scripts=vm.runInContext('DRAMA_PREVIEW_EPISODES.map(storyVoiceScript)',context);
   assert.equal(scripts.length,12);
   const cues=scripts.flatMap(s=>s.lines);
-  assert.equal(cues.length,111);
+  assert.equal(cues.length,112);
   const shorts=cues.filter(c=>/ธีร(?!วัฒน์)/u.test(c.text));
   assert.equal(shorts.length,5);
   for(const c of shorts)assert.equal(c.speechText,c.text.replace(/ธีร(?!วัฒน์)/gu,'ทีระ'));
