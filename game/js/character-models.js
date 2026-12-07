@@ -25,7 +25,7 @@ function makeFigureMesh(kind, detail=2) {
     for(let i=1;i<points.length-1;i++)indices.push(first,first+i,first+i+1);
   }
   // Share normals within one organic primitive only, never across eyes, seams or cloth.
-  function smoothNormals(first) {
+  function softenPlanes(first,amount) {
     const normals=new Map(), keys=[];
     for(let i=first;i<vertices.length;i+=8) {
       const key=vertices.slice(i,i+3).join(','), sum=normals.get(key)||[0,0,0];
@@ -34,8 +34,9 @@ function makeFigureMesh(kind, detail=2) {
     }
     for(const [key,sum] of normals)normals.set(key,figureUnit(sum));
     for(let i=first,k=0;i<vertices.length;i+=8,k++){
-      const norm=normals.get(keys[k]);
-      for(let axis=0;axis<3;axis++)vertices[i+3+axis]=norm[axis];
+      const avg=normals.get(keys[k]);
+      const n=figureUnit(avg.map((v,axis)=>vertices[i+3+axis]*(1-amount)+v*amount));
+      for(let axis=0;axis<3;axis++)vertices[i+3+axis]=n[axis];
     }
   }
   // Ascending rings. An optional colour on a ring paints the band above it.
@@ -52,11 +53,11 @@ function makeFigureMesh(kind, detail=2) {
         const next=(i+1)%count;
         face([prev[i],prev[next],ring[next],ring[i]],rows[h-1][5]??material);
       }
-      if(!h)face([...ring].reverse(),material);
+      if(!h)face([...ring].reverse(),kind===0?(rows[h][5]??material):material);
       if(h===rows.length-1)face(ring,material);
       prev=ring;
     }
-    if(kind===0&&detail>0&&material>=m.olive) smoothNormals(first);
+    if(kind===0&&detail>0&&material>=m.olive) softenPlanes(first,joint===j.head?.38:.55);
   }
   function oval(x,y,z,rx,ry,rz,material,count=sides) {
     if(kind===0&&detail>0&&material>=m.olive) {
@@ -269,7 +270,7 @@ function makeFigureMesh(kind, detail=2) {
     if(!compact)strap([.37,0,-.40],[.50,0,-.92],.025,m.gold);
   }else{
     loft([[giant?-.55:-.29,.32,giant?.55:.45,-.04],[.12,.31,giant?.56:.43]],
-      giant?m.hide:knight?m.fold:m.cloth);
+      giant?m.hide:(knight||zombie)?m.fold:m.cloth);
     if(giant||knight||spear)panel([[.27,-.23,.04],[.28,.23,.04],[.30,.20,-.48],
       [.27,0,giant?-.75:-.63],[.30,-.20,-.48]],m.cloth);
   }
@@ -290,11 +291,22 @@ function makeFigureMesh(kind, detail=2) {
     for(const sign of [-1,1]) {
       // Shoulder flap folds over the forward-facing vest panel.
       panel([[.12,sign*.53,.91],[.24,sign*.39,1.061],[.33,sign*.173,1.02],
-        [.413,sign*.119,.73],[.359,sign*.189,.562],[.311,sign*.51,.736]],m.cloth);
+        [.413,sign*.119,.73],[.389,sign*.159,.588],[.355,sign*.244,.668],
+        [.316,sign*.385,.598],[.311,sign*.51,.736]],m.fold);
       panel([[.311,sign*.51,.736],[.359,sign*.189,.562],[.365,sign*.117,.415],
-        [.315,sign*.388,.304],[.262,sign*.449,.513]],m.cloth);
+        [.333,sign*.250,.327],[.327,sign*.307,.268],[.315,sign*.388,.304],
+        [.262,sign*.449,.513]],m.cloth);
       panel([[.236,sign*.498,.88],[.312,sign*.515,.735],[.209,sign*.611,.68],
         [.11,sign*.599,.771]],m.fold);
+    }
+    panel([[.352,-.151,1.006],[.365,.137,1.012],[.421,.093,.852],[.428,.005,.743],
+      [.413,-.071,.848]],flesh);
+    for(const side of [-1,1]) {
+      joint=j.hips;
+      panel([[.327,side*.057,.027],[.303,side*.348,.010],[.307,side*.362,-.274],
+        [.305,side*.281,-.233],[.321,side*.202,-.394],[.320,side*.118,-.294],
+        [.337,side*.072,-.348]],m.fold);
+      joint=j.chest;
     }
     if(!compact) {
       // Ragged tear in the blue/red vest, large enough to read at the usual camera.
@@ -332,11 +344,10 @@ function makeFigureMesh(kind, detail=2) {
     // Round, low-set head. Build the expression against its actual faceted surface
     // rather than placing flat pieces in front of the face.
     const headStart=vertices.length;
-    const crown=[[-.125,.22,.32,.086],[.035,.37,.454,.103],[.195,.45,.485,.060],
-      [.355,.49,.564,.035],[.548,.489,.573,.004],[.716,.420,.521,-.030],
-      [.795,.371,.469,-.046],[.861,.299,.389,-.065],[.913,.214,.292,-.074],
-      [.943,.118,.170,-.080],[.954,.042,.068,-.082]];
-    const skullSides=compact?10:14;
+    const crown=[[-.125,.25,.325,.116],[.050,.42,.454,.128],[.219,.468,.478,.088],
+      [.365,.49,.532,.047],[.545,.485,.570,.010],[.722,.420,.523,-.029],
+      [.850,.321,.414,-.062],[.929,.207,.302,-.075],[.950,.107,.158,-.081]];
+    const skullSides=compact?9:12;
     loft(crown,flesh,skullSides);
     function headFront(y,z) {
       let r=crown.findIndex(row=>row[0]>=z);
@@ -372,17 +383,20 @@ function makeFigureMesh(kind, detail=2) {
       }
       oval(center[0]-.004,y+.022,z+.007,.020,width*.31,height*.43,m.ink,6);
     }
-    eye(.252,.475,.147,.123);
-    eye(-.239,.409,.122,.048);
-    // Forehead and brow form a solid fold over the eyelids instead of a floating line.
-    patch([[.085,.563,.055],[.205,.599,.100],[.375,.560,.062],[.411,.623,.025],
-      [.227,.692,.032],[.113,.665,.038]],m.oliveShade);
-    patch([[.085,.563,.055],[.205,.599,.100],[.375,.560,.062],
-      [.349,.538,.026],[.202,.569,.071],[.109,.536,.029]],m.oliveDeep);
-    patch([[-.097,.432,.048],[-.226,.460,.089],[-.378,.457,.057],[-.400,.529,.022],
-      [-.242,.562,.040],[-.118,.530,.037]],m.oliveShade);
-    patch([[-.097,.432,.048],[-.226,.460,.089],[-.378,.457,.057],
-      [-.352,.434,.030],[-.226,.440,.052],[-.119,.414,.022]],m.oliveDeep);
+    eye(.247,.474,.150,.129);
+    eye(-.241,.412,.125,.052);
+    // Bevel the perimeter of each eyebrow with separate lit top and shadowed front.
+    function brow(sign,shape) {
+      const top=shape.map(([y,z])=>onHead([sign*y,z,.020]));
+      const lip=shape.map(([y,z],i)=>onHead([sign*y*.94+.008,z+(i<3?.004:-.012),i<3?.130:.095]));
+      panel(lip,m.oliveShade);
+      for(let i=0;i<shape.length;i++) {
+        const n=(i+1)%shape.length;
+        panel([top[i],top[n],lip[n],lip[i]],i<2?m.oliveDeep:flesh);
+      }
+    }
+    brow(1,[[.074,.580],[.228,.608],[.393,.556],[.418,.612],[.230,.721],[.086,.645]]);
+    brow(-1,[[.075,.426],[.244,.463],[.387,.451],[.408,.519],[.254,.563],[.092,.529]]);
     for(const side of [-1,1]) {
       oval(.012,side*.525,.364,.113,.096,.122,flesh,7);
       if(!compact)oval(.081,side*.582,.383,.044,.041,.066,m.oliveShade,6);
@@ -391,14 +405,14 @@ function makeFigureMesh(kind, detail=2) {
     const noseX=headFront(0,.330);
     oval(noseX-.009,0,.334,.122,.117,.069,m.oliveShade,8);
     if(!compact)for(const side of [-1,1])oval(noseX+.088,side*.055,.303,.021,.030,.020,m.oliveDeep,5);
-    patch([[-.250,.203,.020],[-.147,.247,.031],[-.061,.208,.039],[.060,.210,.039],
-      [.157,.223,.030],[.231,.174,.020],[.191,.098,.026],[-.166,.089,.029]],m.oliveDeep);
-    patch([[-.210,.200,.043],[-.144,.223,.050],[-.060,.186,.060],[.090,.184,.059],
-      [.167,.196,.048],[.198,.165,.042],[.161,.110,.046],[-.145,.109,.049]],m.ink);
-    patch([[-.145,.214,.064],[-.075,.194,.070],[-.081,.142,.071],[-.144,.151,.065]],m.bone);
-    patch([[.053,.110,.069],[.127,.111,.064],[.127,.154,.064],[.057,.153,.070]],m.bone);
+    patch([[-.264,.174,.023],[-.155,.249,.040],[-.042,.240,.049],[.065,.232,.049],
+      [.225,.206,.030],[.258,.103,.019],[.173,.090,.026],[-.175,.070,.030]],m.oliveShade);
+    patch([[-.217,.140,.046],[-.156,.208,.053],[-.055,.208,.060],[.090,.197,.060],
+      [.195,.177,.049],[.223,.114,.044],[.146,.104,.049],[-.154,.088,.049]],m.ink);
+    patch([[-.148,.205,.066],[-.074,.205,.074],[-.073,.142,.075],[-.146,.143,.069]],m.bone);
+    patch([[.055,.112,.070],[.130,.110,.063],[.128,.160,.063],[.053,.165,.072]],m.bone);
     // Raise the expression toward the overhead camera, without moving the rig/cues.
-    const pitch=.17,c=Math.cos(pitch),d=Math.sin(pitch);
+    const pitch=.10,c=Math.cos(pitch),d=Math.sin(pitch);
     for(let i=headStart;i<vertices.length;i+=8){
       const x=vertices[i]-.020,z=vertices[i+2]-.42;
       vertices[i]=.020+c*x-d*z;
