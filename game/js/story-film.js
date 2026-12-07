@@ -537,7 +537,7 @@ const FILM_PROP_SCORE=[...FILM_PROP_TRACKS,...FILM_ACTORS.flatMap(filmPlanCargo)
 const FILM_EARLY_WINCH_INSERT={start:108,end:114,eye:[-2,-25.6,2.30],target:[-5.23,-22.6,1.17],fov:44};
 const FILM_THUMB_INSERT={start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2.6,eye:[-22.2,-6.1,1.62],target:filmOffset(FILM_BOWL_SHOW,[.02,0,.02]),fov:34};
 const FILM_SHOTS = [
-  {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
+  {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,distantCast:true,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
   {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.85,1.90],target:[-22.52,-3.60,1.12],endTarget:[-22.60,-4.05,1.12],fov:48,endFov:49,finishOn:{start:6.62,end:8.07,eye:[-20.66,-5.90,1.88],target:[-22.42,-3.83,1.30]},foregroundCast:['town-0','town-1'],label:'ยายอุ่นถามถึงชามที่แผงป้าแป้น'},
   {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
     insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
@@ -789,7 +789,7 @@ function filmFrameAt(value) {
   return {
     time,sceneIndex,scene,shotIndex,
     shot:filmShotInfo(FILM_SHOTS,shotIndex,time),
-    actors,camera:{eye,target,fov:insert?.fov??filmMix(shot.fov,shot.endFov??shot.fov,p),label:shot.label,...(shot.foregroundCast?{foregroundCast:shot.foregroundCast}:{})},subtitle:subtitle||(answer!==undefined||knock!==undefined?
+    actors,camera:{eye,target,fov:insert?.fov??filmMix(shot.fov,shot.endFov??shot.fov,p),label:shot.label,...(shot.distantCast?{distantCast:true}:{}),...(shot.foregroundCast?{foregroundCast:shot.foregroundCast}:{})},subtitle:subtitle||(answer!==undefined||knock!==undefined?
       {speaker:'เสียง',text:answer!==undefined?'ก๊อก… จากอีกฟากของประตู':'แก๊ง… ที่ขอบชาม',start:answer??knock,end:(answer??knock)+.55}:null),objective:scene.objective,gateOpen,
     locationCard:shot.location && time-shot.start<3 ? {text:shot.location,age:time-shot.start} : null,
     props,winch,cart,

@@ -707,9 +707,6 @@ function drawStoryActor(mesh,actor,time) {
   const heading=Number.isFinite(actor.heading)?actor.heading:0,c=Math.cos(heading),s=Math.sin(heading);
   const root=[actor.x,actor.y,Number(actor.z)||0];
   const pose=storyActorPose(actor,time),{hip,feet,lean,shoulderZ,shoulders,hands}=pose;
-  const standingHem=role==='healer'||resident?.garment==='wrap'?.35:.23;
-  const skirtHem=storySkirtHem(pose,standingHem);
-  const gear=warrior&&role!=='archer'?storyGearPose(actor,pose):null;
   function point(p){return [root[0]+(p[0]*c-p[1]*s)*scale,root[1]+(p[0]*s+p[1]*c)*scale,root[2]+p[2]*scale];}
   function face(points,color){
     const p=points.map(point);
@@ -742,6 +739,24 @@ function drawStoryActor(mesh,actor,time) {
     loft([[z-rz,rx*.35,ry*.35,x,y],[z-rz*.35,rx*.90,ry*.90,x,y],[z+rz*.3,rx,ry,x,y],[z+rz,rx*.40,ry*.40,x,y]],color,count);
   }
   function panel(points,color){face(points,color);}
+
+  if(actor.distantSilhouette){
+    // Preserve the pose, stride and palette without subpixel face, seams
+    // or accessories in the distant establishing view.
+    const span=child?.78:1,top=[lean,hip[1],shoulderZ],head=[lean,hip[1],shoulderZ+.27];
+    tube(hip,top,.17*span,palette.cloth,.23*span,4);
+    tube([lean,hip[1],shoulderZ+.12],head,.115*span,skin,.122*span,4);
+    tube(head,[lean,hip[1],shoulderZ+.33],.123*span,palette.hair||palette.dark,.075*span,4);
+    for(let i=0;i<2;i++){
+      tube([hip[0],hip[1]+(i?1:-1)*.095,hip[2]],feet[i],.082*span,palette.dark,.064*span,4);
+      tube(shoulders[i],hands[i],.066*span,palette.cloth,.054*span,4);
+    }
+    return;
+  }
+
+  const standingHem=role==='healer'||resident?.garment==='wrap'?.35:.23;
+  const skirtHem=storySkirtHem(pose,standingHem);
+  const gear=warrior&&role!=='archer'?storyGearPose(actor,pose):null;
 
   const shoulderSpan=shoulders[1][1]-shoulders[0][1];
   function chestPoint([x,y,z]){
