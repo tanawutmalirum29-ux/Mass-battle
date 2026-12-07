@@ -557,7 +557,7 @@ const FILM_SHOTS = [
     finishOn:{start:47.99,end:48.90,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
   {start:49.25,end:54,eye:[-14.30,19.83,2.61],endEye:[-14.45,19.60,2.34],target:[-15.65,17.0,.65],endTarget:[-15.49,16.82,.71],fov:53,finishOn:{start:51.24,end:51.96,eye:[-14.55,20.08,2.49],target:[-15.38,16.71,1.06]},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
   {start:54,end:61,eye:filmKitchenMark([-16.35,10.45,2.75]),endEye:filmKitchenMark([-16.53,10.73,2.3]),target:[-14.67,12.15,1.0],endTarget:filmKitchenMark([-14.72,12.9,.95]),fov:58,finishOn:{start:57.1,end:58.81,eye:filmKitchenMark([-16.68,11.65,2.2]),target:filmKitchenMark([-14.68,13.06,1.08])},foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
-  {start:61,end:66,eye:[20.75,2.15,2.39],endEye:[20.4,4,2.32],target:[22.84,5.80,1.03],endTarget:[23.1,5.93,1.06],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
+  {start:61,end:66,eye:[22.24,2.88,2.31],endEye:[21.02,4.07,2.25],target:[23.03,5.90,1.04],endTarget:[22.28,6.07,1.11],fov:64,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.
   {start:66,end:70,eye:[12,11.3,2.65],endEye:[12.1,11.3,2.5],target:[7.55,12.4,1.18],endTarget:[8.45,12.55,1.18],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},
   // Show what little is left in the tub before the spoken report.

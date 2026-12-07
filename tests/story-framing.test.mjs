@@ -697,3 +697,17 @@ test('the market question holds both faces in a close two-shot above Thai captio
     }
   }
 });
+
+test('the ward camera separates Pim from the helper while the bed is being readied',()=>{
+  for(let i=0;i<20;i++){
+    const t=61.05+i*.08,frame=api.filmFrameAt(t);
+    assert.equal(frame.shot.number,10);
+    const heads=['medic','ward-orderly'].map(id=>landmarks(frame,frame.actors.find(x=>x.id===id))
+      .find(x=>x.name==='head').p);
+    for(const ar of [16/9,1,9/16]){
+      const pair=heads.map(p=>project(p,frame.camera,ar));
+      for(const p of pair)assert.ok(p.depth>.12&&p.x>.12&&p.x<.88&&p.y>.12&&p.y<.70);
+      assert.ok(pair[0].x-pair[1].x>.056,'Pim’s face has its own screen space at '+t+' for '+ar);
+    }
+  }
+});
