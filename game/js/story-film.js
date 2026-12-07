@@ -565,7 +565,7 @@ const FILM_SHOTS = [
     insert:{start:71.45,end:73.9,eye:[-5.35,-84.35,2.22],target:[-3.77,-86.78,.67],fov:44},label:'ก้นถังเสบียงในค่ายเหนือ'},
   {start:77,end:83,eye:[3.2,-89,2.9],target:[-.8,-83.5,1.2],fov:49,label:'ทหารนำข่าวเสบียงไปบอกแม่ทัพ'},
   {start:83,end:89,eye:[-1.22,-86.75,2.7],endEye:[-1,-86.36,2.49],target:[.08,-83.2,1.05],fov:45,label:'แม่ทัพคราม · เหตุผลของการบุก'},
-  {start:89,end:96,eye:[-15.8,-2.1,2.26],endEye:[-15.33,-2.65,2.15],target:[-13.62,-5.49,1.16],fov:47,label:'ขนมปังสองชิ้นที่ยังเก็บไว้'},
+  {start:89,end:96,eye:[-11.05,-6.98,2.03],endEye:[-11.54,-7.55,2.17],target:[-13.42,-5.62,1.10],endTarget:[-13.64,-5.48,1.10],fov:49,label:'ขนมปังสองชิ้นที่ยังเก็บไว้'},
   {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,insert:FILM_EARLY_WINCH_INSERT,
     finishOn:{start:96.7,end:98.85,eye:[3,-17,5.5],target:[0,-27,1]},label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
   {start:109,end:120,follow:'scout',offset:[2.35,3.8,2.45],targetOffset:[0,-.45,1.29],fov:48,insert:FILM_EARLY_WINCH_INSERT,label:'รินพบเกวียนคันสุดท้าย'},
