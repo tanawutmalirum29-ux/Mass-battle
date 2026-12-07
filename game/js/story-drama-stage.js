@@ -1355,6 +1355,15 @@ function drawDramaArchiveNoticeProps(mesh,frame){
           mesh.box(x+.091,y+.060-i*.037,z+.047,.055,.007,.003,'#b3a68d');
         }
       }
+    }else if(p.id==='drama-twin-tag'){
+      const [x,y,z]=p.point;
+      mesh.box(x,y,z,.269,.113,.022,p.ochre?'#a98b69':'#668383');
+      mesh.box(x,y,z+.022,.22,.075,.005,'#ded2ae');
+      for(const dx of [-.051,.009,.062])mesh.box(x+dx,y,z+.027,.031,.006,.002,'#928775');
+    }else if(p.id==='drama-staff-note'){
+      const [x,y,z]=p.point;
+      mesh.box(x,y,z,.367,.025,.466,'#cfc5a4');
+      for(let i=0;i<6;i++)mesh.box(x-.02,y-.013,z+.073+i*.05,.20+(i%2)*.037,.005,.007,'#9a9d81');
     }else if(p.id==='drama-garden-ring'){
       const [x,y,z]=p.point;
       for(let k=0;k<10;k++){
@@ -1467,4 +1476,28 @@ function buildDramaRearGarden(mesh){
     b(x,6.73,2.46,.37,.34,.038,'#78817c');
   }
   buildDramaBangkokSkyline(mesh,57,true);
+}
+
+function buildDramaStaffLounge(mesh){
+  const b=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  b(0,2,-.14,10.24,10.53,.14,'#b5b8a9');
+  b(0,7.28,0,10.27,.20,3.42,'#bbc2b2');
+  b(-5.06,2,0,.16,10.53,3.38,'#aeb8a9');
+  b(5.06,2,0,.16,10.53,3.38,'#aeb8a9');
+  b(-1.32,7.154,.90,6.5,.052,2.0,'#a4b9b7');
+  for(const x of [-4.21,-2.49,-.77,.95,2.67])b(x,7.107,.88,.059,.046,2.04,'#879a91');
+  for(let i=0;i<7;i++){
+    const x=-4.02+i*.81,h=.31+(i%4)*.33;
+    b(x,7.093,.97,.50,.02,h,'#7f9b9f');
+    for(let j=0;j<h/.24;j++)b(x,7.078,1.06+j*.24,.32,.008,.043,'#a9bcaf');
+  }
+  b(-1.48,3.66,.98,1.25,.16,1.10,'#8b927b');
+  for(const x of [-2.05,-.91])b(x,3.66,.07,.078,.14,2.05,'#787c69');
+  b(3.62,4.54,0,1.43,.84,.94,'#a0987e');
+  b(3.62,4.54,.94,1.51,.91,.066,'#b8b5a2');
+  b(3.82,4.53,1.013,.61,.48,.455,'#a4a79a');
+  b(3.82,4.276,1.259,.38,.015,.103,'#788e83');
+  for(const x of [3.12,3.29,3.45])
+    mesh.cylinder([x,4.24,1.01],[x,4.24,1.175],.064,'#c4bba4',8,.082);
+  for(const y of [-1.6,1.15,4.27,6.64])b(0,y,3.296,8.51,.12,.071,'#d4d6c4');
 }

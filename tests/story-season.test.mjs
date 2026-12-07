@@ -615,3 +615,24 @@ test('Still Alive episode ten puts responsibility on the people rather than reen
   assert.match(out.lines[4].text,/เราสองคนทำร้ายพี่/);
   assert.doesNotMatch(out.lines[4].text,/ถ่วงน้ำ/);
 });
+
+test('Still Alive episode eleven uses two separate names and keeps responsibility in the dialogue',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[10]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const starts=s.scenes.map(scene=>scene.start);
+    const stages=starts.map(t=>f.sample(t+.2).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const sample=lines.map(line=>{const fr=f.sample(line.start+.17);return [fr.subtitle.text,fr.actors.find(a=>a.speaking)?.id,fr.camera.eye.every(Number.isFinite)];});
+    const props=f.sample(starts.at(-1)+5).props.map(x=>[x.name,x.point[2]]);
+    const staff=f.sample(starts[3]+3).actors.filter(x=>x.id.startsWith('lounge-staff')).length;
+    const handoff=f.sample(starts[1]+4).props[0].name;
+    return {stages,lines,sample,props,staff,handoff,last:f.sample(s.duration-.001).shot.number};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-office-hall','drama-family-house','drama-staff-lounge','drama-inheritance-office']);
+  assert.equal(r.last,5);assert.equal(r.lines.length,10);assert.equal(r.staff,2);assert.equal(r.handoff,'หนังสือขอถอนตัว');
+  assert.deepEqual(Array.from(r.props,q=>q[0]),['ป้ายชื่อลดา','ป้ายชื่อมาลา']);
+  assert.ok(r.props.every(x=>x[1]<.95),'both name tags rest on the table');
+  assert.match(r.lines[3].text,/ไม่ได้ลบมัน/);
+  assert.deepEqual(Array.from(r.sample,q=>q[1]),['registrar','board-chair','teera','lada','napha','mala','ploen','lada','board-secretary','mala']);
+  for(let i=0;i<r.lines.length;i++){assert.equal(r.sample[i][0],r.lines[i].text);assert.ok(r.sample[i][2]);}
+});
