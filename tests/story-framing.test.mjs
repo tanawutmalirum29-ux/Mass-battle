@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const context=vm.createContext({});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
-const api=vm.runInContext('({filmFrameAt,FILM_CAMP_RATION,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
+const api=vm.runInContext('({filmFrameAt,FILM_CAMP_POT,FILM_CAMP_RATION,FILM_WINCH,FILM_BOWL_HOME,FILM_BOWL_CHIP,storyActorPose,storyStageLookAt,storyStagePerspective,storyStageMultiply,drawStoryTreeCrown,STORY_NEAR_TREES})',context);
 const times=[...new Set([...Array.from({length:70},(_,i)=>238+i*.2),245.5,248.5,251.99])].sort((a,b)=>a-b);
 const cast=['woundedEnemy','medic','queen'];
 
@@ -328,4 +328,39 @@ test('the ration insert shows the tub and its bottom before the report, with the
   assert.equal(report.subtitle?.speaker,'woundedEnemy');
   assert.equal(report.subtitle?.start,74);
   assert.equal(api.filmFrameAt(77).shot.number,13);
+});
+
+test('the camp conversation keeps the listeners and the rice pour clear of the foreground helmet',()=>{
+  const speakers=['enemyCommander','woundedEnemy','north-1'];
+  assert.equal(api.filmFrameAt(82.999).shot.number,13);
+  assert.equal(api.filmFrameAt(89).shot.number,15);
+  for(const time of [...Array.from({length:120},(_,i)=>83+i/20),85.85,86.55,88.999]){
+    const frame=api.filmFrameAt(time);
+    assert.equal(frame.shot.number,14);
+    const cast=speakers.map(id=>frame.actors.find(a=>a.id===id));
+    const extra=frame.actors.find(a=>a.id==='north-0');
+    const points=cast.map(a=>[a.id,landmarks(frame,a).find(mark=>mark.name==='head').p]);
+    const pouring=time>=85.85&&time<=86.55;
+    if(pouring)points.push(['pot',api.FILM_CAMP_POT],...['officer-ration','officer-grain']
+      .map(id=>[id,frame.props.find(prop=>prop.id===id).point]));
+    for(const aspect of [16/9,9/16]){
+      for(const [name,point] of points){
+        const mark=project(point,frame.camera,aspect);
+        assert.ok(mark.depth>.12&&mark.x>.10&&mark.x<.88&&mark.y>.075&&mark.y<.74,
+          `${name} at ${time} stays clear of the crop and subtitle: ${mark.x}, ${mark.y}`);
+        for(const actor of [...cast,extra].filter(a=>a.id!==name)){
+          // The owner can touch the cup; animated fingers are part of the pour.
+          const owner=actor.id==='enemyCommander'&&name==='officer-ration';
+          if(!owner)assert.equal(rayHitsActor(frame.camera.eye,point,actor),false,`${actor.id} obscures ${name} at ${time}`);
+        }
+      }
+      const helmet=landmarks(frame,extra).find(mark=>mark.name==='head').p;
+      const edge=project([helmet[0]+.38,helmet[1],helmet[2]],frame.camera,aspect);
+      assert.ok(edge.depth<=.12||edge.x<-.04,'keep the nearest helmet out of both crops');
+    }
+  }
+  const cue=api.filmFrameAt(86).subtitle;
+  assert.equal(cue.speaker,'enemyCommander');
+  assert.equal(cue.start,82);
+  assert.equal(cue.end,88);
 });
