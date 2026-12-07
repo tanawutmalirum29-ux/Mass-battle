@@ -466,6 +466,23 @@ test('software rendering preserves the film and subtitles without WebGL',{timeou
   assert.equal(result.fallback,true);assert.equal(result.scene,5);assert.ok(result.painted);assert.match(result.dialogue,/ผลัก|ลูก|ล้อ/);
 });
 
+test('the bowl foot stays in front of the pottery shelf in the Canvas close-up',{timeout:35000},async t=>{
+  const page=await open(t,{noGL:true,viewport:{width:360,height:640}});
+  const result=await page.evaluate(()=>{
+    seekStoryFilm(284.2);
+    const output=document.createElement('canvas');output.width=360;output.height=640;
+    const g=output.getContext('2d');
+    drawStorySoftware(g,storyPlayer.frame,360,640);
+    const glazes=[[135,365],[135,370],[145,367]].map(([x,y])=>Array.from(g.getImageData(x,y,1,1).data));
+    const wood=Array.from(g.getImageData(135,381,1,1).data);
+    return {shot:storyPlayer.frame.shot.number,text:storyPlayer.frame.subtitle?.text,glazes,wood};
+  });
+  assert.equal(result.shot,31);
+  assert.match(result.text,/พ่อยังไม่ได้กิน/);
+  for(const [r,g,b] of result.glazes)assert.ok(b>r+22&&g>r+22,'the turquoise bowl foot must not be painted over by brown wood');
+  assert.ok(result.wood[0]>result.wood[2]+35,'the shelf still shows directly beneath the bowl');
+});
+
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
   const page=await open(t);
   await page.evaluate(()=>{window.previousCanvas=canvas; seekStoryFilm(55);});

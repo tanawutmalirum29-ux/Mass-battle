@@ -1565,7 +1565,7 @@ function storyDramaSetBuilder(id){
 // For the Canvas fallback, paint depth-sorted
 // filled polygons in one buffer, then upload once. Keep 2x coverage samples
 // so the final downsample preserves small edges without changing geometry.
-function storySoftwareRasterLayer(cache,target,w,h,triangles) {
+function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
   const ratio=2,W=w*ratio,H=h*ratio;
   if(!cache.raster||cache.raster.width!==W||cache.raster.height!==H){
     const layer=document.createElement('canvas');layer.width=W;layer.height=H;
@@ -1576,21 +1576,53 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles) {
       little:new Uint8Array(new Uint32Array([0x01020304]).buffer)[0]===4};
   }
   const r=cache.raster,words=r.words;words.fill(0);
+  const x0=focus?Math.max(0,Math.floor(focus[0]*ratio)):0,y0=focus?Math.max(0,Math.floor(focus[1]*ratio)):0,
+    x1=focus?Math.min(W,Math.ceil(focus[2]*ratio)):0,y1=focus?Math.min(H,Math.ceil(focus[3]*ratio)):0;
+  const localW=Math.max(0,x1-x0),localH=Math.max(0,y1-y0),size=localW*localH;
+  if(size&&(!r.localDepth||r.localDepth.length<size))r.localDepth=new Float32Array(size);
+  const local=size?r.localDepth:null;if(local)local.fill(0,0,size);
   for(const item of triangles){
     const v=item.points,n=v.length,[red,green,blue]=item.colour;
     const rgba=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
     let minY=Infinity,maxY=-Infinity;
     for(let i=1;i<n;i+=2){const y=v[i]*ratio;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+    if(!local||!item.inverse||item.ground){
+      for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
+        const y=(j+.5)/ratio;
+        let minX=Infinity,maxX=-Infinity;
+        for(let k=0;k<n;k+=2){
+          const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
+          if((y1>y)===(y2>y))continue;
+          const x=(x1+(x2-x1)*(y-y1)/(y2-y1))*ratio;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+        }
+        const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5));
+        if(left<right)words.fill(rgba,j*W+left,j*W+right);
+      }
+      continue;
+    }
     for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
       const y=(j+.5)/ratio;
-      let minX=Infinity,maxX=-Infinity;
+      let minX=Infinity,maxX=-Infinity,leftDepth=0,rightDepth=0;
+      const measuring=local&&item.inverse&&!item.ground&&j>=y0&&j<y1;
       for(let k=0;k<n;k+=2){
         const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
         if((y1>y)===(y2>y))continue;
-        const x=(x1+(x2-x1)*(y-y1)/(y2-y1))*ratio;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+        const t=(y-y1)/(y2-y1),x=(x1+(x2-x1)*t)*ratio;
+        if(measuring){
+          const inverse=item.inverse[k/2]*(1-t)+item.inverse[q/2]*t;
+          if(x<minX){minX=x;leftDepth=inverse;}
+          if(x>maxX){maxX=x;rightDepth=inverse;}
+        }else{minX=Math.min(minX,x);maxX=Math.max(maxX,x);}
       }
       const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5));
-      if(left<right)words.fill(rgba,j*W+left,j*W+right);
+      if(left>=right)continue;
+      if(!measuring||right<=x0||left>=x1){words.fill(rgba,j*W+left,j*W+right);continue;}
+      const from=Math.max(left,x0),to=Math.min(right,x1),base=j*W;
+      if(left<from)words.fill(rgba,base+left,base+from);
+      if(to<right)words.fill(rgba,base+to,base+right);
+      const step=(rightDepth-leftDepth)/(maxX-minX);
+      let z=leftDepth+(from+.5-minX)*step,at=(j-y0)*localW+from-x0;
+      for(let x=from;x<to;x++,at++,z+=step)if(z>=local[at]){local[at]=z;words[base+x]=rgba;}
     }
   }
   r.g.putImageData(r.pixels,0,0);
@@ -1660,6 +1692,24 @@ function drawStorySoftware(ctx,frame,width,height) {
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
   const near=storyStageNear(frame.camera);
+  // The low pottery close-up exposes the one place where long, overlapping
+  // shelf triangles swallow the prop. Depth-check just this small patch.
+  let focus=null;
+  if(!drama&&!frame.portrait&&frame.shot?.number===31) {
+    const prop=(frame.props||[]).find(x=>x.id==='saved-bowl');
+    if(prop){
+      const corners=[];
+      for(const x of [prop.point[0]-.30,prop.point[0]+.30])for(const y of [prop.point[1]-.30,prop.point[1]+.30])for(const z of [prop.point[2]-.05,prop.point[2]+.28]){
+        const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],
+          d=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
+        if(d>near)corners.push([(vx/(d*halfW)*.5+.5)*w,(.5-vy/(d*halfH)*.5)*h]);
+      }
+      if(corners.length===8) {
+        const xx=corners.map(p=>p[0]),yy=corners.map(p=>p[1]);
+        focus=[Math.min(...xx),Math.min(...yy),Math.max(...xx),Math.max(...yy)];
+      }
+    }
+  }
   const clipPlanes=[p=>p[2]-near,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
     p=>p[1]+p[2]*halfH,p=>-p[1]+p[2]*halfH];
   const clipPolygon=polygon=>{
@@ -1710,13 +1760,22 @@ function drawStorySoftware(ctx,frame,width,height) {
       // Broad terrain triangles must be painted before the buildings they
       // support; average-depth sorting alone incorrectly covers near houses.
       const ground=maxZ<=.075&&maxZ-minZ<1.4;
-      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour});
+      let inverse=null;
+      if(focus&&!ground){
+        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+        for(let i=0;i<points.length;i+=2){
+          x0=Math.min(x0,points[i]);x1=Math.max(x1,points[i]);
+          y0=Math.min(y0,points[i+1]);y1=Math.max(y1,points[i+1]);
+        }
+        if(x0<focus[2]&&x1>focus[0]&&y0<focus[3]&&y1>focus[1])inverse=clipped.map(p=>1/p[2]);
+      }
+      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour,inverse});
     }
   };
   if(!frame.portrait)add(drama?cache.drama.get(frame.setId):cache.world);
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
-  if(!storySoftwareRasterLayer(cache,g,w,h,triangles))for(const t of triangles){
+  if(!storySoftwareRasterLayer(cache,g,w,h,triangles,focus))for(const t of triangles){
     g.beginPath();g.moveTo(t.points[0],t.points[1]);
     for(let i=2;i<t.points.length;i+=2)g.lineTo(t.points[i],t.points[i+1]);
     g.closePath();g.fillStyle='rgb('+t.colour.join(',')+')';g.fill();
