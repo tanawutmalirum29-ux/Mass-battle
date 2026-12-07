@@ -287,6 +287,8 @@ function buildDramaTempleRoad(mesh) {
       mesh.ellipsoid(x+side*.62,y+.21,z-.23,.71,.94,.78,'#657652',6);
     }
   }
+  buildDramaBangkokSkyline(mesh,-103,false);
+  buildDramaBangkokStreet(mesh);
   buildDramaRoadPickup(mesh,3.58,-8.16,-.10);
   // Rounded dark saloon for Teera, contrasted against the pickup bed.
   const x=-3.92,y=-7.76;
@@ -408,5 +410,267 @@ function drawDramaOfficeProps(mesh,frame){
         mesh.box(x-.016,y-.009,z-.035,.034,.022,.06,'#423c40',.33);
       }
     }
+  }
+}
+
+function buildDramaRiverBank(mesh){
+  const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
+  const oval=(x,y,z,rx,ry,rz,c,n=6)=>mesh.ellipsoid(x,y,z,rx,ry,rz,c,n);
+  const rod=(a,b,r,c)=>mesh.cylinder(a,b,r,c,6);
+  const reeds=['#526357','#4f6b5d','#586f66'];
+  // Cast stays on dry ground at y >= 1. The near bank descends in two
+  // continuous bands; the far bank is only a silhouette with trees.
+  flat(-110,-53.4,110,-1.86,-.44,'#3e676e');
+  flat(-55,1.12,56,32,-.018,'#686a5d');
+  mesh.quad([-55,-1.86,-.46],[56,-1.86,-.46],[56,-.90,-.10],[-55,-.90,-.10],'#575e54');
+  mesh.quad([-55,-.90,-.10],[56,-.90,-.10],[56,1.12,-.018],[-55,1.12,-.018],'#62645a');
+  buildDramaBangkokWaterfront(mesh);
+  for(let i=0;i<20;i++){
+    const x=-20+i*2.16+Math.sin(i*2.4)*.62,y=-54.75-(i%4)*.8-Math.sin(i*2.1)*.75;
+    rod([x,y,-.31],[x+.13,y,1.84+(i%5)*.30],.135,'#53605a');
+    const h=2.12+(i%5)*.30;
+    oval(x,y,h,1.32,1.19,1.27,i%2?'#435e5b':'#50645d',6);
+    if(i%3!==1)oval(x+.47,y+.09,h-.30,.88,.84,.92,'#485f5b',5);
+  }
+  for(let i=0;i<23;i++){
+    const x=-13+i*1.16,y=-1.2+(i%4)*.39;
+    if(Math.abs(x)<1.85)continue;
+    for(let j=0;j<4;j++){
+      const u=x+(j-1.5)*.075,v=y+.08*Math.sin(i+j),z=.29+((i+j)%5)*.11;
+      rod([u,v,-.11],[u+(j-1.5)*.086,v+.045,z],.016,reeds[j%3]);
+    }
+    oval(x+.19,y+.18,-.03,.29,.24,.16,'#626a6b',5);
+  }
+  // A raised dry patch is tall enough for the seated pose, not an obstacle
+  // between cast and camera. Low quiet framing leaves the river in the distance.
+  const seated=[[-.77,1.36],[-.34,1.31],[-.14,1.46],[-.145,1.81],[-.37,1.94],[-.78,1.85],[-.89,1.60]];
+  for(let i=0;i<seated.length;i++){
+    const a=seated[i],b=seated[(i+1)%seated.length],top=.472;
+    mesh.quad([...a,top],[...b,top],[b[0]+.04,b[1]-.038,-.025],[a[0]+.04,a[1]-.038,-.025],i%2?'#606a62':'#687269');
+    mesh.tri([-.44,1.63,.474],[...a,top],[...b,top],'#7b8274');
+  }
+  for(const [x,y,w] of [[-2.5,1.7,.44],[2.77,2.84,.39],[2.53,.9,.23],[-3.16,.30,.32],[-1.82,.92,.28]]){
+    oval(x,y,-.015,w,w*.71,w*.45,'#777a71',6);
+  }
+}
+function drawDramaRiverSurface(mesh,frame){
+  const t=frame.time||0;
+  drawDramaBangkokTransit(mesh,t);
+  for(let i=0;i<29;i++){
+    const x=-29.4+i*2.15+.17*Math.sin(t*.84+i),y=-3.15-((i*7)%17)*2.65;
+    const wide=.24+((i*3)%6)*.12,z=-.436+i*.0001;
+    const left=[x-wide,y,z],right=[x+wide,y,z],tip=[x,y+.026+i%3*.013,z];
+    mesh.tri(left,right,tip,i%4===1?'#6a9092':'#537b81');
+  }
+}
+
+// Fictional Bangkok waterfront, not a reconstruction of a specific address.
+// New residential towers sit behind low narrow shops, trees and a public pier.
+function buildDramaBangkokSkyline(mesh,baseY=-92,night=true){
+  const buildings=[
+    [-86,-12,11,24],[-72,1,8,16],[-63,-9,10,32],[-51,7,7,23],[-40,-6,13,36],[-28,3,8,25],
+    [-19,-11,11,39],[-4,6,10,27],[7,-12,13,41],[20,3,9,29],[30,-5,10,34],[42,-9,11,24],
+    [56,6,8,32],[66,2,9,20],[79,-9,14,37],[91,-5,9,29]
+  ];
+  const fills=night?['#506b77','#4e6575','#547380','#526779','#66787b']:['#8299a0','#889eaa','#92a8b2','#87969f','#a1a8a4'];
+  const lamp=night?['#9f9b7c','#c3ae78','#78909a','#607b8b']:['#9ca9a8','#b8c3bd','#94afbc','#82a3af'];
+  for(const [i,[x,j,w,h]] of buildings.entries()){
+    const y=baseY+j,d=5+(i%3)*1.55;
+    const pastel=fills[i%fills.length];
+    mesh.box(x,y,-.03,w,d,h,pastel);
+    if(i%3===0)mesh.box(x-w*.10,y,h,w*.61,d*.72,h*.12,pastel);
+    if(i%4===2)mesh.box(x+w*.10,y,h,.32,.31,3.3,'#75888c');
+    for(let floor=1;floor<h/3.2;floor++){
+      const z=floor*3.2;
+      for(let unit=0;unit<3;unit++){
+        const xx=x+(unit-1)*w*.296;
+        const tint=lamp[(i*3+floor*7+unit*5)%4];
+        // Some rooms remain dark; varied floor strips are never over the facade face.
+        const strip=(face)=>mesh.quad([xx-w*.10,face,z],[xx+w*.10,face,z],
+          [xx+w*.10,face,z+1.08],[xx-w*.10,face,z+1.08],tint);
+        strip(y+d/2+.029);
+        if(night&&i%3===1)strip(y-d/2-.029);
+      }
+    }
+  }
+}
+function buildDramaBangkokWaterfront(mesh){
+  buildDramaBangkokSkyline(mesh,-86,true);
+  const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
+  flat(-105,-112,105,-53,-.34,'#54666a');
+  // Concrete embankment, service road, and an irregular row of lived-in shophouses.
+  mesh.box(0,-53.45,-.41,204,.78,1.17,'#6f7874');
+  flat(-102,-60.4,102,-55.1,.029,'#656e6e');
+  for(let i=0;i<25;i++){
+    const x=-84+i*6.9,y=-63.8+(i%3)*.58,h=4.8+(i%5)*.76,w=5.4-(i%4)*.37;
+    const c=['#8a8981','#9b9a83','#899f9d','#9e998e','#788d99'][i%5];
+    mesh.box(x,y,-.13,w,5.4,h,c);mesh.box(x,y+1.11,h,w,3.54,.58,c);
+    mesh.box(x,y+2.72,h-.22,w+.22,.14,.27,'#666f6b');
+    for(const dx of [-1.45,0,1.45]){
+      mesh.box(x+dx,y+2.74,.13,.92,.065,2.77,i%4===2?'#a49875':'#5f7373');
+      mesh.box(x+dx,y+2.744,3.53,.69,.065,1.06,i%3===0?'#bdab7d':'#6d818b');
+    }
+    if(i%2===0){
+      mesh.box(x,y+3.22,2.84,w+.20,.99,.17,['#7a524e','#63878a','#89917d'][i%3]);
+      mesh.box(x,y+3.738,3.00,w*.69,.048,.35,'#b7a487');
+    }
+    if(i%3===1){
+      mesh.cylinder([x+2.3,-54.98,.02],[x+2.3,-54.98,3.23],.053,'#8e9692',6);
+      mesh.box(x+2.3,-54.98,3.15,.43,.21,.11,'#c2b38a');
+    }
+  }
+  // Floating passenger landing and covered waiting space.
+  const px=5.4;
+  mesh.box(px,-51.40,-.27,6.2,2.65,.46,'#767b72');
+  mesh.box(px,-50.05,.09,6.36,.13,.17,'#65766f');
+  mesh.box(px,-51.2,2.06,5.73,2.38,.21,'#668888');
+  for(const x of [px-2.35,px+2.35])for(const y of [-52.12,-50.35])
+    mesh.box(x,y,.08,.13,.13,2.07,'#a0a69b');
+  mesh.box(px,-51.46,1.73,3.6,.105,.25,'#a09877');
+  for(const dx of [-2.16,-.88,.28,1.6])
+    mesh.box(px+dx,-51.65,.13,.52,.27,.60,'#586e70');
+}
+function drawDramaBangkokTransit(mesh,t){
+  const x=-8.4+2.82*t,y=-29.1+.089*Math.sin(t*.56),z=-.445;
+  const box=(a,b,low,w,d,h,c)=>mesh.box(x+a,y+b,z+low,w,d,h,c);
+  const at=(a,b,z0)=>[x+a,y+b,z+z0];
+  // Distant river bus; the moving hull and its glints read independently.
+  mesh.quad(at(-3.81,-.62,.28),at(3.02,-.65,.25),at(4.06,0,.46),at(-3.81,0,.28),'#91a29a');
+  mesh.quad(at(-3.81,.62,.28),at(-3.81,0,.28),at(4.06,0,.46),at(3.02,.65,.25),'#9aa49b');
+  box(-.36,0,.17,6.6,1.31,.23,'#647f82');
+  box(-.58,0,.39,5.12,1.18,.12,'#aab7ae');
+  box(-.6,0,1.16,5.25,1.36,.16,'#6f8990');
+  for(const u of [-2.93,-1.75,-.60,.64,1.82]){
+    for(const side of [-1,1]){
+      box(u,side*.53,.46,.043,.042,.75,'#a2b6b2');
+      if(u<1)box(u+.49,side*.517,.55,.37,.027,.31,'#b2a78f');
+    }
+  }
+  box(-.2,.42,1.32,.057,.052,.43,'#98a5a0');
+  box(.012,.42,1.61,.37,.063,.116,'#c28a60');
+  box(3.1,-.11,.43,.25,.23,.12,'#ccd4a9');
+  for(let k=0;k<7;k++){
+    const w=k*.32,a=-4.14-w;
+    mesh.tri(at(a+.44,-.38-w*.54,.019),at(a-.42,-.49-w*.55,.019),at(a-.30,-.38-w*.51,.016),'#7c9d9c');
+    mesh.tri(at(a+.44,.38+w*.54,.018),at(a-.30,.38+w*.51,.019),at(a-.42,.49+w*.55,.017),'#749797');
+  }
+  // Tiny walkers at the pier, lit shop awnings and traffic keep the far
+  // bank in motion without adding detailed cast rigs to a city background.
+  for(let i=0;i<7;i++){
+    const x=-27+i*8.1+((t*.32+i*.2)%1.75),y=-54.28-(i%2)*.31;
+    const col=['#afa592','#81948c','#a58670','#8f9c97'][i%4];
+    const step=.085*Math.sin(t*3.6+i);
+    for(const side of [-1,1])
+      mesh.box(x+side*.11,y+side*step,.04,.11,.15,.63,'#5b7071');
+    mesh.box(x,y,.64,.35,.24,.59,col);
+    mesh.ellipsoid(x,y,1.37,.103,.097,.14,'#a2947d',5);
+  }
+  for(let i=0;i<3;i++){
+    const u=-34+((t*(4.2-i*.6)+i*22)%67);
+    mesh.box(u,-57.9,.06,2.22,.82,.72,['#727f84','#8c8a82','#867c76'][i]);
+    mesh.box(u+.97,-57.47,.22,.14,.046,.12,'#b9b18d');
+  }
+}
+
+function buildDramaBangkokStreet(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
+  const face=(x,y,z,w,h,c)=>mesh.quad([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y,z+h],[x-w/2,y,z+h],c);
+  flat(-43,-22.4,43,-16.9,-.026,'#727b77');
+  flat(-3.78,-16.89,3.78,-12.40,-.025,'#878c83');
+  flat(-43,-24.0,43,-22.41,.019,'#b5aa93');
+  for(const x of [-25,-18,-11,11,18,25])box(x,-19.5,-.024,2.4,.14,.016,'#aaa69a');
+  for(const x of [-2.0,-1.3,-.65,0,.65,1.3,2.0])box(x,-21.49,-.022,.38,1.42,.015,'#bdb5a1');
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const x=side*(4.25+i*4.57),y=-27.1-(i%3)*.47,h=4.1+i%3*.94,w=3.95;
+      box(x,y,.02,w,5.2,h,['#bab9a9','#c1a596','#a8b5a7'][i%3]);
+      face(x,y+2.626,h-.18,w+.13,.28,'#778277');
+      face(x,y+2.627,.12,2.32,2.22,'#637473');
+      face(x,y+2.628,2.76,2.45,1.06,['#8b9f9d','#b5b4a2','#81939b'][i%3]);
+      box(x,y+3.00,2.46,w-.15,.92,.19,['#97725e','#a49a75','#658984'][i%3]);
+      box(x,y+3.44,2.29,w-.17,.055,.18,['#9d725c','#a99d73','#618680'][i%3]);
+      // Concrete steps, two shutters, planter and a wall air conditioner.
+      for(const dx of [-.76,.65])face(x+dx,y+2.671,.31,.67,1.68,'#a2b1a8');
+      box(x,y+2.82,.016,2.72,.43,.19,'#a1a397');
+      box(x-1.23,y+2.72,3.29,.54,.30,.34,'#d0c8b5');
+      box(x-1.51,y+3.18,.039,.34,.34,.36,'#9b8474');
+      if(!i)mesh.ellipsoid(x-1.51,y+3.17,.53,.28,.24,.29,'#788f70',5);
+    }
+    for(const x of [side*3.25,side*12]){
+      mesh.cylinder([x,-23.73,.01],[x,-23.73,4.18],.063,'#7a837b',6);
+      box(x,-23.45,4.17,.19,.67,.07,'#879087');
+      box(x,-23.14,4.12,.36,.21,.096,'#b5b6a0');
+    }
+  }
+  for(const y of [-23.71,-23.65])mesh.cylinder([-21,y,3.91],[21,y,3.91],.017,'#727e79',5);
+}
+function buildDramaEmergencyBay(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const rail=(a,b,r,c)=>mesh.cylinder(a,b,r,c,8);
+  const wall='#aabfba', band='#839f9d', rim='#d5d7c6', metal='#879ca1';
+  // Full acoustic room behind the patient, with no partition on camera side.
+  box(0,1.4,-.20,10.7,10.5,.201,'#8aabab');
+  box(0,6.5,.002,10.7,.20,3.7,wall);
+  box(-5.1,1.45,.002,.20,10.3,3.7,wall);
+  box(5.1,1.45,.002,.20,10.3,3.7,wall);
+  box(0,-3.6,.002,10.4,.20,3.7,wall);
+  box(0,1.45,3.60,10.4,10.5,.18,'#d2dfd8');
+  for(const x of [-3.48,3.42])box(x,6.36,.88,3.04,.067,.16,band);
+  for(const x of [-4.96,4.96])box(x,1.48,.88,.071,10.06,.17,band);
+  box(-2.52,6.37,.008,1.19,.12,2.18,'#778f8d');
+  box(-2.52,6.30,1.23,.64,.044,.61,'#a6baba');
+  box(-2.97,6.299,.96,.066,.060,.21,metal);
+  box(2.32,6.34,1.82,2.38,.12,1.33,rim);
+  box(2.32,6.269,1.90,2.20,.035,1.15,'#a6bcc3');
+  for(const [x,w,h] of [[1.47,.26,.47],[1.75,.31,.67],[2.15,.43,.86],[2.55,.29,.57],[2.85,.22,.74],[3.18,.26,.49]]){
+    box(x,6.245,1.931,w,.011,h,'#77979c');
+    for(let i=0;i<Math.floor(h/.16);i++)box(x,6.237,2.04+i*.148,w*.47,.006,.026,'#b0b6a6');
+  }
+  box(2.31,6.219,1.89,.048,.037,1.19,metal);
+  box(2.32,6.23,2.42,2.26,.036,.045,metal);
+  for(const x of [-2.65,2.63])box(x,1.21,3.53,.54,2.95,.07,'#e0e5d9');
+  for(const x of [-3.61,-2.98]){
+    box(x,4.81,.38,.50,.54,.095,'#738f8e');
+    box(x,5.05,.49,.50,.092,.43,'#829d9a');
+    for(const dx of [-.19,.19])for(const dy of [-.20,.20])box(x+dx,4.81+dy,.008,.048,.058,.39,metal);
+  }
+  // Bed frame, mattress, pillow and folded blanket away from the sitting mark.
+  const x=.31,y=1.65;
+  box(x,y,.265,1.19,2.04,.082,metal);
+  box(x,y,.36,1.14,2.03,.199,'#d9ded1');
+  box(x,y,.558,1.14,2.03,.026,rim);
+  box(x,2.39,.585,.91,.38,.111,'#e3e7dc');
+  box(x,2.73,.23,1.21,.072,.62,metal);
+  box(x,2.77,.49,1.18,.038,.34,'#c0d0cd');
+  box(x,.57,.20,1.18,.07,.32,metal);
+  box(x,.92,.584,1.07,.53,.058,'#84a4a9');
+  for(let i=0;i<4;i++)box(x,.69+.113*i,.644,1.04,.018,.007,'#a9babc');
+  for(const a of [-.48,.48])for(const b of [-.73,.73]){
+    box(x+a,y+b,.05,.074,.087,.26,metal);
+    rail([x+a-.05,y+b,.063],[x+a+.056,y+b,.063],.064,'#5a777b');
+  }
+  box(-.86,2.35,.012,.51,.53,.69,'#7d9e9d');
+  box(-.86,2.35,.702,.54,.54,.045,'#cad5d2');
+  box(-.86,2.059,.52,.243,.031,.031,metal);
+  rail([-1.62,2.66,.01],[-1.62,2.66,1.81],.022,metal);
+  rail([-1.84,2.65,1.78],[-1.40,2.65,1.78],.022,metal);
+  for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5])
+    rail([-1.62,2.66,.122],[-1.62+.27*Math.cos(angle),2.66+.27*Math.sin(angle),.066],.025,metal);
+  // Curtain runs in a rail behind the cast, never across the camera.
+  rail([-2.30,3.76,2.70],[2.71,3.76,2.70],.048,metal);
+  for(const p of [-2.25,.24,2.65])rail([p,3.76,2.70],[p,3.76,3.64],.024,metal);
+}
+function drawDramaEmergencyCurtain(mesh,frame){
+  const e=frame.props?.find(x=>x.id==='privacy-curtain');
+  if(!e)return;
+  const width=.44+e.open*3.86,left=-2.26;
+  for(let i=0;i<24;i++){
+    const x=left+width*i/24,u=left+width*(i+1)/24,y=3.76+(i%2?.045:-.036),v=3.76+(i%2?-.036:.045);
+    mesh.quad([x,y,.48],[u,v,.48],[u,v,2.65],[x,y,2.65],i%2?'#699999':'#7faaaa');
+    mesh.quad([x,y,.46],[u,v,.46],[u,v,.535],[x,y,.535],'#608e90');
+  }
+  for(const t of [0,.25,.50,.75,1]){
+    const x=left+width*t;mesh.cylinder([x,3.76,2.64],[x,3.76,2.72],.018,'#95a9a9',5);
   }
 }

@@ -811,10 +811,14 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       const other=storyPlayer.film.shots[4].start+.1;
       seekStoryFilm(other);
       const finale={board:!!storyPlayer.frame.board,set:storyPlayer.frame.setId};
-      selectWorkspace('still-alive-ep02');seekStoryFilm(1);
+      selectWorkspace('still-alive-ep02');seekStoryFilm(8);
+      const river={board:!!storyPlayer.frame.board,set:storyPlayer.frame.setId};
+      seekStoryFilm(storyPlayer.film.shots[1].start+.1);
+      const bay={board:!!storyPlayer.frame.board,set:storyPlayer.frame.setId};
+      seekStoryFilm(storyPlayer.film.shots[2].start+.1);
       const tail={board:!!storyPlayer.frame.board,shot:storyPlayer.frame.shot.number};
       selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
-      return {first,tail,finale,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
+      return {first,tail,river,bay,finale,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
     });
     assert.equal(report.first.shot,1);assert.equal(report.first.set,'drama-funeral');
     assert.equal(report.first.board,false);assert.ok(report.first.pixel>70);assert.equal(report.first.mode,noGL);
@@ -829,7 +833,9 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       {shot:4,board:false,set:'drama-temple-road',voice:'ลุงเสริม',talkers:['ลุงเสริม']}
     ]);
     assert.deepEqual(report.finale,{board:false,set:'drama-office'});
-    assert.deepEqual(report.tail,{board:true,shot:1});assert.ok(report.city>10);
+    assert.deepEqual(report.river,{board:false,set:'drama-river-bank'});
+    assert.deepEqual(report.bay,{board:false,set:'drama-emergency'});
+    assert.deepEqual(report.tail,{board:true,shot:3});assert.ok(report.city>10);
     await page.close();
   }
 });

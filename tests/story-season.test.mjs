@@ -126,7 +126,7 @@ test('the first three Still Alive shots share a separate Thai pavilion and timed
   })()`,context);
   const {source,story,film,mesh,second}=x;
   assert.equal(story.illustratedShots,5);
-  assert.equal(second.illustratedShots,undefined);
+  assert.equal(second.illustratedShots,2);
   assert.equal(source.duration,story.duration);assert.equal(source.scenes,story.scenes);
   assert.equal(mesh.data.length%27,0);
   assert.ok(mesh.data.every(Number.isFinite));
@@ -263,4 +263,67 @@ test('the office hands visibly land the ribbon and folder before the two exact i
   })()`,context);
   assert.ok(result.correct&&result.rested&&result.successive&&result.noCollision&&result.finite,JSON.stringify(result));
   assert.ok(result.maxReach<.025,'desk hand contact error '+result.maxReach);
+});
+
+test('the flashback cuts from empty water to dry ground and retains authentic Thai speaker marks',()=>{
+  const data=vm.runInContext(`(()=>{
+    const source=DRAMA_PREVIEW_EPISODES[1],story=dramaFuneralEpisode(source);
+    const film=new CinematicStory(story,story.scenes,dramaFuneralFrame),s=story.scenes[0],rows=[];
+    const mesh=new StoryMesh();buildDramaRiverBank(mesh);
+    for(let t=0;t<s.end;t+=.12){
+      const f=film.sample(t);const actor=f.actors.find(a=>a.speaking);
+      rows.push({title:f.openingTitle,ground:f.actors.every(a=>a.y>1.12&&a.z>=0),
+        visible:f.actors.filter(a=>a.visible).length,closed:t<1.47,
+        voice:actor?.name,subtitle:f.subtitle?.speaker,
+        dry:f.actors.every(a=>a.costume!=='hospital-gown'),set:f.setId});
+    }
+    return {rows,unchanged:source.scenes===story.scenes,after:film.sample(s.end).setId==='drama-emergency',
+      finite:mesh.data.every(Number.isFinite),tris:mesh.data.length/27};
+  })()`,context);
+  assert.ok(data.unchanged&&data.after&&data.finite&&data.tris<12000);
+  for(const f of data.rows){
+    assert.ok(f.ground&&f.dry);
+    assert.equal(f.set,'drama-river-bank');
+    assert.equal(f.visible,f.closed?0:2);
+    assert.equal(f.voice,f.subtitle);
+  }
+});
+
+test('Bangkok has a varied waterfront silhouette and a reusable day skyline, with repeatable city motion',()=>{
+  const sample=vm.runInContext(`(()=>{
+    const skyline=new StoryMesh();buildDramaBangkokSkyline(skyline);
+    const day=new StoryMesh();buildDramaBangkokSkyline(day,-61,false);
+    const river=new StoryMesh();buildDramaBangkokWaterfront(river);
+    const transit=t=>{const m=new StoryMesh();drawDramaBangkokTransit(m,t);return m.data;};
+    const at=transit(.5),next=transit(1.5),replay=transit(.5);
+    const highest=Math.max(...skyline.data.filter((_,i)=>i%9===2));
+    return {highest,staticTris:river.data.length/27,dayTris:day.data.length/27,motionTris:at.length/27,shift:next[0]-at[0],
+      seek:at.length===replay.length&&at.every((v,i)=>v===replay[i]),finite:[...at,...day.data].every(Number.isFinite)};
+  })()`,context);
+  assert.ok(sample.highest>=39&&sample.highest<50);
+  assert.ok(sample.staticTris<12000&&sample.dayTris<3000&&sample.motionTris<2500);
+  assert.ok(Math.abs(sample.shift-2.82)<.001&&sample.seek&&sample.finite);
+});
+
+test('Somjai clears the bed, draws the privacy curtain and stays distinct from Lada on the exact cues',()=>{
+  const out=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1]),scene=story.scenes[1],film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const range=[];
+    for(let t=scene.start;t<scene.end;t+=.08){
+      const f=film.sample(t),n=f.actors.find(a=>a.id==='somjai'),l=f.actors.find(a=>a.id==='lada'),c=f.props[0];
+      const m=new StoryMesh();drawDramaEmergencyCurtain(m,f);
+      range.push({t,set:f.setId,clear:n.x>1.17||n.y>3.22,open:c.open,dual:n.facialGeometry.width!==l.facialGeometry.width&&n.villager.hat!==l.villager.hat,
+        finite:m.data.every(Number.isFinite)&&c.point.every(Number.isFinite),subtitle:f.subtitle?.speaker,spoken:f.actors.find(a=>a.speaking)?.name});
+    }
+    const hand=film.sample(scene.start+5.95).actors.map(a=>a.contacts.find(Boolean));
+    return {range,handGap:Math.hypot(...hand[0].point.map((x,i)=>x-hand[1].point[i])),next:!!film.sample(scene.end).board};
+  })()`,context);
+  assert.ok(out.next&&out.handGap<.07);
+  assert.equal(out.range[0].open,0);
+  assert.equal(out.range.at(-1).open,1);
+  for(let i=0;i<out.range.length;i++){
+    const f=out.range[i];assert.ok(f.clear&&f.dual&&f.finite,JSON.stringify(f));
+    assert.equal(f.set,'drama-emergency');assert.equal(f.spoken,f.subtitle);
+    if(i)assert.ok(f.open+1e-9>=out.range[i-1].open);
+  }
 });
