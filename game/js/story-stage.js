@@ -1562,6 +1562,41 @@ function storyDramaSetBuilder(id){
   if(id==='drama-dressing-room')return buildDramaDressingRoom;
   return null;
 }
+// For the Canvas fallback, paint depth-sorted
+// filled polygons in one buffer, then upload once. Keep 2x coverage samples
+// so the final downsample preserves small edges without changing geometry.
+function storySoftwareRasterLayer(cache,target,w,h,triangles) {
+  const ratio=2,W=w*ratio,H=h*ratio;
+  if(!cache.raster||cache.raster.width!==W||cache.raster.height!==H){
+    const layer=document.createElement('canvas');layer.width=W;layer.height=H;
+    let g,pixels;
+    try{g=layer.getContext('2d');pixels=g?.createImageData(W,H);}catch{return false;}
+    if(!pixels)return false;
+    cache.raster={layer,g,width:W,height:H,pixels,words:new Uint32Array(pixels.data.buffer),
+      little:new Uint8Array(new Uint32Array([0x01020304]).buffer)[0]===4};
+  }
+  const r=cache.raster,words=r.words;words.fill(0);
+  for(const item of triangles){
+    const v=item.points,n=v.length,[red,green,blue]=item.colour;
+    const rgba=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
+    let minY=Infinity,maxY=-Infinity;
+    for(let i=1;i<n;i+=2){const y=v[i]*ratio;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+    for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
+      const y=(j+.5)/ratio;
+      let minX=Infinity,maxX=-Infinity;
+      for(let k=0;k<n;k+=2){
+        const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
+        if((y1>y)===(y2>y))continue;
+        const x=(x1+(x2-x1)*(y-y1)/(y2-y1))*ratio;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+      }
+      const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5));
+      if(left<right)words.fill(rgba,j*W+left,j*W+right);
+    }
+  }
+  r.g.putImageData(r.pixels,0,0);
+  target.save();target.imageSmoothingEnabled=true;target.imageSmoothingQuality='medium';target.drawImage(r.layer,0,0,w,h);target.restore();
+  return true;
+}
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
@@ -1675,17 +1710,16 @@ function drawStorySoftware(ctx,frame,width,height) {
       // Broad terrain triangles must be painted before the buildings they
       // support; average-depth sorting alone incorrectly covers near houses.
       const ground=maxZ<=.075&&maxZ-minZ<1.4;
-      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour:'rgb('+colour.join(',')+')'});
+      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour});
     }
   };
   if(!frame.portrait)add(drama?cache.drama.get(frame.setId):cache.world);
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
-  for(const t of triangles) {
+  if(!storySoftwareRasterLayer(cache,g,w,h,triangles))for(const t of triangles){
     g.beginPath();g.moveTo(t.points[0],t.points[1]);
     for(let i=2;i<t.points.length;i+=2)g.lineTo(t.points[i],t.points[i+1]);
-    g.closePath();
-    g.fillStyle=t.colour;g.fill();
+    g.closePath();g.fillStyle='rgb('+t.colour.join(',')+')';g.fill();
   }
   ctx.drawImage(cache.canvas,0,0,width,height);
   return true;

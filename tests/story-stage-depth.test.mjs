@@ -308,3 +308,29 @@ test('aerial opener reduces tiny cast geometry without dropping people or affect
     assert.ok(lighter.data.every(Number.isFinite));
   }
 });
+
+test('software raster preserves depth order, clips the screen and reuses an emptied transparent layer',()=>{
+  let uploads=0,buffer;
+  const target={save(){},restore(){},drawImage(){assert.ok(buffer);}};
+  const context2d={createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
+    putImageData(image){uploads++;buffer=image.data;}};
+  context.document={createElement(){return {getContext(){return context2d;}};}};
+  const temporary={};
+  const layer=geometry=>context.storySoftwareRasterLayer(temporary,target,5,4,geometry);
+  const colour=(x,y)=>Array.from(buffer.subarray((y*10+x)*4,(y*10+x)*4+4));
+  try{
+    assert.equal(layer([{points:[-3,1,4,1,4,8,-3,8],colour:[40,50,60]},
+      {points:[1,2,3,2,3,3.5,1,3.5],colour:[190,80,10]}]),true);
+    assert.deepEqual(colour(0,0),[0,0,0,0]);
+    assert.deepEqual(colour(0,3),[40,50,60,255]);
+    assert.deepEqual(colour(3,5),[190,80,10,255]);
+    assert.deepEqual(colour(8,6),[0,0,0,0]);
+    const reused=buffer;
+    assert.equal(layer([]),true);
+    assert.equal(buffer,reused);
+    assert.ok(buffer.every(v=>v===0));
+    assert.equal(uploads,2);
+    context.document={createElement(){return {getContext(){return null;}};}};
+    assert.equal(context.storySoftwareRasterLayer({},target,5,4,[]),false);
+  } finally{delete context.document;}
+});
