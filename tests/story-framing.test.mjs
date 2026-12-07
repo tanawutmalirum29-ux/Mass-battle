@@ -622,3 +622,35 @@ test('the fountain turn shows Mali in profile when pointing and reveals the pott
     }
   }
 });
+
+test('the bread shot keeps the baker and the reserved pair readable, then shows the courier handoff',()=>{
+  for(let tick=0;tick<70;tick++){
+    const time=89+tick/10,frame=api.filmFrameAt(time),camera=frame.camera;
+    const baker=frame.actors.find(a=>a.id==='town-2'),courier=frame.actors.find(a=>a.id==='town-5');
+    const head=actor=>landmarks(frame,actor).find(mark=>mark.name==='head').p;
+    const prop=id=>frame.props.find(item=>item.id===id).point;
+    assert.equal(frame.shot.number,15);
+    if(time<92.6){
+      const dx=camera.eye[0]-baker.x,dy=camera.eye[1]-baker.y;
+      const face=baker.heading+api.storyActorPose(baker,time).headYaw;
+      assert.ok((dx*Math.cos(face)+dy*Math.sin(face))/Math.hypot(dx,dy)>.53,'baker shows his face while setting aside the two pieces');
+      assert.ok(!frame.actors.some(a=>a.visible!==false&&a.id!==baker.id&&rayHitsActor(camera.eye,head(baker),a)));
+    }
+    for(const aspect of [16/9,1,9/16]){
+      const safe=(point,tag)=>{
+        const p=project(point,camera,aspect);
+        assert.ok(p.depth>.12&&p.x>.06&&p.x<.94&&p.y>.045&&p.y<.70,
+          `${tag} must stay above subtitles at ${time} for aspect ${aspect}`);
+        return p;
+      };
+      if(time<92.6)safe(head(baker),'baker');
+      const loaves=['reserved-first','reserved-second'].map(id=>safe(prop(id),id));
+      if(time>=92.4)assert.ok(Math.hypot(loaves[0].x-loaves[1].x,loaves[0].y-loaves[1].y)>.028,
+        'both reserved pieces read separately');
+      if(time>=93.8){
+        safe(head(courier),'courier');
+        safe(prop('courier-loaf'),'courier loaf');
+      }
+    }
+  }
+});
