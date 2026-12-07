@@ -165,7 +165,7 @@ test('Mala is the subject of the staged funeral, Lada survives and both conspira
   assert.match(funeral.moments[1].description,/ลดาในชุดคนไข้/);
   const middle=season.flatMap(e=>e.scenes.flatMap(s=>s.moments));
   const admissions=middle.map(m=>m.subtitle).filter(Boolean);
-  assert.match(admissions.find(c=>c.text.includes('ถ่วงน้ำ')).text,/เราร่วมกัน.*ถ่วงน้ำ.*งานศพของฉัน/);
+  assert.match(admissions.find(c=>c.text.includes('เราสองคนทำร้ายพี่')).text,/เราสองคน.*ทำร้าย.*งานศพของฉัน/);
   assert.ok(admissions.some(c=>c.speaker==='ลุงเสริม'&&c.text.includes('ชีพจร')));
   assert.ok(admissions.some(c=>c.speaker==='ผู้จัดการมรดก'&&c.text.includes('ลูกสาวคนโต')));
   assert.ok(admissions.some(c=>c.speaker==='ธีรวัฒน์'&&c.text.includes('ร่วมตัดสินใจตั้งแต่ก่อนจัดงานศพ')));
@@ -594,4 +594,24 @@ test('Still Alive episode nine keeps the witness record separate and returns bot
   assert.deepEqual(Array.from(r.photos),['รูปมาลา','รูปลดา']);assert.ok(r.gap>1.5);
   assert.deepEqual(Array.from(r.voice,q=>q.id),['registrar','mala','somjai','serm','teera','lada','mala','teera','napha','lada']);
   for(let i=0;i<r.lines.length;i++){assert.equal(r.voice[i].text,r.lines[i].text);assert.ok(r.voice[i].good);}
+});
+
+test('Still Alive episode ten puts responsibility on the people rather than reenacting the harm',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[9]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const shots=s.scenes.map(scene=>scene.start);
+    const stages=shots.map(t=>f.sample(t+.1).setId);
+    const talkers=lines.map(line=>f.sample(line.start+.19).actors.find(a=>a.speaking)?.id);
+    const gift=f.sample(2.4).props.find(p=>p.id==='dressing-keepsake');
+    const ring=f.sample(s.scenes[1].end-.05).props.find(p=>p.id==='drama-garden-ring');
+    const hall=f.sample(s.duration-.001);
+    return {stages,talkers,lines,gift:gift?.gift,ring:ring?.point[2],
+      gap:Math.hypot(hall.actors[0].x-hall.actors[1].x,hall.actors[0].y-hall.actors[1].y)};
+  })()`,context);
+  assert.deepEqual(Array.from(out.stages),['drama-dressing-room','drama-rear-garden','drama-perfume-archive','drama-office-hall']);
+  assert.deepEqual(Array.from(out.talkers),['mala','teera','teera','mala','mala','interviewer','mala','lada']);
+  assert.ok(out.gift&&Math.abs(out.ring-.851)<1e-9&&out.gap>1.6);
+  assert.match(out.lines[4].text,/เราสองคนทำร้ายพี่/);
+  assert.doesNotMatch(out.lines[4].text,/ถ่วงน้ำ/);
 });
