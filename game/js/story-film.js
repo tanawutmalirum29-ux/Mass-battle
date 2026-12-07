@@ -505,7 +505,9 @@ const FILM_SHOTS = [
   {start:61,end:66,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.
   {start:66,end:70,eye:[12,11.3,2.65],endEye:[12.1,11.3,2.5],target:[7.55,12.4,1.18],endTarget:[8.45,12.55,1.18],fov:53,label:'ประตูหอผู้ป่วย · เว้นทางให้คนเจ็บและขบวนอาหาร'},
-  {start:70,end:77,eye:[-5.5,-82.35,3.45],endEye:[-5.3,-82.5,3.15],target:[-3.2,-85.9,.82],fov:54,label:'ก้นถังเสบียงในค่ายเหนือ'},
+  // Show what little is left in the tub before the spoken report.
+  {start:70,end:77,eye:[-5.5,-82.35,3.45],endEye:[-5.3,-82.5,3.15],target:[-3.2,-85.9,.82],fov:54,
+    insert:{start:71.45,end:73.9,eye:[-5.35,-84.35,2.22],target:[-3.77,-86.78,.67],fov:44},label:'ก้นถังเสบียงในค่ายเหนือ'},
   {start:77,end:83,eye:[3.2,-89,2.9],target:[-.8,-83.5,1.2],fov:49,label:'ทหารนำข่าวเสบียงไปบอกแม่ทัพ'},
   {start:83,end:89,eye:[-2.5,-86.5,2.6],endEye:[-2,-86.3,2.27],target:[.08,-83.2,1.05],fov:49,label:'แม่ทัพคราม · เหตุผลของการบุก'},
   {start:89,end:96,eye:[-15.8,-2.1,2.26],endEye:[-15.33,-2.65,2.15],target:[-13.62,-5.49,1.16],fov:47,label:'ขนมปังสองชิ้นที่ยังเก็บไว้'},
