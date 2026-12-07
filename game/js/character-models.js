@@ -70,6 +70,25 @@ function makeFigureMesh(kind, detail=2) {
     } else loft([[z-rz,rx*.43,ry*.43,x,y],[z-rz*.24,rx,ry,x,y],
       [z+rz*.45,rx*.90,ry*.90,x,y],[z+rz,rx*.42,ry*.42,x,y]],material,count);
   }
+  // Low-profile articulated-looking digits sharing the existing hand/foot joint.
+  // Each section gives x, center y/z and the two cross-section radii.
+  function softDigit(rows,paint) {
+    const start=vertices.length;
+    const ring=([x,y,z,w,h])=>[[-.64,-1],[.64,-1],[1,-.25],[.73,.78],
+      [-.73,.78],[-1,-.25]].map(([a,b])=>[x,y+a*w,z+b*h]);
+    let prev=ring(rows[0]);
+    face([...prev].reverse(),paint);
+    for(const row of rows.slice(1)) {
+      const next=ring(row);
+      for(let i=0;i<next.length;i++){
+        const n=(i+1)%next.length;
+        face([prev[i],prev[n],next[n],next[i]],paint);
+      }
+      prev=next;
+    }
+    face(prev,paint);
+    softenPlanes(start,.47);
+  }
   function rod(a,b,r,material,tip=r,count=compact?4:6) {
     const basis=figureSegment(a,b);
     const rings=[r,tip].map((radius,end)=>Array.from({length:count},(_,i)=>{
@@ -213,12 +232,16 @@ function makeFigureMesh(kind, detail=2) {
     }
     joint++;
     if(zombie) {
-      loft([[-.18,.32,.195,.107,0,m.oliveShade],[-.147,.35,.209,.115,0,m.oliveShade],
-        [-.095,.355,.217,.119],[-.044,.32,.222,.122],[.018,.273,.209,.09],
-        [.073,.210,.178,.045],[.155,.159,.141,-.018]],flesh,compact?8:10);
-      if(!compact)for(let i=0;i<4;i++) {
-        const y=(i-1.5)*.094;
-        oval(.366-Math.abs(y)*.35,y,-.095,.101,.049,.075,i%2?flesh:m.oliveShade,6);
+      // Flat broad forefoot; toes round off independently without lowering the sole.
+      const width=compact?.219:.253;
+      loft([[-.18,.288,width,.095,0,m.oliveShade],[-.144,.324,width,.102,0,m.oliveShade],
+        [-.086,.326,width,.103],[-.026,.275,width*.96,.091],
+        [.045,.22,.177,.054],[.152,.156,.140,-.021]],flesh,compact?8:10);
+      if(!compact)for(let toe=0;toe<4;toe++) {
+        const y=(toe-1.35)*s*.119;
+        const length=[.524,.502,.461,.407][toe],w=[.074,.059,.054,.049][toe];
+        softDigit([[.23,y*.79,-.104,w*.85,.043],[length-.069,y,-.113,w,.058],
+          [length-.020,y*1.10,-.114,w*.89,.050],[length,y*1.12,-.114,w*.57,.030]],flesh);
       }
     }
     else loft([[-.18,.31,thick*.94,.105,0,m.ink],[-.13,.34,thick,.12],
@@ -243,13 +266,16 @@ function makeFigureMesh(kind, detail=2) {
     joint++;
     const grips=(!zombie&&!side)||(spear&&side)||(archer&&side);
     if(zombie) {
-      oval(.078,0,.045,.251,.192,.173,flesh,compact?6:9);
-      // Broad knuckles and separate rounded tips, with no isolated finger segments.
-      if(!compact)for(const finger of [-1,0,1]) {
-        const y=finger*.106;
-        oval(.221-Math.abs(y)*.19,y,-.023,.140,.064,.091,flesh,7);
+      // Wide palm, bent knuckles and a thumb offset toward the inside of the wrist.
+      oval(.072,0,.046,.222,.202,.171,flesh,compact?6:8);
+      if(!compact)for(const digit of [-1,0,1]) {
+        const y=digit*.121, tip=.411-Math.abs(digit)*.037;
+        softDigit([[.11,y*.86,.063,.074,.079],[.23,y,.066,.076,.088],
+          [tip-.057,y*1.09,.005,.067,.074],[tip,y*1.03,-.028,.057,.057]],flesh);
       }
-      oval(.115,-s*.142,.080,.113,.096,.109,m.oliveShade,6);
+      if(compact)oval(.234,0,.016,.147,.161,.121,flesh,6);
+      else softDigit([[.015,-s*.12,.079,.079,.072],[.098,-s*.225,.079,.084,.081],
+        [.208,-s*.262,.014,.069,.067],[.258,-s*.240,-.036,.050,.041]],flesh);
     }else if(grips)grippingHand(giant?1.30:1,knight?m.iron:flesh,s,archer&&!side);
     else oval(.025,0,.01,giant?.25:.15,giant?.19:.12,giant?.17:.095,knight?m.iron:flesh,compact?5:7);
     if(!zombie&&!grips&&!knight) {
@@ -344,8 +370,8 @@ function makeFigureMesh(kind, detail=2) {
     // Round, low-set head. Build the expression against its actual faceted surface
     // rather than placing flat pieces in front of the face.
     const headStart=vertices.length;
-    const crown=[[-.125,.25,.325,.116],[.050,.42,.454,.128],[.219,.468,.478,.088],
-      [.365,.49,.532,.047],[.545,.485,.570,.010],[.722,.420,.523,-.029],
+    const crown=[[-.135,.271,.339,.171],[.005,.405,.417,.204],[.148,.446,.451,.144],
+      [.317,.484,.521,.068],[.529,.492,.581,.016],[.722,.424,.533,-.029],
       [.850,.321,.414,-.062],[.929,.207,.302,-.075],[.950,.107,.158,-.081]];
     const skullSides=compact?9:12;
     loft(crown,flesh,skullSides);
@@ -368,7 +394,7 @@ function makeFigureMesh(kind, detail=2) {
     const onHead=([y,z,lift])=>[headFront(y,z)+lift,y,z];
     const patch=(points,paint)=>panel(points.map(onHead),paint);
     function eye(y,z,width,height) {
-      const count=compact?8:12;
+      const count=compact?7:10;
       const ring=(size,lift)=>Array.from({length:count},(_,i)=>{
         const theta=i*TAU/count;
         return onHead([y+Math.cos(theta)*width*size,z+Math.sin(theta)*height*size,lift]);
@@ -398,8 +424,21 @@ function makeFigureMesh(kind, detail=2) {
     brow(1,[[.074,.580],[.228,.608],[.393,.556],[.418,.612],[.230,.721],[.086,.645]]);
     brow(-1,[[.075,.426],[.244,.463],[.387,.451],[.408,.519],[.254,.563],[.092,.529]]);
     for(const side of [-1,1]) {
-      oval(.012,side*.525,.364,.113,.096,.122,flesh,7);
-      if(!compact)oval(.081,side*.582,.383,.044,.041,.066,m.oliveShade,6);
+      // Outer cartilage rim, a folded lip and a recessed dark bowl, not a sphere.
+      const rim=[[-.096,.445],[-.033,.513],[.068,.510],[.150,.445],
+        [.160,.337],[.099,.254],[-.009,.261],[-.087,.327]];
+      const ear=(scale,depth)=>rim.map(([x,z],i)=>[
+        .029+(x-.029)*scale,side*(depth+(i<4?.015:0)),.382+(z-.382)*scale]);
+      const base=ear(.84,.446),outer=ear(1.03,.598),lip=ear(.62,.620),bowl=ear(.47,.537);
+      for(let i=0;i<rim.length;i++){
+        const n=(i+1)%rim.length;
+        panel([base[i],base[n],outer[n],outer[i]],i<3?flesh:m.oliveShade);
+        panel([outer[i],outer[n],lip[n],lip[i]],flesh);
+        panel([lip[i],lip[n],bowl[n],bowl[i]],i<3?m.oliveShade:m.oliveDeep);
+      }
+      panel(bowl,m.oliveDeep);
+      if(!compact)patch([[side*.422,.352,.013],[side*.324,.310,.027],
+        [side*.365,.242,.015],[side*.432,.270,.013]],m.oliveShade);
     }
     // A low broad nose, uneven grin and two blunt teeth, as in the C sheet.
     const noseX=headFront(0,.330);
