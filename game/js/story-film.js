@@ -524,7 +524,7 @@ const FILM_SHOTS = [
     insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
   {start:46,end:49.25,eye:[-20.90,15.35,2.40],target:[-21.87,19.75,1.34],fov:49,
     finishOn:{start:47.22,end:49.03,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
-  {start:49.25,end:54,eye:[-15.3,20.1,2.13],endEye:[-15.55,19.65,1.87],target:[-14.98,16.83,.89],fov:54,label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
+  {start:49.25,end:54,eye:[-15.3,20.1,2.13],endEye:[-15.55,19.65,1.87],target:[-14.98,16.83,.89],fov:54,foregroundCast:['store-guard','porter-1','porter-2','granary-keeper','queen','market-cook'],label:'ทหารเก็บโล่แล้วยกถุงเสบียงข้างเกวียน'},
   {start:54,end:61,eye:[-16.35,10.45,2.75],endEye:[-16.53,10.73,2.3],target:[-14.57,15.6,1.0],endTarget:[-14.72,12.9,.95],fov:51,label:'ส่งถุงเสบียงถึงมือคนครัวตลาด'},
   {start:61,end:66,eye:[20.2,3.7,2.55],endEye:[20.4,4,2.32],target:[23.6,7.15,1.0],fov:58,label:'โรงพยาบาล · ทุกคนเตรียมช่วย'},
   // Stop short of the courier and hold a front three-quarter two-shot.
@@ -749,7 +749,7 @@ function filmFrameAt(value) {
   return {
     time,sceneIndex,scene,shotIndex,
     shot:filmShotInfo(FILM_SHOTS,shotIndex,time),
-    actors,camera:{eye,target,fov:insert?.fov??filmMix(shot.fov,shot.endFov??shot.fov,p),label:shot.label},subtitle:subtitle||(answer!==undefined||knock!==undefined?
+    actors,camera:{eye,target,fov:insert?.fov??filmMix(shot.fov,shot.endFov??shot.fov,p),label:shot.label,...(shot.foregroundCast?{foregroundCast:shot.foregroundCast}:{})},subtitle:subtitle||(answer!==undefined||knock!==undefined?
       {speaker:'เสียง',text:answer!==undefined?'ก๊อก… จากอีกฟากของประตู':'แก๊ง… ที่ขอบชาม',start:answer??knock,end:(answer??knock)+.55}:null),objective:scene.objective,gateOpen,
     locationCard:shot.location && time-shot.start<3 ? {text:shot.location,age:time-shot.start} : null,
     props,winch,cart,
