@@ -2,7 +2,7 @@
 
 // Metres, +Y into the pavilion, +Z up. Keep the middle approach and the
 // 0..7 m confrontation area free of blocking scenery.
-function buildDramaFuneralSet(mesh,{roadView=false}={}) {
+function buildDramaFuneralSet(mesh,{roadView=false,after=false}={}) {
   const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
   const rod=(a,b,r,c,segments=6,end=r)=>mesh.cylinder(a,b,r,c,segments,end);
   const oval=(x,y,z,rx,ry,rz,c,n=6)=>mesh.ellipsoid(x,y,z,rx,ry,rz,c,n);
@@ -102,7 +102,7 @@ function buildDramaFuneralSet(mesh,{roadView=false}={}) {
       mesh.quad(point(f,.118),point(g,.118),point(g,.285),point(f,.285),i%2?'#3f3c3e':'#363437');
     }
   }
-  if(!roadView){
+  if(!roadView&&!after){
   // Banquet chairs face the portrait. Broad aisles remain between wings and
   // the processional carpet: sit actor centres here at z=0 on usual rig.
   for(const s of [-1,1])for(const y of [1.97,3.14,4.31,5.48,6.65])for(const x of [2.92,3.74,4.56]){
@@ -413,18 +413,18 @@ function drawDramaOfficeProps(mesh,frame){
   }
 }
 
-function buildDramaRiverBank(mesh){
+function buildDramaRiverBank(mesh,{morning=false}={}){
   const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
   const oval=(x,y,z,rx,ry,rz,c,n=6)=>mesh.ellipsoid(x,y,z,rx,ry,rz,c,n);
   const rod=(a,b,r,c)=>mesh.cylinder(a,b,r,c,6);
   const reeds=['#526357','#4f6b5d','#586f66'];
   // Cast stays on dry ground at y >= 1. The near bank descends in two
   // continuous bands; the far bank is only a silhouette with trees.
-  flat(-110,-53.4,110,-1.86,-.44,'#3e676e');
-  flat(-55,1.12,56,32,-.018,'#686a5d');
+  flat(-110,-53.4,110,-1.86,-.44,morning?'#648e93':'#3e676e');
+  flat(-55,1.12,56,32,-.018,morning?'#9b9981':'#686a5d');
   mesh.quad([-55,-1.86,-.46],[56,-1.86,-.46],[56,-.90,-.10],[-55,-.90,-.10],'#575e54');
   mesh.quad([-55,-.90,-.10],[56,-.90,-.10],[56,1.12,-.018],[-55,1.12,-.018],'#62645a');
-  buildDramaBangkokWaterfront(mesh);
+  buildDramaBangkokWaterfront(mesh,morning);
   for(let i=0;i<20;i++){
     const x=-20+i*2.16+Math.sin(i*2.4)*.62,y=-54.75-(i%4)*.8-Math.sin(i*2.1)*.75;
     rod([x,y,-.31],[x+.13,y,1.84+(i%5)*.30],.135,'#53605a');
@@ -494,8 +494,8 @@ function buildDramaBangkokSkyline(mesh,baseY=-92,night=true){
     }
   }
 }
-function buildDramaBangkokWaterfront(mesh){
-  buildDramaBangkokSkyline(mesh,-86,true);
+function buildDramaBangkokWaterfront(mesh,morning=false){
+  buildDramaBangkokSkyline(mesh,-86,!morning);
   const flat=(x0,y0,x1,y1,z,c)=>mesh.quad([x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z],c);
   flat(-105,-112,105,-53,-.34,'#54666a');
   // Concrete embankment, service road, and an irregular row of lived-in shophouses.
@@ -1364,6 +1364,10 @@ function drawDramaArchiveNoticeProps(mesh,frame){
       const [x,y,z]=p.point;
       mesh.box(x,y,z,.367,.025,.466,'#cfc5a4');
       for(let i=0;i<6;i++)mesh.box(x-.02,y-.013,z+.073+i*.05,.20+(i%2)*.037,.005,.007,'#9a9d81');
+    }else if(p.id==='drama-empty-ribbon'){
+      const [x,y,z]=p.point;
+      mesh.box(x,y,z,.26,.087,.026,'#3d3a3a');
+      mesh.box(x-.101,y-.048,z+.005,.045,.072,.019,'#4f4847');
     }else if(p.id==='drama-garden-ring'){
       const [x,y,z]=p.point;
       for(let k=0;k<10;k++){
@@ -1500,4 +1504,13 @@ function buildDramaStaffLounge(mesh){
   for(const x of [3.12,3.29,3.45])
     mesh.cylinder([x,4.24,1.01],[x,4.24,1.175],.064,'#c4bba4',8,.082);
   for(const y of [-1.6,1.15,4.27,6.64])b(0,y,3.296,8.51,.12,.071,'#d4d6c4');
+}
+
+function buildDramaMorningBank(mesh){
+  buildDramaRiverBank(mesh,{morning:true});
+}
+function buildDramaTempleEmpty(mesh){
+  buildDramaFuneralSet(mesh,{after:true});
+  mesh.box(-1.85,8.60,.02,2.05,.82,.92,'#785249');
+  mesh.box(-1.85,8.60,.95,2.12,.87,.107,'#e9d9bf');
 }

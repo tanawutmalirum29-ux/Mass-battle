@@ -34,6 +34,7 @@ function dramaFuneralEpisode(story){
   if(story.id==='still-alive-ep02')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST,DRAMA_NURSE,DRAMA_NAPHA]};
   if(story.id==='still-alive-ep03')return {...story,illustratedShots:4,cast:[DRAMA_NAPHA,...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_REGISTRAR,DRAMA_PLOEN]};
   if(story.id==='still-alive-ep04')return {...story,illustratedShots:3,cast:[DRAMA_FUNERAL_CAST[0],DRAMA_FUNERAL_CAST[3],DRAMA_PLOEN,DRAMA_NURSE,DRAMA_REGISTRAR]};
+  if(story.id==='still-alive-ep12')return {...story,illustratedShots:7,cast:[...DRAMA_FUNERAL_CAST,DRAMA_CHAIR,DRAMA_REGISTRAR,DRAMA_INTERVIEWER,DRAMA_NAPHA,DRAMA_PLOEN,DRAMA_FLOWER_VENDOR]};
   if(story.id==='still-alive-ep11')return {...story,illustratedShots:5,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_REGISTRAR,DRAMA_CHAIR,DRAMA_NAPHA,DRAMA_PLOEN,DRAMA_SECRETARY]};
   if(story.id==='still-alive-ep10')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_INTERVIEWER]};
   if(story.id==='still-alive-ep09')return {...story,illustratedShots:5,cast:[...DRAMA_FUNERAL_CAST,DRAMA_REGISTRAR,DRAMA_NURSE,DRAMA_NAPHA]};
@@ -111,6 +112,7 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 }
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
+  if(story.id==='still-alive-ep12'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)return board.shotIndex<3?dramaFinalBoardFrame(t,board):dramaFinalMorningFrame(t,board);
   if(story.id==='still-alive-ep11'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)return board.shotIndex<2?dramaDecisionFrame(t,board):dramaNamingFrame(t,board);
   if(story.id==='still-alive-ep10'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
     return board.shotIndex===0?dramaDressingFinaleFrame(t,board,true):dramaAccountabilityFrame(t,board);
@@ -1465,4 +1467,123 @@ function dramaNamingFrame(t,board){
   return {...frame,setId:reception?'drama-family-house':staff?'drama-staff-lounge':'drama-inheritance-office',mood:'solemn',camera,actors,
     props:reception?[]:staff?[{id:'drama-staff-note',point:note}]:[{id:'drama-twin-tag',name:'ป้ายชื่อลดา',point:blue},
       {id:'drama-twin-tag',name:'ป้ายชื่อมาลา',point:ochre,ochre:true}]};
+}
+
+function dramaFinalBoardFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const hallway=shotIndex===2,returns=shotIndex===0;
+  const marks=DRAMA_BRIEFING_MARKS;
+  const pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
+  const a=hallway?filmPathSample([[u,-.61,.76,.004],[u+.53,-.61,.76,.004],[u+3.54,-.59,3.60,.004,'stop'],
+    [scene.end,-.59,3.60,.004]],t,1.57):pos(marks.manager,-Math.PI/2);
+  const b=hallway?pos([.79,2.89,.004],2.7):pos(marks.mala,2.88);
+  const c=hallway?pos([-1.58,4.98,.004],-1.29):pos(marks.napha,.20);
+  const aWho=hallway?DRAMA_FUNERAL_CAST[2]:returns?DRAMA_CHAIR:DRAMA_FUNERAL_CAST[1],bWho=hallway?DRAMA_FUNERAL_CAST[1]:DRAMA_FUNERAL_CAST[0];
+  const aForm=hallway?DRAMA_FORMAL[2]:returns?DRAMA_CHAIR_FORM:DRAMA_FORMAL[1];
+  const aFace=hallway?DRAMA_FACIAL_GEOMETRY.mala:returns?DRAMA_CHAIR_FACE:DRAMA_FACIAL_GEOMETRY.teera;
+  const docs=filmVector([.09,2.58,.904],returns?[.18,2.54,.904]:[-.64,2.61,.904],filmPhase(t,u+1.79,u+4.17));
+  const slide=filmPhase(t,u+1.24,u+1.76)*(1-filmPhase(t,u+4.06,u+4.57));
+  const make=(who,p,form,face,lookAt,contacts=null,heading=null)=>{
+    const speaks=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaks?filmPhase(age,0,.20)*(1-filmPhase(age,span-.21,span)):0,mouth=w*.47*Math.sin(Math.PI*age*2.42)**2;
+    const a=heading!==null&&!p.moving?{...p,heading}:p;
+    return {...who,...a,speaking:speaks,villager:form,facialGeometry:face,visible:true,featured:true,lookAt,contacts,
+      action:!hallway?'sit':p.moving?'walk':speaks?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
+      performance:speaks?{tone:who.id==='teera'?'concern':'firm',weight:w,mouth,round:mouth*.16,accent:w*.15}:null};
+  };
+  const h=hallway?1.57:1.30,l=dramaHeadMark(a,h),r=dramaHeadMark(b,h);
+  const actors=[
+    make(aWho,a,aForm,aFace,filmVector(hallway?dramaHeadMark(c,1.55):docs,r,filmPhase(t,first.start-.43,first.start+.27)),
+      hallway?null:[null,{point:[docs[0]-.07,docs[1]+.078,docs[2]+.065],weight:slide}],hallway?-.53:null),
+    make(bWho,b,hallway?DRAMA_FORMAL[1]:DRAMA_LADA_DAY,hallway?DRAMA_FACIAL_GEOMETRY.teera:DRAMA_FACIAL_GEOMETRY.lada,l),
+    make(hallway?DRAMA_INTERVIEWER:DRAMA_REGISTRAR,c,hallway?DRAMA_INTERVIEWER_FORM:DRAMA_REGISTRAR_FORM,
+      hallway?DRAMA_INTERVIEWER_FACE:DRAMA_REGISTRAR_FACE,l)];
+  const shots=hallway?[
+    {end:u+3.76,eye:[-2.72,.65,2.13],to:[-2.54,.81,2.05],target:[-.13,3.48,1.27],next:[-.12,3.53,1.31],fov:48,label:'โถงหน้าห้อง · มาลาหยุดเพียงเพื่อพูด ไม่ยื่นมือ'},
+    {end:second.start-.14,eye:[.66,2.34,1.71],to:[.54,2.43,1.68],target:[-.59,3.60,1.51],next:[-.59,3.60,1.56],fov:41,label:'มาลายอมรับทั้งความรักและการเลือกของตัวเอง'},
+    {end:scene.end,eye:[-.40,1.83,1.69],to:[-.28,1.90,1.66],target:[.79,2.89,1.52],next:[.79,2.89,1.55],fov:41,label:'ธีรรับฟังและไม่ขวางเธอ'}
+  ]:[
+    {end:u+2.35,eye:[-2.52,-1.46,2.10],to:[-2.44,-1.30,2.05],target:[.04,2.30,1.19],next:[.06,2.29,1.22],fov:48,label:returns?'ห้องประชุม · คืนสิทธิ์โดยใช้ผลยืนยันตัวตน':'ธีรเลื่อนหนังสือถอนตัวออกจากกลางโต๊ะ'},
+    {end:first.start-.17,eye:[-.14,1.25,1.73],to:[-.08,1.35,1.69],target:[.03,2.59,.99],next:[.02,2.59,1.01],fov:38,label:returns?'รายงานก่อนลงมติ':'เขาเก็บหนังสือไว้ คำพูดจึงไม่ใช่เรื่องถอนตัว'},
+    {end:second.start-.15,eye:[1.22,1.28,1.89],to:[1.16,1.36,1.85],target:[.0,3.31,1.35],next:[.0,3.31,1.38],fov:42,label:returns?'ประธานเรียกชื่อจริงและไม่นับเสียงก่อนหน้านี้':'ธีรยอมพูดเองว่าเขาเป็นคนร่วมตัดสินใจ'},
+    {end:scene.end,eye:[-.13,1.41,1.70],to:[-.04,1.46,1.67],target:[1.87,.94,1.28],next:[1.87,.94,1.31],fov:41,label:returns?'ลดาย้ำว่าการคืนสิทธิ์ไม่ตัดสินคดีที่ริมน้ำ':'ลดาขอให้เขาพูดคำเดียวกันในคำให้การ'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,
+    foregroundCast:[aWho.id,bWho.id]};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:hallway?'drama-office-hall':'drama-inheritance-office',mood:'solemn',camera,actors,
+    props:hallway?[]:[{id:'family-archive-folder',name:returns?'รายงานจากคนกลาง':'หนังสือถอนตัว',point:docs}]};
+}
+
+function dramaFinalMorningFrame(t,board){
+  const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const lab=shotIndex===3,river=shotIndex===4,staff=shotIndex===5,temple=shotIndex===6;
+  const at=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
+  const a=lab?at(1.08,2.62,.004,-2.93):river?at(-.82,2.46,.004,.52):staff?
+    filmPathSample([[u,-1.86,.48,.004],[u+.54,-1.86,.48,.004],[u+3.45,-.38,2.49,.004,'stop'],
+      [scene.end,-.38,2.49,.004]],t,.88):at(-2.75,7.62,.026,.21);
+  const b=lab?at(-1.11,2.34,.004,.18):river?at(.98,3.22,.004,-2.76):staff?at(1.33,3.25,.004,-2.60):
+    filmPathSample([[u,.73,4.22,.026],[u+.84,.73,4.22,.026],[u+4.14,-.85,7.44,.026,'stop'],
+      [scene.end,-.85,7.44,.026]],t,1.61);
+  const left=lab?DRAMA_NAPHA:river||staff?DRAMA_FUNERAL_CAST[0]:DRAMA_FLOWER_VENDOR;
+  const right=lab||temple?DRAMA_FUNERAL_CAST[0]:river?DRAMA_FUNERAL_CAST[3]:DRAMA_PLOEN;
+  const lForm=lab?DRAMA_NAPHA_FORM:temple?DRAMA_FLOWER_FORM:DRAMA_LADA_DAY;
+  const rForm=lab||temple?DRAMA_LADA_DAY:river?DRAMA_SERM_FORM:DRAMA_PLOEN_FORM;
+  const lFace=lab?DRAMA_NAPHA_FACE:temple?DRAMA_FLOWER_FACE:DRAMA_FACIAL_GEOMETRY.lada;
+  const rFace=lab||temple?DRAMA_FACIAL_GEOMETRY.lada:river?DRAMA_FACIAL_GEOMETRY.serm:DRAMA_PLOEN_FACE;
+  const place=filmPhase(t,u+2.24,u+4.68);
+  const openTag=filmVector([.60,2.41,.991],[.28,2.46,.861],place);
+  const tagOther=[-.28,2.43,.861];
+  const ribbon=filmVector([b.x-.27,b.y+.14,1.147],[-1.94,8.38,1.062],filmPhase(t,u+4.20,u+5.41));
+  const ribbonContact=1-filmPhase(t,u+5.43,u+5.81);
+  const make=(who,a,form,face,lookAt,contacts=null,heading=null)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.19)*(1-filmPhase(age,span-.20,span)):0,mouth=w*.46*Math.sin(Math.PI*age*2.41)**2;
+    const mark=heading!==null&&!a.moving?{...a,heading}:a;
+    return {...who,...mark,speaking,villager:form,facialGeometry:face,lookAt,contacts,visible:true,featured:true,
+      action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:t,
+      performance:speaking?{tone:lab?'concern':'warm',weight:w,mouth,round:mouth*.16,accent:w*.14}:null};
+  };
+  const lookL=lab?filmVector(openTag,dramaHeadMark(b,1.53),filmPhase(t,first.start-.42,first.start+.36)):
+    river?filmVector([-.62,-4.3,.2],dramaHeadMark(b,1.57),filmPhase(t,first.start-.82,first.start+.67)):
+      staff?filmVector(dramaHeadMark(b,1.58),[-.12,.9,1.59],filmPhase(t,first.start-.27,first.start+.79)*.45):dramaHeadMark(b,1.56);
+  const lookR=temple?filmVector([-1.88,8.62,1.34],dramaHeadMark(a,1.53),filmPhase(t,second.start-.4,second.start+.25)):
+    dramaHeadMark(a,1.55);
+  const actors=[make(left,a,lForm,lFace,lookL,lab?[{point:[openTag[0]+.076,openTag[1],openTag[2]+.06],
+    weight:filmPhase(t,u+1.70,u+2.21)*(1-filmPhase(t,u+4.68,u+5.04))},null]:null,staff?.34:null),
+    make(right,b,rForm,rFace,lookR,temple?[{point:[ribbon[0]+.09,ribbon[1]-.014,ribbon[2]+.057],weight:ribbonContact},null]:null,temple?2.94:null)];
+  if(staff)for(const [i,y] of [5.13,6.10,5.81].entries()){
+    const q=filmPathSample([[u,-3.90+i*.28,y,.004],[u+6.15+i*.45,-.56+i*.96,y,.004,'stop'],
+      [scene.end,-.56+i*.96,y,.004]],t,0);
+    actors.push(make({id:'final-staff-'+i,name:'พนักงาน',role:'civilian'},q,
+      {...DRAMA_PLOEN_FORM,face:i,hat:i===1?'bun':'plain',palette:dramaPalette(['#7d9387','#8a8295','#87968c'][i],'#68706b','#b7ac99')},
+      DRAMA_PLOEN_FACE,dramaHeadMark(a,1.56)));
+  }
+  const shots=lab?[
+    {end:u+2.89,eye:[-2.0,-.99,2.13],to:[-1.85,-.85,2.05],target:[.06,2.52,1.27],next:[.08,2.50,1.31],fov:49,label:'แล็บน้ำหอมเดิม · แม่หยิบป้ายชื่อสองใบ'},
+    {end:first.start-.14,eye:[-.22,1.43,1.71],to:[-.15,1.51,1.66],target:[.03,2.44,.97],next:[.04,2.44,.98],fov:39,label:'ป้ายของมาลาไม่ถูกซ่อนไว้ในกล่องแล้ว'},
+    {end:second.start-.14,eye:[-.20,1.36,1.71],to:[-.13,1.44,1.67],target:[1.08,2.62,1.51],next:[1.08,2.62,1.55],fov:41,label:'แม่ขอโทษที่เคยพูดให้ลูกอีกคนรู้สึกไม่พอ'},
+    {end:scene.end,eye:[.28,1.38,1.73],to:[.21,1.46,1.68],target:[-1.11,2.34,1.51],next:[-1.11,2.34,1.55],fov:41,label:'ลดาขอให้แม่พูดกับมาลาเอง'}
+  ]:river?[
+    {end:u+3.08,eye:[-2.98,4.76,2.19],to:[-2.79,4.62,2.11],target:[-.08,1.60,1.21],next:[.09,1.64,1.26],fov:49,label:'เช้าริมน้ำ · ทั้งคู่ยืนห่างขอบตลิ่ง'},
+    {end:second.start-.14,eye:[.39,3.91,1.72],to:[.32,3.78,1.68],target:[-.82,2.46,1.54],next:[-.82,2.46,1.57],fov:41,label:'ลดาขอบคุณคนที่ยื่นมือให้'},
+    {end:scene.end,eye:[-.40,2.09,1.74],to:[-.33,2.19,1.70],target:[.98,3.22,1.52],next:[.98,3.22,1.55],fov:41,label:'ลุงเสริมให้เครดิตลดาที่คว้ามือไว้'}
+  ]:staff?[
+    {end:u+3.61,eye:[-2.45,-.79,2.12],to:[-2.32,-.67,2.06],target:[-.12,2.94,1.28],next:[.01,2.95,1.31],fov:48,label:'เช้าวันเปิดประชุม · พนักงานเดินเข้ามา'},
+    {end:second.start-.15,eye:[1.41,1.41,1.74],to:[1.32,1.49,1.70],target:[-.38,2.49,1.51],next:[-.38,2.49,1.56],fov:41,label:'ลดาจะฟังคนที่ทำงานก่อนตัดสินใจ'},
+    {end:scene.end,eye:[-.39,2.11,1.72],to:[-.28,2.20,1.69],target:[1.33,3.25,1.52],next:[1.33,3.25,1.55],fov:41,label:'เพลินเรียกเธอว่าคุณลดา'}
+  ]:[
+    {end:u+3.94,eye:[-2.90,3.53,2.24],to:[-2.75,3.71,2.17],target:[-1.74,7.87,1.28],next:[-1.71,7.88,1.31],fov:48,label:'ศาลาเดิม · ไม่มีรูปตั้งอยู่'},
+    {end:first.start-.15,eye:[-.69,7.53,1.87],to:[-.76,7.63,1.82],target:[-1.92,8.40,1.10],next:[-1.92,8.40,1.11],fov:39,label:'ลดาคืนริบบิ้นและปล่อยให้โต๊ะว่าง'},
+    {end:second.start-.15,eye:[-1.43,6.19,1.73],to:[-1.50,6.28,1.69],target:[-2.75,7.62,1.51],next:[-2.75,7.62,1.55],fov:41,label:'คนขายดอกไม้ถามว่าจะให้ตั้งรูปใครแทนไหม'},
+    {end:scene.end,eye:[-2.13,6.35,1.72],to:[-2.01,6.43,1.69],target:[-.85,7.44,1.52],next:[-.85,7.44,1.56],fov:41,label:'ไม่ต้องค่ะ พวกเรายังไม่ตาย'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:[left.id,right.id]};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:lab?'drama-perfume-archive':river?'drama-morning-bank':staff?'drama-staff-lounge':'drama-temple-empty',
+    mood:'solemn',camera,actors,
+    props:lab?[{id:'drama-twin-tag',name:'ป้ายมาลา',point:openTag,ochre:true},{id:'drama-twin-tag',name:'ป้ายลดา',point:tagOther}]:
+      temple?[{id:'drama-empty-ribbon',name:'ริบบิ้นคืนศาลา',point:ribbon}]:[]};
 }
