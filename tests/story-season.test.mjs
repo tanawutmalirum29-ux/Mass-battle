@@ -464,3 +464,34 @@ test('the cafe and lodging reveal the human stakes without moving earlier cue ke
   assert.ok(out.samples.some(f=>f.stage==='drama-bangkok-cafe')&&out.samples.some(f=>f.stage==='drama-lodging'));
   for(const f of out.samples){assert.ok(f.finite);assert.equal(f.voice,f.sub);assert.equal(f.named,'lada/ploen');}
 });
+
+test('the workshop introduces two witnesses without inventing or revealing patient records',()=>{
+  const data=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[3]),film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const rows=[];
+    for(const scene of story.scenes.slice(0,2))for(let t=scene.start;t<scene.end;t+=.18){
+      const f=film.sample(t),[a,b]=f.actors;
+      rows.push({stage:f.setId,sep:Math.hypot(a.x-b.x,a.y-b.y),s:f.subtitle?.speaker,a:f.actors.find(x=>x.speaking)?.name,
+        sealed:f.setId==='drama-records-hall'?f.props.length===0:true});
+    }
+    const a=film.sample(1).props[0].point,b=film.sample(6).props[0].point;
+    return {rows,next:film.sample(story.scenes[2].start).setId==='drama-inheritance-office',moved:a[0]-b[0],keys:story.scenes.map(s=>s.start)};
+  })()`,context);
+  assert.deepEqual(Array.from(data.keys),[0,19,39.5]);assert.ok(data.next&&data.moved>.19);
+  for(const f of data.rows){
+    assert.equal(f.s,f.a);assert.ok(f.sep>1.05&&f.sealed);
+    assert.ok(f.stage==='drama-riverside-workshop'||f.stage==='drama-records-hall');
+  }
+});
+
+test('the evidence briefing keeps the appointment paper distinct and the response does not move the edit points',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[3]),film=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const f=film.sample(46.9),a=film.sample(55.2),end=film.sample(60.999);
+    return {cuts:s.scenes.map(q=>q.start),end:s.duration,stage:end.setId,papers:f.props.map(p=>p.id),speaker:[f.subtitle?.speaker,a.subtitle?.speaker],
+      visible:[f.actors.find(x=>x.speaking)?.name,a.actors.find(x=>x.speaking)?.name]};
+  })()`,context);
+  assert.deepEqual(Array.from(out.cuts),[0,19,39.5]);assert.equal(out.end,61);
+  assert.equal(out.stage,'drama-inheritance-office');assert.deepEqual(Array.from(out.papers),['evidence-ledger','appointment-paper']);
+  assert.deepEqual(Array.from(out.speaker),['ผู้จัดการมรดก','ลดา']);assert.deepEqual(Array.from(out.visible),Array.from(out.speaker));
+});

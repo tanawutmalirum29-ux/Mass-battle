@@ -604,8 +604,8 @@ test('offline mobile build plays the market in both renderers and records later 
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
     assert.equal(result.episodeCount,12);
     assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
-    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03']);
-    assert.deepEqual(result.dramaIDs,Array.from({length:9},(_,i)=>'still-alive-ep'+String(i+4).padStart(2,'0')));
+    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03','still-alive-ep04']);
+    assert.deepEqual(result.dramaIDs,Array.from({length:8},(_,i)=>'still-alive-ep'+String(i+5).padStart(2,'0')));
     assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
     assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
     assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
