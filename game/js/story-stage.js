@@ -227,7 +227,7 @@ function drawStoryTreeCrown(mesh,x,y,height,variant,time) {
     mesh.ellipsoid(xx,yy,z,height*.3,height*.26,height*.27,colours[(n+variant)%3],7);
   }
 }
-const STORY_NEAR_TREES=[[-35,31,6],[36,12,6.1],[-37,8,5.6],[30,34,6],[27,-3,4.4],[-29,-22,4.2]];
+const STORY_NEAR_TREES=[[-35,31,6],[36.8,15.9,6.1],[-37,8,5.6],[30,34,6],[27,-3,4.4],[-29,-22,4.2]];
 const STORY_MARKET_STALLS=[[-25,-3,'#ad6753','pottery'],[-25,4,'#d6b775','cloth'],[-13.5,3.3,'#5c8580','produce'],[-13.8,-6.6,'#8b7393','bread']];
 
 // The ridge and both sides remain tied to their poles. Only the centre of
@@ -331,6 +331,41 @@ function storyStageApothecary(mesh){
   mesh.box(x,south-.21,2.17,.9,.06,.12,'#ad554a');
   mesh.quad([x-.82,south-1.75,.031],[x+.82,south-1.75,.031],
     [x+.82,south-.15,.031],[x-.82,south-.15,.031],'#b1ad91');
+}
+// Small residential yards stay away from the cross streets and camera aisles.
+const STORY_HOME_YARDS=Object.freeze([
+  {x:-33.78,y:-8.23,halfX:1.77,halfY:1.15,kind:'laundry'},
+  {x:35.4,y:19.10,halfX:1.85,halfY:1.27,kind:'herbs'}
+]);
+function storyStageHomeYards(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  for(const {x,y,halfX:dx,halfY:dy,kind} of STORY_HOME_YARDS){
+    const fence=(k,v,w,d)=>box(k,v,.04,w,d,.17,'#987c57');
+    for(const side of [-1,1]){
+      const px=x+side*(dx-.13);
+      fence(px,y,.13,dy*1.41);
+      for(const v of [-.63,.63])box(px,y+v,.025,.12,.12,.48,'#8f7654');
+      box(px,y,.35,.095,dy*1.45,.065,'#a68b63');
+    }
+    // The front opens to the yard; there is no barrier across the lane.
+    if(kind==='laundry'){
+      const a=x-1.03,b=x+1.08;
+      for(const k of [a,b])mesh.cylinder([k,y+.37,.012],[k,y+.37,1.66],.052,'#8c795d',6);
+      mesh.cylinder([a,y+.37,1.57],[b,y+.37,1.53],.014,'#b8a582',5);
+      for(const [off,c] of [[-.65,'#97856e'],[.10,'#8c9b8d'],[.69,'#b09578']]){
+        const u=x+off,z=1.54-.022*off,v=y+.367;
+        mesh.quad([u-.22,v,z],[u+.22,v,z],[u+.196,v+.023,z-.51],[u-.19,v-.026,z-.49],c);
+      }
+      box(x+.61,y-.51,.017,.67,.39,.43,'#a78a61');
+    }else{
+      for(const off of [-.58,.52]){
+        box(x+off,y,.022,.81,1.32,.18,'#82654f');
+        for(let j=0;j<3;j++)for(const side of [-1,1])
+          mesh.ellipsoid(x+off+side*.19,y-.39+j*.38,.31,.127,.139,.158,j%2?'#738a56':'#627b51',6);
+      }
+      storyStageBarrel(mesh,x+1.23,y+.4,.005,.53);
+    }
+  }
 }
 function storyStageMarketEdge(mesh){
   for(const [i,p] of STORY_MARKET_EDGE.entries()){
@@ -831,6 +866,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     [-34,16.9,7.1,6.3,4.4,'#637e76'],[32,-16,7.7,6.3,4.3,'#8e6650'],[21,-20,6.6,5.4,3.3,'#ad754c'],
     [34,-1,7,6,4.3,'#668078'],[34,25,6.6,6.8,4.5,'#aa7252']];
   for(const h of houses)storyStageHouse(mesh,...h);
+  storyStageHomeYards(mesh);
   // Granary: raised door, visible stacked sacks and roof vents.
   storyStageHouse(mesh,-23,24,10,7,5.1,'#8e6647','#c5b490');
   mesh.box(-23,20.4,.4,3.2,.18,3.4,'#654c35');
