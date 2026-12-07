@@ -569,7 +569,7 @@ const FILM_SHOTS = [
   {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,insert:FILM_EARLY_WINCH_INSERT,
     finishOn:{start:96.7,end:98.85,eye:[3,-17,5.5],target:[0,-27,1]},label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
   {start:109,end:120,follow:'scout',offset:[2.35,3.8,2.45],targetOffset:[0,-.45,1.29],fov:48,insert:FILM_EARLY_WINCH_INSERT,label:'รินพบเกวียนคันสุดท้าย'},
-  {start:120,end:133,eye:[-5.6,-58.4,2.64],endEye:[-4.8,-58.8,2.30],target:[-.65,-62,1.0],fov:45,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
+  {start:120,end:133,eye:[-2.35,-57.4,2.10],endEye:[-2.65,-57.89,2.05],target:[-.70,-61.8,1.02],fov:51,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
   {start:133,end:146,eye:[-5.6,-67.8,3.05],endEye:[-4.7,-66.8,2.65],target:[-.2,-63.25,.96],fov:46,
     insert:{start:141.75,end:145.90,eye:[-4.05,-65.75,2.15],target:[-1.20,-62.60,.74],fov:43},label:'ช่วยกันยกเกวียน'},
   {start:146,end:160,follow:'child',offset:[3.2,5.4,2.55],fov:49,label:'ติดตามมะลิและรินกลับประตู'},
@@ -744,6 +744,13 @@ function filmFrameAt(value) {
       if(nearby&&!lookAt&&!gazeTarget){
         gazeTarget=filmLookTarget(partner,positions,poses);gazeWeight=performance.weight;
       }
+    }
+    if(def.id==='mother'&&time>122.68&&time<130){
+      // Sai keeps examining the wagon until she asks Rin for help, then
+      // glances toward the person she is addressing without moving her feet.
+      const weight=filmPhase(time,122.68,123.22)*(1-filmPhase(time,129.5,130));
+      const request=filmLookTarget('scout',positions,poses);
+      if(request&&weight>0){gazeTarget=request;gazeWeight=weight;}
     }
     if(line===FILM_BOWL_QUESTION&&speaking){
       const progress=(time-line[0])/Math.max(.5,filmLineEnd(line)-line[0]);
