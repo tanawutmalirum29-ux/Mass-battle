@@ -8,6 +8,10 @@ For any episode, generate a .json voice pack and import it in the movie's Image 
 
 SimVerse's imported-game sandbox intentionally disallows external connections and does not currently permit WASM execution. Do not loosen that boundary. Host the lab as a separate trusted page on your own site, and import its pack into the existing game. The stand-alone game HTML remains fully offline, with no model bytes in the default download.
 
+## ฉันยังไม่ตาย · คิวพากย์
+
+เลือกเรื่องและตอนใน Voice Lab แล้วเลือก **ลองเสียงตามคิว** เพื่อดูคำกำกับและทดลองทีละประโยค หรือสร้างชุดเสียงทั้งตอนเพื่อนำเข้าเกม นามแฝงของแม่ในเทปและธีรวัฒน์ในคลิปยังใช้เสียงนักพากย์คนเดิม เกมลดความคมของเสียงหลักฐานให้ต่างจากบทพูดในห้อง ฝาแฝดเริ่มจากเสียงโมเดลเดียวกันแต่ได้คำกำกับ จังหวะและระดับเสียงต่างกัน สามารถเลือกนักพากย์คนละเสียงได้ คำกำกับไม่ได้รับประกันว่า AI จะเลียนอารมณ์ได้ทุกแบบ ควรฟังตัวอย่างก่อนบันทึกจริง
+
 ## Upstream and licenses
 
 - MakHamTTS: https://github.com/wannaphong/MakHamTTS (Apache-2.0). Original G2P and ONNX binaries are not modified. The model is a single voice.

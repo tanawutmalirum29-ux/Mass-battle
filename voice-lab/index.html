@@ -14,6 +14,7 @@
 <audio id="player" controls></audio><output id="status" aria-live="polite">ยังไม่ได้โหลดโมเดล</output></section>
 <section><h2>2. พากย์ภาพยนตร์ทั้งตอน</h2>
 <label>ตอน<select id="episode"></select></label><p>เลือกเสียงประจำตัวละคร ระบบจำการเลือกไว้ในเบราว์เซอร์ เสียง MakHam ไม่ใช่เสียงนักพากย์แยกกันจริง</p><div id="casting"></div>
+<div id="cuePreviewBlock" hidden><label>ลองเสียงตามคิว<select id="episodeCue"></select></label><p id="cueNotes"></p><button id="cuePreview" type="button">ฟังประโยคนี้</button><small>คำกำกับเป็นแนวทาง จังหวะหยุดและระดับเสียงปรับตามคิวได้ แต่น้ำเสียงขึ้นกับโมเดลและเสียงที่เลือก</small></div>
 <button class="primary" id="generate">สร้างชุดเสียงและดาวน์โหลด</button><button id="cancel" disabled>หยุดหลังประโยคนี้</button>
 <progress id="progress" max="1" value="0"></progress><output id="batch" aria-live="polite"></output>
 <p>เปิด Mass-battle ตอนเดียวกัน → ภาพและเสียง → นำเข้าชุดเสียง AI (.json) ก่อนเริ่มฉายหรืออัดวิดีโอ</p>

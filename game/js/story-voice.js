@@ -48,9 +48,10 @@ function storySpeechText(text){
 }
 function storyVoiceScript(story){
   const lines=storyVoiceLines(story).map(line=>{
-    const actor=storyVoiceIdentity(line.name),delivery=STORY_VOICE_DIRECTIONS[line.delivery]?line.delivery:'neutral';
-    return {...line,actor,delivery,direction:STORY_VOICE_DIRECTIONS[delivery],
-      voice:STORY_VOICE_CAST[actor]||''};
+    const actor=line.actor||storyVoiceIdentity(line.name),delivery=line.direction?line.delivery:
+      (STORY_VOICE_DIRECTIONS[line.delivery]?line.delivery:'neutral');
+    return {...line,actor,delivery,direction:line.direction||STORY_VOICE_DIRECTIONS[delivery],
+      voice:line.voice||STORY_VOICE_CAST[actor]||''};
   });
   return {schema:1,episodeId:story.id,title:story.series+' · ตอน '+story.episode+' '+story.title,lines};
 }
@@ -67,8 +68,13 @@ function storyVoiceStudioApply(pack){
 }
 
 function storyVoiceLines(story) {
-  if (story.storyboard) return story.scenes.flatMap(scene=>scene.moments)
-    .filter(beat=>beat.subtitle).map(beat=>({...beat.subtitle,speechText:storySpeechText(beat.subtitle.text),name:beat.subtitle.speaker,delivery:storyBoardDelivery(beat.subtitle.text,beat.description)}));
+  if(story.storyboard) return story.scenes.flatMap(scene=>scene.moments.flatMap(beat=>{
+    const subtitle=beat.subtitle;
+    if(!subtitle)return [];
+    return [{...subtitle,speechText:storySpeechText(subtitle.text),name:subtitle.speaker,
+      delivery:storyBoardDelivery(subtitle.text,beat.description),
+      ...(beat.voiceDirection?{scene:scene.label,...beat.voiceDirection}:{})}];
+  }));
   const names=new Map([...story.cast,...(story.supportingCast||[])].map(a=>[a.id,a.name]));
   return FILM_DIALOGUE.map(([start,end,speaker,text,delivery])=>({start,end,speaker,text,speechText:storySpeechText(text),delivery:STORY_VOICE_BEATS[start]||delivery,name:names.get(speaker)||speaker}));
 }
@@ -101,14 +107,15 @@ function parseStoryVoicePack(pack,story) {
 }
 
 class StoryVoiceTrack {
-  constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;}
+  constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.filter=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;}
   get enabled(){return this._enabled;}
   set enabled(value){this._enabled=Boolean(value);this.syncFilmSpeech();}
   syncFilmSpeech(){filmFitSpeech(this._enabled&&this.pack?.episodeId===STORY_FILM.id?this.pack.clips:null);}
   stop(){
     if(this.source){try{this.source.stop();}catch{}try{this.source.disconnect();}catch{}}
     try{this.gain?.disconnect();}catch{}
-    this.source=null;this.gain=null;this.activeKey=null;this.anchor=null;
+    try{this.filter?.disconnect();}catch{}
+    this.source=null;this.gain=null;this.filter=null;this.activeKey=null;this.anchor=null;
   }
   clear(){this.loading++;this.stop();this.pack=null;this.syncFilmSpeech();}
   async load(file,story){
@@ -138,10 +145,17 @@ class StoryVoiceTrack {
     const buffer=context.createBuffer(1,clip.samples.length,24000);
     buffer.getChannelData(0).set(clip.samples);
     const source=context.createBufferSource(),gain=context.createGain();
-    source.buffer=buffer;source.playbackRate.value=rate;gain.gain.value=.8;
-    source.connect(gain);gain.connect(mix);
-    this.source=source;this.gain=gain;
-    source.onended=()=>{if(this.source===source){source.disconnect();gain.disconnect();this.source=null;this.gain=null;}};
+    source.buffer=buffer;source.playbackRate.value=rate;
+    gain.gain.value=.8*(clip.mixGain??1);
+    const filter=clip.channel==='archive'&&context.createBiquadFilter?context.createBiquadFilter():null;
+    if(filter){
+      filter.type='lowpass';filter.frequency.value=2450;filter.Q.value=.55;
+      source.connect(filter);filter.connect(gain);
+    }else source.connect(gain);
+    gain.connect(mix);this.source=source;this.gain=gain;this.filter=filter;
+    source.onended=()=>{if(this.source===source){
+      source.disconnect();filter?.disconnect();gain.disconnect();this.source=null;this.gain=null;this.filter=null;
+    }};
     source.start(0,offset);
   }
 }
