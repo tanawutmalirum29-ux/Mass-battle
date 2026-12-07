@@ -575,3 +575,23 @@ test('Still Alive episode eight frames the public excerpt and the private review
   assert.deepEqual(Array.from(r.voice,q=>q.talker),['teera','ploen','flower-vendor','lada',undefined,'registrar','mala','teera','napha','lada']);
   for(let i=0;i<r.lines.length;i++){assert.equal(r.voice[i].text,r.lines[i].text);assert.ok(r.voice[i].good);}
 });
+
+test('Still Alive episode nine keeps the witness record separate and returns both portraits',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[8]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const stages=s.scenes.map(scene=>f.sample(scene.start+.15).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const voice=lines.map(line=>{const fr=f.sample(line.start+.18);return {text:fr.subtitle.text,id:fr.actors.find(x=>x.speaking)?.id,
+      good:fr.camera.eye.every(Number.isFinite)&&fr.camera.target.every(Number.isFinite)};});
+    const witness=f.sample(26.98),meeting=f.sample(8.0),apology=f.sample(44.2),final=f.sample(82.249);
+    return {stages,lines,voice,duration:s.duration,
+      docs:meeting.props.map(x=>x.id),witness:witness.props.length,photos:final.props.map(x=>x.name),last:final.shot.number,
+      gap:Math.hypot(apology.actors[0].x-apology.actors[1].x,apology.actors[0].y-apology.actors[1].y)};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-perfume-archive','drama-lift-hall','drama-office-parking','drama-greenhouse']);
+  assert.equal(r.duration,82.25);assert.equal(r.lines.length,10);assert.equal(r.last,5);
+  assert.deepEqual(Array.from(r.docs),['family-archive-folder','appointment-paper']);assert.equal(r.witness,2);
+  assert.deepEqual(Array.from(r.photos),['รูปมาลา','รูปลดา']);assert.ok(r.gap>1.5);
+  assert.deepEqual(Array.from(r.voice,q=>q.id),['registrar','mala','somjai','serm','teera','lada','mala','teera','napha','lada']);
+  for(let i=0;i<r.lines.length;i++){assert.equal(r.voice[i].text,r.lines[i].text);assert.ok(r.voice[i].good);}
+});

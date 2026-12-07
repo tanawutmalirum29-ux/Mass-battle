@@ -1273,6 +1273,14 @@ function buildDramaGreenhouse(mesh){
 }
 
 function drawDramaGreenhouseProps(mesh,frame){
+  for(const q of frame.props||[])if(q.id==='drama-twin-portrait'){
+    const [x,y,z]=q.point,c=q.dark?'#6e656f':'#899da0';
+    mesh.box(x,y,z,.188,.061,.256,'#938369');
+    mesh.box(x,y-.032,z+.017,.158,.013,.223,'#dccfb8');
+    mesh.box(x,y-.040,z+.043,.086,.008,.087,c);
+    mesh.box(x,y-.041,z+.118,.053,.008,.069,'#ad947d');
+    mesh.box(x,y-.044,z+.177,.058,.008,.025,'#55565a');
+  }
   const p=frame.props?.find(h=>h.id==='greenhouse-bottle');if(!p)return;
   const [x,y,z]=p.point;
   mesh.cylinder([x,y,z],[x,y,z+.111],.085,'#8faaa2',9,.073);
@@ -1408,4 +1416,16 @@ function buildDramaFlowerShop(mesh){
   b(-4.8,8.29,0,1.18,1.1,3.11,'#afa18b');
   b(3.83,9.28,0,2.57,.33,1.2,'#9da394');
   buildDramaBangkokSkyline(mesh,64,false);
+}
+
+function buildDramaLiftHall(mesh){
+  buildDramaOfficeHall(mesh);
+  for(const x of [-.64,.64]){
+    mesh.box(x,-4.98,.08,1.255,.076,2.62,'#919e9f');
+    mesh.box(x,-4.931,.16,1.018,.021,2.36,'#a7b2b0');
+  }
+  mesh.box(0,-4.901,2.86,.57,.045,.224,'#697c7a');
+  for(const x of [-.105,0,.105])mesh.box(x,-4.872,2.96,.054,.016,.034,'#c3d0a9');
+  mesh.box(1.66,-4.92,1.11,.14,.07,.31,'#748989');
+  mesh.box(1.655,-4.876,1.269,.065,.014,.036,'#bec69e');
 }
