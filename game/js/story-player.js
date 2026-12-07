@@ -513,7 +513,7 @@ function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
-    story:true,hush:frame.setId==='drama-funeral'||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+    story:true,hush:(frame.setId==='drama-funeral'||frame.setId==='drama-temple-road'||frame.setId==='drama-office')||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
   storyVoice.tick(storyPlayer.story,storyPlayer.film.time,running&&!document.hidden,speed,battleAudio.context,battleAudio.mix);
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
@@ -649,7 +649,7 @@ function setupStoryWorkspace() {
     $('storyCamera').parentElement.hidden=true;
     $('storyShotMonitor').querySelector('.story-shot-note').textContent=film.illustratedShots?'เริ่มจากฉาก 3D · ฉากถัดไปเป็นบทฉากดำ':'บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
   }
-  $('filmLength').textContent=`${film.illustratedShots?'3D '+film.illustratedShots+' ฉาก + บทฉากดำ':film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
+  $('filmLength').textContent=`${film.illustratedShots?(film.illustratedShots>=storyPlayer.film.shots.length?'ภาพยนตร์ 3D ครบทุกฉาก':'3D '+film.illustratedShots+' ฉาก + บทฉากดำ'):film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
   $('filmSynopsis').textContent=film.synopsis || film.subtitle;
   const restore=storyElement('button',null,'แสดงเมนู');restore.id='storyRestore';restore.type='button';restore.onclick=()=>hideUI(false);document.body.append(restore);
   for(let i=0;i<4;i++){

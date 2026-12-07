@@ -1247,7 +1247,7 @@ function createStoryStage() {
     return {vao,vbo,count:0,capacity:0};
   };
   const staticBuffer=buffer(),dynamicBuffer=buffer();
-  let funeralBuffer=null;
+  const dramaSets=new Map();
   let activeStatic=staticBuffer;
   const world=new Float32Array(staticMesh.data);
   staticBuffer.count=world.length/9;
@@ -1290,13 +1290,14 @@ function createStoryStage() {
       gl.uniform3fv(hazeLoc,warm>.5?[.79,.78,.65]:[.69,.77,.71]);
       gl.uniform3fv(lightLoc,warm>.5?[1.07,.90,.65]:[.99,.98,.82]);
       gl.uniform3fv(sunLoc,frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
-      const funeral=frame.setId==='drama-funeral';
-      if(funeral&&!funeralBuffer){
-        const set=new StoryMesh();buildDramaFuneralSet(set);funeralBuffer=buffer();
-        const data=new Float32Array(set.data);funeralBuffer.count=data.length/9;
-        gl.bindBuffer(gl.ARRAY_BUFFER,funeralBuffer.vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+      const drama=storyDramaSetBuilder(frame.setId);
+      if(drama&&!dramaSets.has(frame.setId)){
+        const set=new StoryMesh();drama(set);const entry=buffer();
+        const data=new Float32Array(set.data);entry.count=data.length/9;
+        gl.bindBuffer(gl.ARRAY_BUFFER,entry.vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+        dramaSets.set(frame.setId,entry);
       }
-      activeStatic=funeral?funeralBuffer:staticBuffer;
+      activeStatic=drama?dramaSets.get(frame.setId):staticBuffer;
       if(!frame.portrait){gl.bindVertexArray(activeStatic.vao);gl.drawArrays(gl.TRIANGLES,0,activeStatic.count);}
       // Reuse a frozen frame, but never quantise live action: seeking to an
       // exact time must produce the same pose regardless of the previous shot.
@@ -1307,7 +1308,8 @@ function createStoryStage() {
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
         dynamicMesh.clear();
-        if(!frame.portrait&&!funeral)drawStorySetMotion(dynamicMesh,frame);
+        if(!frame.portrait&&!drama)drawStorySetMotion(dynamicMesh,frame);
+        if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
           const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
@@ -1324,7 +1326,7 @@ function createStoryStage() {
     },
     dispose(){
       lost=true;
-      for(const entry of [staticBuffer,dynamicBuffer,funeralBuffer].filter(Boolean)){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
+      for(const entry of [staticBuffer,dynamicBuffer,...dramaSets.values()]){gl.deleteBuffer(entry.vbo);gl.deleteVertexArray(entry.vao);}
       gl.deleteProgram(sceneProgram);gl.deleteProgram(skyProgram);
     }
   };
@@ -1336,16 +1338,22 @@ function createStoryStage() {
 // live frame for at most 1/10 second. A paused/seek frame is always exact;
 // reusing a different timestamp from the same tenth makes scrubbing depend
 // on playback history. Subtitles are drawn at native capture resolution.
+function storyDramaSetBuilder(id){
+  if(id==='drama-funeral')return buildDramaFuneralSet;
+  if(id==='drama-temple-road')return buildDramaTempleRoad;
+  if(id==='drama-office')return buildDramaOfficeSet;
+  return null;
+}
 let storySoftwareCache=null;
 function drawStorySoftware(ctx,frame,width,height) {
   if(!frame?.camera||!ctx)return false;
   if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
-  if(!storySoftwareCache)storySoftwareCache={world:null,funeral:null,canvas:document.createElement('canvas'),key:null};
-  const funeral=frame.setId==='drama-funeral';
-  if(funeral&&!storySoftwareCache.funeral){
-    const set=new StoryMesh();buildDramaFuneralSet(set);storySoftwareCache.funeral=set.data;
+  if(!storySoftwareCache)storySoftwareCache={world:null,drama:new Map(),canvas:document.createElement('canvas'),key:null};
+  const drama=storyDramaSetBuilder(frame.setId);
+  if(drama&&!storySoftwareCache.drama.has(frame.setId)){
+    const set=new StoryMesh();drama(set);storySoftwareCache.drama.set(frame.setId,set.data);
   }
-  if(!frame.portrait&&!funeral&&!storySoftwareCache.world) {
+  if(!frame.portrait&&!drama&&!storySoftwareCache.world) {
     // Canvas paints floors in elevation order, without a competing depth
     // buffer. Keep its broad source polygons, cutting only equal-height road
     // intersections so their paint order cannot change the visible material.
@@ -1375,7 +1383,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
   const view=storyStageLookAt(eye,target),halfH=Math.tan(safeFov*Math.PI/360),halfW=halfH*w/h;
   const dynamic=new StoryMesh();
-  if(!frame.portrait&&!funeral)drawStorySetMotion(dynamic,frame);
+  if(!frame.portrait&&!drama)drawStorySetMotion(dynamic,frame);
+  if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamic,frame);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
     const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast);
@@ -1438,7 +1447,7 @@ function drawStorySoftware(ctx,frame,width,height) {
       triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour:'rgb('+colour.join(',')+')'});
     }
   };
-  if(!frame.portrait)add(funeral?cache.funeral:cache.world);
+  if(!frame.portrait)add(drama?cache.drama.get(frame.setId):cache.world);
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
   for(const t of triangles) {

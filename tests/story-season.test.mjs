@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const context=vm.createContext({});
-for(const file of ['story-gait','story-props','story-film','story-season','story-drama-preview','story-drama-funeral','story-drama-stage','story-stage'])
+for(const file of ['story-gait','story-props','story-film','story-season','story-drama-preview','story-drama-funeral','story-drama-stage','story-stage','story-heads','story-villagers','story-actors'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const {STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS}=
   vm.runInContext('({STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS})',context);
@@ -125,7 +125,7 @@ test('the first three Still Alive shots share a separate Thai pavilion and timed
     return {source,story,film,mesh,second:dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1])};
   })()`,context);
   const {source,story,film,mesh,second}=x;
-  assert.equal(story.illustratedShots,3);
+  assert.equal(story.illustratedShots,5);
   assert.equal(second.illustratedShots,undefined);
   assert.equal(source.duration,story.duration);assert.equal(source.scenes,story.scenes);
   assert.equal(mesh.data.length%27,0);
@@ -151,8 +151,8 @@ test('the first three Still Alive shots share a separate Thai pavilion and timed
       assert.equal(f.actors.find(a=>a.speaking).name,subtitle.speaker);
     }
   }
-  assert.ok(film.sample(story.scenes[3].start).board);
-  assert.equal(film.sample(story.scenes[3].start).setId,undefined);
+  assert.equal(film.sample(story.scenes[4].start).setId,'drama-office');
+  assert.ok(plannedEpisodeFrame(0,second).board);
   assert.deepEqual(film.seek(6),at);
 });
 
@@ -200,4 +200,67 @@ test('the funeral exchange keeps distinct private and public delivery, safe mark
     for(const p of projected)assert.ok(p.w>.12&&p.x>.05&&p.x<.95&&p.y>.08&&p.y<.76,
       'speaking face visible '+t+' '+JSON.stringify(p));
   }
+});
+
+test('the temple road keeps the choice between cars visible and cues each speaker without changing the cut',()=>{
+  const result=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[0]),s=story.scenes[3],film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const mesh=new StoryMesh();buildDramaTempleRoad(mesh);
+    const cues=s.moments.map(a=>a.subtitle).filter(Boolean);
+    const samples=[];
+    for(let t=s.start;t<s.end;t+=.10){
+      const f=film.sample(t),a=f.actors.find(x=>x.id==='lada'),talker=f.actors.find(x=>x.speaking);
+      const close=Math.min(...f.actors.filter(x=>x!==a).map(x=>Math.hypot(a.x-x.x,a.y-x.y)));
+      const carClear=f.actors.every((p)=>!(Math.abs(p.x+3.92)<.99&&Math.abs(p.y+7.76)<2.1)
+        &&!(Math.abs(p.x-3.58)<1.09&&Math.abs(p.y+8.16)<2.34));
+      let angle=0;
+      if(talker){
+        const dx=f.camera.eye[0]-talker.x,dy=f.camera.eye[1]-talker.y;
+        angle=(dx*Math.cos(talker.heading)+dy*Math.sin(talker.heading))/Math.hypot(dx,dy);
+      }
+      samples.push({t,set:f.setId,close,carClear,speaking:f.actors.filter(x=>x.speaking).length,
+        subtitle:f.subtitle?.speaker,name:talker?.name,angle});
+    }
+    const a=film.sample(s.start+1.55).actors.find(x=>x.id==='lada'),b=film.sample(s.end-.025).actors.find(x=>x.id==='lada');
+    return {samples,cues:cues.map(c=>c.speaker).join('|'),next:film.sample(s.end).setId==='drama-office',
+      crossed:a.x<-1.5&&b.x>1.4,finite:mesh.data.every(Number.isFinite),triangles:mesh.data.length/27};
+  })()`,context);
+  assert.equal(result.cues,'ลุงเสริม|ลดา');
+  assert.ok(result.crossed&&result.next&&result.finite);
+  assert.ok(result.triangles>1000&&result.triangles<12000,'triangle budget: '+result.triangles);
+  for(const f of result.samples){
+    assert.equal(f.set,'drama-temple-road');
+    assert.ok(f.close>.72&&f.carClear,JSON.stringify(f));
+    assert.equal(f.speaking,f.subtitle?1:0);
+    assert.equal(f.name,f.subtitle);
+    if(f.name)assert.ok(f.angle>.40,'speaking face turns toward camera: '+f.name+' '+f.angle);
+  }
+});
+
+test('the office hands visibly land the ribbon and folder before the two exact inheritance cues',()=>{
+  const result=vm.runInContext(`(()=>{
+    const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[0]),scene=story.scenes[4],u=scene.start;
+    const film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
+    const mesh=new StoryMesh();buildDramaOfficeSet(mesh);
+    const world=(a,p)=>{const c=Math.cos(a.heading),s=Math.sin(a.heading),k=a.scale;
+      return [a.x+(p[0]*c-p[1]*s)*k,a.y+(p[0]*s+p[1]*c)*k,a.z+p[2]*k];};
+    let correct=true,maxReach=0,noCollision=true,finite=true;
+    for(let t=u;t<scene.end;t+=.08){
+      const f=film.sample(t),target=f.actors.filter(a=>a.speaking);
+      correct&&=f.setId==='drama-office'&&(!f.subtitle?!target.length:target.length===1&&target[0].name===f.subtitle.speaker);
+      for(const [i,a] of f.actors.entries()){
+        const pose=storyActorPose(a,t),g=a.contacts[i];
+        noCollision&&=a.y<=.53||a.y>=2.21;
+        if(g.weight>.99)maxReach=Math.max(maxReach,Math.hypot(...world(a,pose.hands[i]).map((x,j)=>x-g.point[j])));
+      }
+      const dynamic=new StoryMesh();drawDramaOfficeProps(dynamic,f);
+      finite&&=dynamic.data.every(Number.isFinite)&&f.props.every(p=>p.point.every(Number.isFinite)&&p.point[2]>=.89);
+    }
+    const justBefore=film.sample(u+4.25),after=film.sample(u+5.1),again=film.sample(scene.end-.01);
+    const rested=JSON.stringify(after.props)===JSON.stringify(again.props);
+    const successive=justBefore.props[0].point[2]===after.props[0].point[2]&&justBefore.props[1].point[2]>after.props[1].point[2];
+    return {correct,maxReach,rested,successive,noCollision,finite:finite&&mesh.data.every(Number.isFinite)};
+  })()`,context);
+  assert.ok(result.correct&&result.rested&&result.successive&&result.noCollision&&result.finite,JSON.stringify(result));
+  assert.ok(result.maxReach<.025,'desk hand contact error '+result.maxReach);
 });

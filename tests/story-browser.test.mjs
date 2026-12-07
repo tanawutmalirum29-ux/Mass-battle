@@ -559,7 +559,7 @@ test('offline mobile build plays the market in both renderers and records later 
       const gesture=storyPlayer.frame.actors.find(a=>a.id==='child').action;
       const episodeCount=$('filmChoices').children.length;
       $('storyLibrary').click();$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
-      const art=storyPlayer.stage.render,boardIDs=[],dramaIDs=[],outOfFrame=[];
+      const art=storyPlayer.stage.render,boardIDs=[],dramaIDs=[],illustratedIDs=[],outOfFrame=[];
       let paints=0,copied='',expected='';
       // The hybrid episode may draw its illustrated opener on selection;
       // none of the textual cards themselves should invoke the 3D stage.
@@ -572,7 +572,13 @@ test('offline mobile build plays the market in both renderers and records later 
           if(control.max!==entry.shots.length||$('storySeek').max!==String(entry.story.duration))throw Error('wrong episode controls');
           control.apply(entry.shots.length);seekStoryFilm(entry.story.duration-.1);
           const frame=storyPlayer.frame;
-          if(frame.shot.remaining>.11||!frame.board.description||!$('storyTab1').hidden)throw Error('wrong end card');
+          if(frame.shot.remaining>.11||!$('storyTab1').hidden)throw Error('wrong ending');
+          if(entry.story.illustratedShots===entry.shots.length){
+            if(frame.board||!frame.setId||!frame.camera)throw Error('fully illustrated final shot must render in 3D');
+            if($('filmLength').textContent.includes('บทฉากดำ'))throw Error('fully illustrated runtime wrongly labels the episode as a storyboard');
+            illustratedIDs.push(entry.story.id);continue;
+          }
+          if(!frame.board?.description)throw Error('wrong end card');
           const corner=ctx.getImageData(5,5,1,1).data;if(corner[0]+corner[1]+corner[2]!==0)throw Error('expected black');
           (entry.story.series===STORY_FILM.series?boardIDs:dramaIDs).push(entry.story.id);
         }
@@ -590,13 +596,14 @@ test('offline mobile build plays the market in both renderers and records later 
         }finally{ctx.fillText=fill;}
       }finally{storyPlayer.stage.render=art;}
       selectWorkspace('gate-of-dawn');
-      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,dramaIDs,paints,
+      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,dramaIDs,illustratedIDs,paints,
         captured:copied.includes(expected),outOfFrame,resumed:storyPlayer.film.time};
     });
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
     assert.equal(result.episodeCount,12);
     assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
-    assert.deepEqual(result.dramaIDs,Array.from({length:12},(_,i)=>'still-alive-ep'+String(i+1).padStart(2,'0')));
+    assert.deepEqual(result.illustratedIDs,['still-alive-ep01']);
+    assert.deepEqual(result.dramaIDs,Array.from({length:11},(_,i)=>'still-alive-ep'+String(i+2).padStart(2,'0')));
     assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
     assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
     assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
@@ -794,18 +801,20 @@ test('Still Alive opens a real memorial scene in both renderers before returning
       const voicePhase=storyPlayer.frame;
       const cue=voicePhase.subtitle.text,who=voicePhase.actors.filter(a=>a.speaking).map(a=>a.name);
       const staged=[];
-      for(const index of [1,2]){
+      for(const index of [1,2,3]){
         const scene=storyPlayer.film.shots[index],line=scene.moments.find(x=>x.subtitle).subtitle;
         seekStoryFilm(line.start+.15);
         const frame=storyPlayer.frame;
         staged.push({shot:frame.shot.number,board:!!frame.board,set:frame.setId,
           voice:frame.subtitle.speaker,talkers:frame.actors.filter(a=>a.speaking).map(a=>a.name)});
       }
-      const other=storyPlayer.film.shots[3].start+.1;
+      const other=storyPlayer.film.shots[4].start+.1;
       seekStoryFilm(other);
+      const finale={board:!!storyPlayer.frame.board,set:storyPlayer.frame.setId};
+      selectWorkspace('still-alive-ep02');seekStoryFilm(1);
       const tail={board:!!storyPlayer.frame.board,shot:storyPlayer.frame.shot.number};
       selectWorkspace('gate-of-dawn');seekStoryFilm(6.1);
-      return {first,tail,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
+      return {first,tail,finale,staged,cue,who,city:storyPlayer.frame.actors.length,cityStage:storyPlayer.stage?.metrics||null};
     });
     assert.equal(report.first.shot,1);assert.equal(report.first.set,'drama-funeral');
     assert.equal(report.first.board,false);assert.ok(report.first.pixel>70);assert.equal(report.first.mode,noGL);
@@ -816,9 +825,11 @@ test('Still Alive opens a real memorial scene in both renderers before returning
     assert.equal(report.cue,'ธีร... ทำไมมาลาถึงยืนอยู่ข้างคุณ');assert.deepEqual(report.who,['ลดา']);
     assert.deepEqual(report.staged,[
       {shot:2,board:false,set:'drama-funeral',voice:'มาลา',talkers:['มาลา']},
-      {shot:3,board:false,set:'drama-funeral',voice:'มาลา',talkers:['มาลา']}
+      {shot:3,board:false,set:'drama-funeral',voice:'มาลา',talkers:['มาลา']},
+      {shot:4,board:false,set:'drama-temple-road',voice:'ลุงเสริม',talkers:['ลุงเสริม']}
     ]);
-    assert.deepEqual(report.tail,{board:true,shot:4});assert.ok(report.city>10);
+    assert.deepEqual(report.finale,{board:false,set:'drama-office'});
+    assert.deepEqual(report.tail,{board:true,shot:1});assert.ok(report.city>10);
     await page.close();
   }
 });

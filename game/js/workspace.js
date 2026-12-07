@@ -59,7 +59,7 @@ function showModeMenu(series) {
   $('filmChoices').hidden = !series;
   if(series){
     $('filmChoices').replaceChildren(...series.episodes.map(({story,shots})=>{
-      const detail=storyTimeLabel(story.duration)+' นาที · '+(story.illustratedShots?'3D '+story.illustratedShots+' ฉาก · ที่เหลือเป็นบทฉากดำ':story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก';
+      const detail=storyTimeLabel(story.duration)+' นาที · '+(story.illustratedShots?(story.illustratedShots>=shots.length?'3D ครบทุกฉาก':'3D '+story.illustratedShots+' ฉาก · ที่เหลือเป็นบทฉากดำ'):story.storyboard?'บทฉากดำ':'ภาพยนตร์')+' · '+shots.length+' ฉาก';
       const card=libraryCard(story.id,episodeLabel(story),detail);
       card.dataset.film=story.id;
       return card;
