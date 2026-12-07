@@ -483,6 +483,25 @@ test('the bowl foot stays in front of the pottery shelf in the Canvas close-up',
   assert.ok(result.wood[0]>result.wood[2]+35,'the shelf still shows directly beneath the bowl');
 });
 
+test('the shelf never paints over the bowl during either tapping shot in Canvas',{timeout:35000},async t=>{
+  const page=await open(t,{noGL:true,viewport:{width:360,height:640}});
+  const report=await page.evaluate(()=>{
+    const output=document.createElement('canvas');output.width=360;output.height=640;
+    const g=output.getContext('2d');
+    return [[304,[[135,394],[140,401]]],[316.4,[[232,423],[240,435]]]].map(([time,points])=>{
+      seekStoryFilm(time);
+      const frame=storyPlayer.frame;
+      drawStorySoftware(g,frame,360,640);
+      return {shot:frame.shot.number,text:frame.subtitle?.text,
+        pixels:points.map(([x,y])=>Array.from(g.getImageData(x,y,1,1).data))};
+    });
+  });
+  assert.deepEqual(report.map(row=>row.shot),[33,34]);
+  assert.match(report[0].text,/เคาะสองที/);assert.match(report[1].text,/ทีสุดท้าย/);
+  for(const row of report)for(const [r,g,b] of row.pixels)
+    assert.ok(g>r+25&&b>r+25,'glaze must be visible instead of brown shelf');
+});
+
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
   const page=await open(t);
   await page.evaluate(()=>{window.previousCanvas=canvas; seekStoryFilm(55);});
