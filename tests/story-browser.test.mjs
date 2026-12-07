@@ -217,7 +217,7 @@ test('shot notes follow the visible cast, camera and current gestures without li
   const page=await open(t,{sdk:true});
   const report=await page.evaluate(()=>{
     const at=time=>{seekStoryFilm(time);const {cast,activity,context,visibleIds}=storyShotInspector();return {cast,activity,context,visibleIds};};
-    const mother=at(26),palace=at(37),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
+    const mother=at(26),palaceWide=at(35.5),palace=at(37),king=at(41.1),ward=at(63.2),scout=at(114.5),treatment=at(232),escort=at(240);
     seekStoryFilm(37);storyPlayer.camera='follow';storyPlayer.actor='king';
     storyPlayer.cues=[{actor:'king',action:'wave',start:36,duration:3}];
     const cue=storyShotInspector().activity;
@@ -229,14 +229,16 @@ test('shot notes follow the visible cast, camera and current gestures without li
       const info=storyShotInspector();
       return [info.cast.length,info.activity.length,info.context.length];
     });
-    return {mother,palace,ward,scout,treatment,escort,cue,follow:follow.label,sizes};
+    return {mother,palaceWide,palace,king,ward,scout,treatment,escort,cue,follow:follow.label,sizes};
   });
   assert.match(report.mother.cast,/สาย.*มะลิ/);assert.doesNotMatch(report.mother.cast,/ราชาอัคริน|ราชินีมาลินี/);
   assert.match(report.mother.activity,/มะลิ: พูด/);assert.match(report.mother.context,/เกวียนครอบครัวติดร่อง/);
-  // The palace two-shot keeps Rin and the king visibly in the same frame.
-  assert.match(report.palace.cast,/ริน/);assert.match(report.palace.cast,/ราชาอัคริน/);
-  assert.doesNotMatch(report.palace.cast,/พิม|มะลิ/);
-  assert.ok(report.palace.visibleIds.includes('scout')&&report.palace.visibleIds.includes('king'));
+  // The establishing view lists both; the two speaking close-ups must not
+  // pad their notes with listeners the lens has deliberately cropped out.
+  assert.ok(report.palaceWide.visibleIds.includes('scout')&&report.palaceWide.visibleIds.includes('king'));
+  assert.match(report.palace.cast,/ริน/);assert.doesNotMatch(report.palace.cast,/ราชาอัคริน|พิม|มะลิ/);
+  assert.ok(report.palace.visibleIds.includes('scout')&&!report.palace.visibleIds.includes('king'));
+  assert.match(report.king.cast,/ราชาอัคริน/);assert.ok(report.king.visibleIds.includes('king'));
   assert.ok(!report.palace.visibleIds.includes('medic')&&!report.palace.visibleIds.includes('child'));
   assert.match(report.ward.cast,/พิม/);assert.match(report.ward.context,/เตียงในหอผู้ป่วย/);
   assert.ok(report.scout.visibleIds.includes('scout'),'A tower bounding square must not hide a clear view of Rin');
