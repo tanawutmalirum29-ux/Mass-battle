@@ -86,7 +86,13 @@ for(const id of run('filmLibrary.map(entry=>entry.story.id)')){
   run('selectWorkspace('+JSON.stringify(id)+')');
   assert.equal($('storyChapters').children.length,run('storyPlayer.film.shots.length'));
   assert.match($('playingTitle').textContent,new RegExp('ตอนที่ '+run('storyPlayer.story.episode')));
-  assert.equal($('storyVoiceToggle').disabled,true);
+  assert.equal($('storyVoiceToggle').disabled,id!=='gate-of-dawn-2');
+  assert.equal($('storyVoiceClear').disabled,true);
+  if(id==='gate-of-dawn-2'){
+    assert.match($('storyVoiceState').textContent,/เสียงผู้บรรยายไทย/);
+    $('storyVoiceToggle').click();assert.equal($('storyVoiceToggle').getAttribute('aria-pressed'),'false');
+    $('storyVoiceToggle').click();assert.equal($('storyVoiceToggle').getAttribute('aria-pressed'),'true');
+  }
   for(const resolution of formats){
     run('setResolution('+JSON.stringify(resolution)+')');
     assert.equal($('storyResolution').value,resolution);

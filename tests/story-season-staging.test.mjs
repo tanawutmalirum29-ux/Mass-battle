@@ -8,7 +8,7 @@ for(const file of ['story-gait','story-props','story-film','story-season','story
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context,{filename:file+'.js'});
 const {episodes,sample,cast,drama}=vm.runInContext('({episodes:PLANNED_EPISODES,sample:plannedEpisodeFrame,cast:GATE_SEASON_CAST,drama:DRAMA_PREVIEW_EPISODES})',context);
 
-test('all 44 later Gate scenes have the right speaker, visible action props and repeatable frames',()=>{
+test('all later Gate scenes have the right speaker, visible action props and repeatable frames',()=>{
   let scenes=0;
   const types=new Set();
   for(const story of episodes){
@@ -35,7 +35,7 @@ test('all 44 later Gate scenes have the right speaker, visible action props and 
       }
     }
   }
-  assert.equal(scenes,44);
+  assert.equal(scenes,49);
   assert.deepEqual([...types].sort(),['dyehouse','ferry','gate','granary','market','mill','riverbank','ward','workshop']);
   assert.equal(cast.child.scale,.62);
   assert.notDeepEqual(cast.child.villager,cast.fai.villager,'the two children have separate identities');
@@ -76,7 +76,7 @@ test('all Gate continuation frames at 60fps keep finite geometry and continuous 
       previous=frame;
     }
   }
-  assert.equal(checked,214260);
+  assert.equal(checked,episodes.reduce((total,story)=>total+story.duration*60,0));
   assert.ok(maxSpeed>0&&minGap>.48);
 });
 
@@ -127,7 +127,7 @@ test('reviewed Gate shots keep foreground heads from covering the lead or fillin
   const projection=vm.runInContext('({look:storyStageLookAt,perspective:storyStagePerspective,multiply:storyStageMultiply})',context);
   let reviewed=0;
   for(const story of episodes)for(const scene of story.scenes){
-    // Match the 44 scene contact-sheet frames, including the obstructed map
+    // Match the scene contact-sheet frames, including the obstructed map
     // at Gate 3 / scene 2 and the former head-sized foreground in Gate 12.
     const time=scene.start+(scene.end-scene.start)*.52,frame=sample(time,story);
     const beat=scene.moments[frame.season.beatIndex],cue=scene.staging.actions[frame.season.beatIndex].split(':')[0];
@@ -161,7 +161,7 @@ test('reviewed Gate shots keep foreground heads from covering the lead or fillin
       reviewed++;
     }
   }
-  assert.equal(reviewed,88);
+  assert.equal(reviewed,2*episodes.reduce((total,story)=>total+story.scenes.length,0));
 });
 
 

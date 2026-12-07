@@ -50,17 +50,19 @@ try{
     const output=document.createElement('canvas');output.width=360;output.height=640;const g=output.getContext('2d');
     const create=disableCull=>({world:null,drama:new Map(),canvas:document.createElement('canvas'),key:null,disableCull});
     const old=create(true),fast=create(false),report=[];
-    for(const time of [4,28.24,284.2,304,316.4]){
-      const frame=filmFrameAt(time);let a=performance.now();drawStorySoftware(g,frame,360,640,old);const baselineMs=performance.now()-a,reference=g.getImageData(0,0,360,640).data;
+    const episodeTwo=filmLibrary.find(entry=>entry.story.id==='gate-of-dawn-2').create();
+    const cases=[...[4,28.24,284.2,304,316.4].map(time=>({id:'gate-of-dawn',time,frame:filmFrameAt(time)})),...[8,150,430].map(time=>({id:'gate-of-dawn-2',time,frame:episodeTwo.sample(time)}))];
+    for(const {id,time,frame} of cases){
+      let a=performance.now();drawStorySoftware(g,frame,360,640,old);const baselineMs=performance.now()-a,reference=g.getImageData(0,0,360,640).data;
       a=performance.now();drawStorySoftware(g,frame,360,640,fast);const optimizedMs=performance.now()-a,pixels=g.getImageData(0,0,360,640).data;
-      report.push({time,baselineMs,optimizedMs,pixelEqual:pixels.every((v,i)=>v===reference[i])});
+      report.push({id,time,baselineMs,optimizedMs,pixelEqual:pixels.every((v,i)=>v===reference[i])});
     }
     return report;
   }):[];
   const output={schema:1,profile,backend,note:'Headless Chromium on CI hardware, not a physical iPad; CPU submission and callback intervals are distinct from GPU time.',films,battles,playback,comparison,errors};
   await mkdir(resolve(root,'test-results'),{recursive:true});await writeFile(resolve(root,'test-results/benchmark-'+profile+'-'+backend+'.json'),JSON.stringify(output,null,2));
   console.log(JSON.stringify({coverage:films.completedScenes,total:films.expectedScenes,summary:films.summary,worst:[...films.scenes].sort((a,b)=>b.summary.cpu.p95-a.summary.cpu.p95).slice(0,10).map(s=>({story:s.story,shot:s.shot,p95:s.summary.cpu.p95,phases:s.summary.phases})),battles:battles.map(b=>({count:b.count,mode:b.mode,summary:b.summary})),playback:playback.map(p=>({id:p.id,summary:p.summary})),comparison,errors},null,2));
-  assert.equal(films.expectedScenes,135);assert.equal(films.completedScenes,films.expectedScenes);assert.equal(films.errors.length,0);assert.deepEqual(errors,[]);
+  assert.equal(films.expectedScenes,140);assert.equal(films.completedScenes,films.expectedScenes);assert.equal(films.errors.length,0);assert.deepEqual(errors,[]);
   assert.ok(battles.every(b=>b.summary.samples>0&&b.summary.callbackFps>0&&(backend==='webgl'?b.summary.counts.battleWebGL>0: b.summary.counts.battleCanvas>0)));
   assert.ok(playback.every(p=>p.summary.samples>0&&p.summary.phases.audio&&p.summary.phases.ui),'Live playback must exercise audio and UI');
   assert.ok(comparison.every(c=>c.pixelEqual),'Static culling must not change the rendered image');

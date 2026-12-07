@@ -1,14 +1,24 @@
 'use strict';
 
 // Each beat is [seconds, visible action, optional speaker, optional line].
-// Editing a beat moves every subsequent card, subtitle, cut and end point.
-function planEpisode(episode,title,synopsis,script) {
+// Narrated beats also set the second at which the narrator introduces the quote
+// and the Thai reporting verb. On a silent hold that second ends the narration.
+function planEpisode(episode,title,synopsis,script,narrator) {
   let time=0;
   const scenes=script.map(([location,label,beats])=>{
     const start=time;
-    const moments=beats.map(([seconds,description,speaker,text])=>{
+    const moments=beats.map(([seconds,description,speaker,text,turnAt,verb])=>{
       if(!(seconds>0)||!description||Boolean(speaker)!==Boolean(text))throw Error('ข้อมูลบทไม่ครบ · '+label);
       const at=time;time+=seconds;
+      if(narrator){
+        const start=at+.55,turn=at+(turnAt??seconds-.55),end=time-.55;
+        if(turn<=start||turn>end||(speaker&&(!verb||end-turn<4)))throw Error('เวลาอ่านบทไม่ตรงภาพ · '+label);
+        const narration={speaker:narrator,text:description,start,end:speaker?turn-.35:turn};
+        const subtitle=speaker?{speaker,text,start:turn,end}:null;
+        const readings=[narration];
+        if(subtitle)readings.push({speaker:narrator,text:speaker+verb+' “'+text+'”',start:turn,end});
+        return {start:at,end:time,description,subtitle,readings};
+      }
       const subtitle=speaker?{speaker,text,start:at+3,end:Math.min(time-1,at+3+Math.max(6,Math.ceil([...text].length/6)))}:null;
       return {start:at,end:time,description,subtitle};
     });
@@ -16,36 +26,60 @@ function planEpisode(episode,title,synopsis,script) {
   });
   if(time<300)throw Error('ตอนที่ '+episode+' สั้นกว่า 5 นาที');
   return {episode,id:'gate-of-dawn-'+episode,series:STORY_FILM.series,title,synopsis,duration:time,scenes,
-    storyboard:true,cast:[],supportingCast:[]};
+    storyboard:true,narrator,cast:[],supportingCast:[]};
 }
 
 const PLANNED_EPISODES = [
-  planEpisode(2,'เสียงจากโรงย้อม','สายพามะลิตามเสียงไปถึงโรงย้อม เด็กต้องตัดสินใจว่าจะถามหาพ่อก่อน หรือฟังคนที่กำลังขอให้ช่วย',[
-    ['ตลาดเช้าริมประตู','ฟังให้จบ',[
-      [18,'ชามยังอยู่ที่ปลายแผง สายตักข้าวใส่ห่อสองห่อ มะลิเอามือกันห่อที่สองไว้','มะลิ','ห่อนี้ของพ่อ แม่ผูกปมหลวม ๆ นะ'],
-      [20,'ธามให้ทั้งคู่ฟังระหว่างที่ทหารยกกลอน เสียงเหล็กแห้งสั้น เสียงที่มะลิเพิ่งได้ยินจากโรงย้อมกลวงกว่านั้น','ธาม','เหล็กมันตัดเสียงทันที แต่ที่เจ้าได้ยิน หางเสียงมันยังอยู่ใช่ไหม'],
-      [22,'รินขอพักการยิงทั้งสองฝั่งก่อนออกไปกับสาย วางผ้าขาวบนหลัก นัดคนเฝ้าตลาดให้ดูสัญญาณกลับ','ริน','ถ้าเห็นผ้ากลับมา ค่อยตั้งหม้อ อย่าให้ข้าวไหม้อีก'],
-      [19,'สายพาลูกออกทางเดินข้างกำแพง ทิ้งชามไว้ที่เดิมให้คนซึ่งอาจกลับมาก่อน']
+  planEpisode(2,'เสียงจากโรงย้อม','มะลิเก็บข้าวไว้ให้พ่อหนึ่งห่อ แล้วตามเสียงเคาะจากตลาดข้ามสะพานไปโรงย้อม ที่นั่นมีคนกำลังรอข้าวห่อนั้นอยู่เหมือนกัน',[
+    ['ตลาดเช้าอรุณนคร · แผงป้าแป้น','ที่ว่างข้างชาม',[
+      [16,'สายตั้งใจจะรอถึงพรุ่งนี้ แต่เสียงไม้ดังซ้ำก่อนป้าแป้นเก็บร้าน มะลิวางมือข้างชามใบบิ่น ตรงที่พ่อเคยวางมือ'],
+      [18,'สายแบ่งข้าวร้อนใส่ใบตองสองใบ มะลิเลือกใบที่ใหญ่กว่าให้พ่อ','มะลิ','แม่ผูกหลวม ๆ นะ พ่อแกะปมมือเดียวไม่เก่ง',9,'กระซิบบอกแม่ว่า'],
+      [17,'ป้าแป้นขยับเข่งให้พ้นทาง สายเกือบหยิบชามติดมือไปด้วย','ป้าแป้น','ทิ้งไว้กับป้า ถ้าเดชกลับมาก่อน ป้าจะได้ตักให้เขาเลย',8,'ร้องบอกสายว่า']
     ]],
-    ['แนวตากผ้า','คนหลังม่านคราม',[
-      [20,'แผ่นผ้าเปียกบังฝั่งตรงข้าม มะลิเคาะเสาไม้ เสียงตอบมาเร็วเสียจนเด็กชะงัก','มะลิ','พ่อเหรอ… ถ้าใช่เคาะอีกทีได้ไหม'],
-      [22,'มือเล็กเลิกชายผ้าขึ้น เด็กผู้หญิงมีคราบครามถึงข้อศอก ใช้สากย้อมผ้าแทนไม้พาย','ฝ้าย','พี่คนเรือสอนไว้ เผื่อหนูตะโกนแล้วไม่มีใครได้ยิน'],
-      [19,'มะลิเกือบถามชื่อคนเรือ แต่เห็นฝ้ายประคองชายชราที่นั่งอยู่เหนือระดับน้ำเพียงขั้นเดียว'],
-      [21,'มะลิแกะห่อข้าวของพ่อ ใส่ตะกร้าที่รินส่งข้ามไป ห่อข้าวถึงมือชายชราก่อน','มะลิ','พ่อกินช้าจนเย็นทุกวัน คนนี้กินตอนร้อน ๆ เถอะ']
+    ['กว้านข้างประตูใต้','ฟังให้จบ',[
+      [17,'ธามฟังมะลิเล่าเรื่องเสียงที่มะลิเพิ่งได้ยินจากโรงย้อม พอเขาพยักหน้า ทหารก็ยกกลอนให้ลองฟัง','ธาม','ลองหลับตาดูสิ เสียงที่ตอบหนูหยุดห้วนอย่างนี้ไหม',10,'ถามมะลิว่า'],
+      [16,'มะลิส่ายหน้า เสียงกลอนเหล็กขาดทันที ส่วนเสียงที่ตอบชามมีหางก้องเหมือนไม้ท้องเรือ','มะลิ','ดังสองที แล้วเว้นที่ไว้หน่อยหนึ่ง พ่อชอบให้หนูนับตรงนั้น',8,'อธิบายว่า'],
+      [16,'รินขอพักยิงแล้วชูผ้าขาวให้ยามทั้งสองฝั่งเห็น เมื่อผ้าอีกผืนยกตอบ ประตูเปิด สายพาลูกผ่านซุ้มประตูไป']
     ]],
-    ['ชานโรงย้อม','สีที่สูงกว่าน้ำ',[
-      [19,'ฝ้ายผูกเศษผ้ากับตะกร้าขากลับ บนนั้นมีเส้นเข้มสามเส้นกับจุดกลมหนึ่งจุด','ฝ้าย','เส้นบนสุดหนูเพิ่งขีดเมื่อกี้ ระวังสีมันยังติดมือ'],
-      [21,'รินอ่านเส้นเป็นถนน ฝ้ายส่ายหน้าจนชายผ้าบังตา สายพลิกผ้าให้เส้นเข้มอยู่ด้านล่าง','สาย','เส้นนี่อยู่บนผนังใช่ไหม สูงถึงหัวเข่าคนไหนแล้ว'],
-      [18,'ฝ้ายแตะเข่าชายชรา แตะเส้นบนสุด แล้วชี้ขึ้นเหนือน้ำ ระดับน้ำเพิ่มทั้งที่ฝนหยุดแล้ว'],
-      [22,'รินพาชายชราข้ามทางส่งคนให้พิม ระหว่างรอเที่ยวถัดไป มะลิถามถึงพ่อ ฝ้ายวางสากแล้วชี้เนินดิน','ฝ้าย','เขาพาคนเดินไม่ไหวไปที่เนินดิน บอกว่าถ้าน้ำลดจะย้อนมา']
+    ['สะพานหินข้ามคูเมือง','กลางสะพานได้ยินอะไร',[
+      [17,'เสียงฝีเท้าสะท้อนใต้ซุ้ม พอถึงกลางสะพาน มะลิได้ยินน้ำกระทบเสาท่าทางขวามือ','ริน','พ้นสะพานแล้วเลี้ยวตามราวผ้า เดี๋ยวจะเห็นท่าคนย้อม',9,'บอกทางว่า'],
+      [16,'อีกฝั่งมีผ้าครามผืนหนึ่งกระตุก ทั้งที่ชายผ้าผืนอื่นห้อยนิ่ง สายบังแดดให้ลูกมอง','สาย','เห็นมือไหมลูก อยู่ต่ำกว่าราวตั้งเยอะ',9,'ถามว่า'],
+      [15,'เสียงเคาะดังขึ้นอีก คราวนี้สายได้ยินด้วย สองแม่ลูกเดินลงสะพานพร้อมกัน ห่อข้าวใบใหญ่ยังอุ่นอยู่ในมือมะลิ']
     ]],
-    ['ห้องช่างประตู','รอยน้ำผิดฝั่ง',[
-      [20,'พิมรับชายชราที่ทางส่งคน สายพับผ้าเปียกวางข้างแผนเมืองของธาม'],
-      [18,'จุดกลมตรงโรงย้อมบนผ้าไปทับที่ว่างบนแผนที่ ไม่มีเนินหรือทางน้ำให้ตาม','ธาม','ข้าเขียนแผนนี้เอง ตรงนั้นข้าจำได้ว่าไม่มีบ้าน'],
-      [21,'ยายอุ่นขอให้ธามยกขอบกรอบ เผยเส้นคลองสีน้ำตาลที่ถูกพับซ่อนไว้ เธอใช้นิ้วเลอะครามลากตามเส้นเดิม','ยายอุ่น','ตอนข้ายังสั้นกว่าโต๊ะนี้ เรือมาจอดใต้หน้าต่างร้านได้'],
-      [20,'ธามปลดแผนที่ทั้งกรอบลงจากผนัง ด้านหลังมีรอยพับเป็นสายน้ำที่หายไป']
+    ['ลานราวตากผ้าข้างโรงย้อม','คนหลังม่านคราม',[
+      [14,'มะลิหยุดหน้าราวผ้า เธอเคาะเสาไม้ตามจังหวะที่พ่อเคยสอน แล้วเงี่ยหูฟัง',null,null,6.3],
+      [16,'ที่ชายผ้ามีรอยนิ้วเล็ก ๆ สีคราม มะลิยังมองไม่เห็นหน้าเจ้าของมือ','มะลิ','พ่อเหรอ ถ้าได้ยินหนู ช่วยเปิดผ้าที',8,'เรียกผ่านราวผ้าว่า'],
+      [19,'เด็กหญิงโผล่มาจากข้างราว สากไม้ในมือเปื้อนครามไปถึงด้าม เธอชื่อฝ้าย','ฝ้าย','คนเรือสอนให้หนูเคาะแบบนี้ เขาว่าไกลแค่ไหนลูกเขาก็จำได้',9,'เล่าให้มะลิฟังว่า'],
+      [14,'มะลิอ้าปากจะถามชื่อคนเรือ ฝ้ายกลับหันไปหาชายชราที่นั่งตัวสั่นอยู่บนชาน เด็กทั้งสองจึงมองไปทางเดียวกัน']
+    ]],
+    ['ท่ารับผ้าริมน้ำ','ข้าวที่ยังร้อน',[
+      [16,'น้ำซึมขึ้นมาตามร่องไม้ ฝ้ายแตะเข่าชายชราให้เขารู้ว่ายังมีคนอยู่ด้วย','ฝ้าย','ตาจ๋า ข้าวกำลังมา ไม่ต้องลุกไปรับนะ',8,'ก้มลงบอกตาว่า'],
+      [19,'มะลิคลี่ปมหลวม ๆ ที่ผูกไว้ให้พ่อ กลิ่นข้าวลอยขึ้นมา เธอตัดสินใจก่อนจะเงยหน้าหาแม่','มะลิ','ให้ตากินตอนร้อน ๆ เถอะ ถ้าเจอพ่อ หนูจะแบ่งห่อของหนูเอง',9,'บอกสายว่า'],
+      [18,'รินรับห่อใบตองส่งต่อให้ฝ้าย ชายชรารับด้วยสองมือ ข้าวเม็ดหนึ่งติดนิ้วสีครามของเด็ก','ชายชรา','หนูสองคนชื่ออะไร ตาจะได้จำถูกว่ากินข้าวของใคร',10,'ถามว่า'],
+      [14,'มะลิบอกชื่อของตัวเองแล้วชี้ไปที่ฝ้าย ชายชราทวนชื่อทั้งสองช้า ๆ จนจำได้ สายเพิ่งเห็นว่าลูกยิ้ม']
+    ]],
+    ['ชานขึงผ้าข้างโรงย้อม','สีที่สูงกว่าน้ำ',[
+      [17,'ฝ้ายคลี่เศษผ้าเปียกให้ดู มีเส้นครามสามเส้นกับจุดกลมหนึ่งจุด รินใช้นิ้วลากตามเส้น','ริน','จากท่านี้ต้องเดินตามเส้นไหนถึงจะถึงเนิน',9,'ถามฝ้ายว่า'],
+      [18,'ฝ้ายพลิกผ้าตั้งขึ้น เอาขอบล่างแนบข้อเท้าตัวเอง เส้นบนสุดอยู่พอดีเข่า','ฝ้าย','นี่ขาต่างหาก น้ำถึงไหนหนูก็ขีดไว้ ตรงจุดนี้คือเสาที่ตานั่งพิง',9,'อธิบายว่า'],
+      [15,'สายมองจากเส้นแรกไปเส้นสุดท้าย ฝนหยุดมาครึ่งค่อนวันแล้ว น้ำกลับสูงขึ้นทีละขีด เธอขอเอาผ้าไปให้ช่างประตูดู']
+    ]],
+    ['ทางเกวียนเชิงสะพาน','คำถามที่รอได้',[
+      [17,'พอชายชรากินหมด รินพาเขามาพักที่เชิงสะพาน มะลิเพิ่งได้ถามสิ่งที่เก็บไว้ตั้งแต่เห็นสาก','มะลิ','คนที่สอนฝ้าย เขาชื่อเดชหรือเปล่า',10,'ถามเบา ๆ ว่า'],
+      [19,'ฝ้ายจำชื่อได้ ที่จำแม่นกว่าชื่อคือคนเรือยอมให้คนเดินช้าขึ้นก่อนเสมอ','ฝ้าย','พี่เดชพาคนเดินไม่ไหวไปที่เนิน เขาบอกว่าถ้าน้ำลด จะย้อนมารับตา',9,'ตอบมะลิว่า'],
+      [16,'มะลิหันไปมองเนิน เห็นเพียงยอดไม้ไกล ๆ ครั้งนี้เธอฝากให้ฝ้ายช่วยฟังเสียงตอบ ส่วนตัวเองจะไปตามหาทางกับแม่']
+    ]],
+    ['ลานรับคนหน้าหอผู้ป่วย','ของที่ต้องไปกับคน',[
+      [17,'ฝั่งเมือง พิมรับชายชราจากรินแล้วดึงม้านั่งมาให้นั่ง ตายังกำใบตองพับเล็ก ๆ ไว้','ชายชรา','ช่วยเก็บใบนี้ให้ที หลานเขาห่อข้าวให้ข้า',9,'ขอพิมว่า'],
+      [16,'พิมวางห่อเปล่าไว้ข้างมือตา สายส่งผ้าบันทึกระดับน้ำให้ริน ยายอุ่นจำกลิ่นครามได้ก่อนเห็นรอยขีด','ยายอุ่น','พาข้าไปด้วย ข้าเคยซักด้ายตรงท่านั้น',9,'บอกรินว่า'],
+      [15,'รินประคองผ้าให้ชายทั้งสองข้างห่างกัน สีที่ยังเปียกจะได้ไม่พิมพ์รอยซ้ำ ยายอุ่นนำทางเลียบกำแพงกลับไปที่ห้องช่าง']
+    ]],
+    ['ห้องช่างประตูใต้','คลองที่อยู่หลังแผนที่',[
+      [18,'ธามปูแผนเมืองบนโต๊ะ รินวางผ้าเปียกเทียบ ลายมือธามมีถนนถึงโรงย้อม แล้วก็เหลือแต่กระดาษเปล่า','ธาม','ข้าเขียนแผ่นนี้เอง ถ้ามีเนินตรงนั้น ข้าจะลืมได้ยังไง',10,'พึมพำว่า'],
+      [18,'ยายอุ่นจำหน้าต่างที่เคยหย่อนมือลงไปซักด้ายได้ ธามเห็นปลายนิ้วครามของยายค้างที่ขอบกรอบ','ยายอุ่น','ลองเปิดขอบนี้สิ เรือเคยมาจอดใต้หน้าต่างบ้านข้า',9,'บอกธามว่า'],
+      [18,'ธามคลายเชือกรัดกรอบ ทีละปม กระดาษที่พับซ้อนกันมาหลายปีค่อย ๆ คลี่ให้เห็นเส้นสีน้ำตาล','มะลิ','ถ้าเส้นนี้เคยเป็นคลอง พ่อจะพาคนไปขึ้นตรงไหน',10,'ถามธามว่า'],
+      [14,'ธามไม่มีคำตอบ เขาหงายแผนที่ทั้งแผ่น ยายอุ่นขยับตะเกียงเข้ามาใกล้ เส้นคลองเก่าทอดเลยขอบกระดาษที่ทุกคนเคยอ่าน']
     ]]
-  ]),
+  ],'ผู้บรรยาย'),
   planEpisode(3,'แผนที่กลับด้าน','ธามต้องยอมให้ช่างทอผ้าแก้แผนเมืองของตน ก่อนส่งคนเดินตามเส้นที่อาจอยู่ใต้น้ำ',[
     ['ห้องช่าง','เส้นที่ถูกพับ',[
       [19,'ธามคลี่กระดาษด้านหลังใช้ถ้วยสี่ใบถ่วงมุม หนึ่งมุมหายไปใต้กรอบมานานจนสีซีด','ธาม','นี่มันด้านที่เคยหันเข้าฝา ใครเป็นคนสั่งให้แขวนอย่างนั้น'],
@@ -349,10 +383,15 @@ const GATE_SEASON_NAME=new Map(Object.values(GATE_SEASON_CAST).map(actor=>[actor
 // These are the actual river, dye works, store, mill and gate used by the story.
 const GATE_SEASON_STAGING={
   2:[
-    ['market',['child','mother','engineer','scout','town-0'],['table','bowl','meal','cloth'],['mother:work:meal','engineer:listen','scout:hold:cloth','mother:walk']],
-    ['dyehouse',['child','fai','elder','mother','scout'],['cloth','basket','meal','bench'],['child:tap','fai:hold:cloth','fai:care','child:pass:meal']],
-    ['dyehouse',['fai','scout','mother','child','elder'],['cloth','basket','sign','bench'],['fai:hold:cloth','mother:inspect:cloth','fai:point:sign','scout:care']],
-    ['workshop',['engineer','town-1','mother','medic','elder','child'],['table','map','cloth','bench'],['mother:place:cloth','engineer:inspect:map','town-1:point:map','engineer:work:map']]
+    ['market',['child','mother','town-0'],['table','meal','basket'],['child:listen','mother:work:meal','town-0:hold:basket'],'pottery'],
+    ['gate',['engineer','child','mother','scout'],['cloth'],['scout:hold:cloth','child:listen','scout:hold:cloth'],'winch'],
+    ['gate',['scout','mother','child'],['meal'],['child:hold:meal','mother:point','child:hold:meal'],'bridge'],
+    ['dyehouse',['child','fai','mother','elder'],['bench'],['child:tap','child:listen','fai:point','fai:care'],'racks'],
+    ['riverbank',['child','fai','elder','scout','mother'],['basket','meal'],['fai:care','child:hold:meal','scout:pass:meal','elder:pass:meal'],'landing'],
+    ['dyehouse',['fai','scout','mother','child','elder'],['cloth','sign'],['fai:hold:cloth','fai:point:sign','mother:pass:cloth'],'veranda'],
+    ['riverbank',['child','fai','scout','elder','mother'],['bench','basket'],['child:listen','fai:point','mother:listen'],'towpath'],
+    ['ward',['medic','elder','scout','mother','town-1'],['basket','cloth'],['medic:care','town-1:inspect:cloth','scout:hold:cloth'],'wardDoor'],
+    ['workshop',['engineer','town-1','scout','child','mother'],['table','map','cloth','lantern'],['engineer:inspect:map','town-1:point:map','child:listen','engineer:work:map'],'mapRoom']
   ],
   3:[
     ['workshop',['engineer','town-1','scout','fai'],['table','map','bowl','ledger'],['engineer:work:map','town-1:point:map','engineer:work:map','engineer:inspect:map']],
@@ -424,7 +463,7 @@ const GATE_SEASON_PROP_HOME={table:[0,3.2,0],bowl:[-.52,2.83,.81],meal:[.47,3.05
 // Foot routes are local to the set and deliberately leave the central
 // worktable/bed clear. Followers keep their own offset instead of stacking.
 const GATE_SEASON_WALKS={
-  '2:0:3':{mother:[[1.6,-2.8,2.05],[4.5,-3.50,.95]],child:[[1.4,0,1.0],[4.5,-2.7,.95]]},
+  '2:1:2':{mother:[[5,1.68,-.75]],child:[[5,-1.68,-.75]]},
   '3:1:3':{mother:[[3.4,-2.25,5.75]],child:[[3.4,-.85,5.75]]},
   '6:0:2':{scout:[[1.5,-1.68,1.35],[3.2,-3.65,1.35],[7.5,-3.65,5.65]]},
   '7:1:3':{'mek-mother':[[2.6,-2.35,3.40]]},
@@ -432,13 +471,33 @@ const GATE_SEASON_WALKS={
   '11:2:1':{woundedEnemy:[[2,2.85,1.70],[4,3.1,.80]]},
   '11:3:4':{engineer:[[2,-.8,1.5],[4,-3.65,1.5],[7,-3.65,4.7]]}
 };
+// Origins put the season's metre-scale blocking on the premiere's streets.
+// Establishing cameras are in city coordinates, including the far bank of the moat.
+const GATE_CITY_PLACES={
+  pottery:{origin:[-21.5,-8,.015],eye:[-8.7,-15.6,6.9],target:[-22,-3,1.2],district:'market'},
+  winch:{origin:[-1.8,-24.9,0],eye:[4,-14.8,4.5],target:[-4,-25.5,2.2],district:'gate'},
+  bridge:{origin:[.1,-41,.28],eye:[-7,-49,5.4],target:[1,-33,2.8],district:'gate'},
+  racks:{origin:[FILM_DYER_YARD.x-7,-51,0],eye:[19.6,-38.4,4.5],target:[19.3,-48,1.4],district:'dye'},
+  landing:{origin:[FILM_DYER_YARD.pierX-4.2,-46.15,.265],eye:[26,-34.6,4.7],target:[19.2,-43.6,1.1],district:'dye'},
+  veranda:{origin:[FILM_DYER_YARD.x+8.5,-51,.23],eye:[40,-39,3.9],target:[32,-47.6,1.5],district:'dye',rearCameraLimit:.9},
+  towpath:{origin:[6,-50,.012],eye:[-4,-54.8,4.2],target:[8,-45,1.2],district:'gate'},
+  wardDoor:{origin:[19.5,-3.8,.01],eye:[12,-9.5,3.6],target:[20,2.3,1.7],district:'ward'},
+  mapRoom:{origin:[32,-27.25,.035],eye:[28.8,-20.35,2.45],target:[32,-24,1.25],district:'workshop',rearCameraLimit:.95}
+};
+const GATE_CITY_RESIDENTS={
+  market:[['town-2',-13.8,-5.15,-1.57,'work'],['town-3',-14.1,1.85,1.57,'work'],['town-6',-24.8,2.55,1.57,'inspect']],
+  gate:[['guard-0',-4.3,-30.3,1.57,'idle'],['guard-1',4.4,-34.3,-1.57,'idle',.28]],
+  dye:[['citizen-5',25.35,-46.55,-1.57,'work',.28],['citizen-8',12.2,-48.9,1.57,'work']],
+  ward:[['ward-orderly',22.15,6.52,1.57,'work']],
+  workshop:[]
+};
 const GATE_SEASON_CAMERA_CACHE=new WeakMap();
 for(const story of PLANNED_EPISODES){
   const staging=GATE_SEASON_STAGING[story.episode];
   if(!staging||staging.length!==story.scenes.length)throw Error('ฉากภาพยนตร์ไม่ครบ · '+story.id);
   const castIds=new Set();
   for(const [index,scene] of story.scenes.entries()){
-    const [set,ids,objects,actions]=staging[index];
+    const [set,ids,objects,actions,place]=staging[index];
     const cast=[...ids];
     for(const beat of scene.moments)if(beat.subtitle){
       const id=GATE_SEASON_NAME.get(beat.subtitle.speaker);
@@ -448,6 +507,7 @@ for(const story of PLANNED_EPISODES){
     for(const id of cast){if(!GATE_SEASON_CAST[id])throw Error('ไม่พบตัวละคร · '+id);castIds.add(id);}
     if(actions.length!==scene.moments.length)throw Error('จังหวะภาพไม่ตรงบท · '+scene.title);
     scene.staging={set,cast,objects,actions};
+    if(place)scene.staging.city=GATE_CITY_PLACES[place];
   }
   story.soundCues=story.scenes.flatMap(scene=>scene.moments.flatMap((beat,index)=>{
     const action=gateSeasonAction(scene,index);
@@ -613,7 +673,8 @@ function gateSeasonFrame(time,story,board,blockingOnly=false){
     }
     return {id:type,type,x,y,z,rotation:0,state:0,colour:type==='bowl'?'#567b66':undefined};
   });
-  if(!objects.has('table')&&[...objects].some(type=>['bowl','meal','cloth','map','ledger'].includes(type)))
+  const firstHeld=stage.city&&gateSeasonAction(scene,0).action==='hold'?gateSeasonAction(scene,0).prop:null;
+  if(!objects.has('table')&&[...objects].some(type=>type!==firstHeld&&['bowl','meal','cloth','map','ledger'].includes(type)))
     props.push({id:'prop-rest',type:'bench',x:ferry?-1.0:-2.5,y:ferry?1.1:2.75,z:ferry?floor:0,rotation:0});
   const stretcher=props.find(prop=>prop.type==='stretcher');
   for(const actor of cast)if(stretcher&&(actor.action==='lie'||Number.isFinite(actor.lyingCue)&&time>=actor.lyingCue)){
@@ -833,7 +894,8 @@ function gateSeasonFrame(time,story,board,blockingOnly=false){
   if(!cameraPlan.eye){
     const candidates=[3.95,4.45].flatMap(distance=>[-.72,.72,-1.12,1.12,-.36,.36,0].map(offset=>{
       const bearing=facing+offset,point=[target[0]+Math.cos(bearing)*distance,target[1]+Math.sin(bearing)*distance,Math.min(2.4,target[2]+.84)];
-      return {point,score:gateSeasonCameraScore(point,target,cameraCast,cameraSubject)+Math.abs(Math.abs(offset)-.72)*.4+(distance-3.95)*.8};
+      const behindWall=point[1]<(stage.city?.rearCameraLimit??-Infinity);
+      return {point,score:(behindWall?300:0)+gateSeasonCameraScore(point,target,cameraCast,cameraSubject)+Math.abs(Math.abs(offset)-.72)*.4+(distance-3.95)*.8};
     })).sort((a,b)=>a.score-b.score);
     cameraPlan.eye=candidates[0].point;
   }
@@ -850,13 +912,65 @@ function gateSeasonFrame(time,story,board,blockingOnly=false){
   if(age<2.7){eye=[2.9*side,-3.9,2.8];target[0]=0;target[1]=3.3;target[2]=1.1;fov=50;}
   if(ferry){eye=[2.45,-1.9,2.85];target[0]=0;target[1]=3.4;target[2]=1.05;fov=51;}
   const {board:unused,...base}=board;
-  return {...base,actors:cast,camera:{eye,target,fov,label:scene.location+' · '+scene.title,
-      foregroundCast:cast.map(actor=>actor.id)},setId:'gate-season-'+stage.set,gateOpen:1,
+  const frame={...base,actors:cast,camera:{eye,target,fov,label:scene.location+' · '+scene.title,
+      foregroundCast:stage.cast},setId:'gate-season-'+stage.set,gateOpen:1,
     season:{episode:story.episode,sceneIndex:shotIndex,beatIndex,set:stage.set,phase,description:beat.description,
       props,waterLevel:story.episode===6?.20:story.episode===12?-.20:0,night:story.episode===6},
     mood:story.episode===6?'tension':story.episode>=11?'hope':'dawn',effects:[],
     locationCard:age<3?{text:scene.location,age}:null,
     title:time>=story.duration-4?story.title:null,objective:scene.summary};
+  return stage.city?gateCityFrame(frame,story,stage.city):frame;
+}
+
+function gateCityFrame(frame,story,place){
+  const {time,actors,camera,scene,season}=frame,age=time-scene.start;
+  const atCity=point=>filmOffset(point,place.origin);
+  for(const actor of actors){
+    [actor.x,actor.y,actor.z]=atCity([actor.x,actor.y,actor.z]);
+    if(actor.lookAt)actor.lookAt=atCity(actor.lookAt);
+    for(const hand of actor.contacts||[])if(hand)hand.point=atCity(hand.point);
+  }
+  for(const prop of season.props){
+    [prop.x,prop.y,prop.z]=atCity([prop.x,prop.y,prop.z]);
+    if(prop.endpoints)prop.endpoints=prop.endpoints.map(atCity);
+    if(prop.type==='meal')prop.variant='rice-parcel';
+    if(prop.type==='cloth'){
+      prop.colour=place===GATE_CITY_PLACES.winch?'#f0e6c9':'#6b8097';
+      if(place===GATE_CITY_PLACES.veranda||place.district==='ward'||place.district==='workshop')prop.variant='water-marks';
+    }
+  }
+  camera.eye=atCity(camera.eye);camera.target=atCity(camera.target);
+  if(age<5){
+    camera.eye=place.eye.slice();camera.target=place.target.slice();camera.fov=48;
+  }
+  if(place===GATE_CITY_PLACES.pottery){
+    const [x,y,z]=atCity([-.48,3.46,.811]);
+    season.props.push({id:'second-parcel',type:'meal',variant:'rice-parcel',x,y,z});
+    if(age>=6&&age<12){
+      camera.eye=[-21.8,-6.9,1.55];camera.target=FILM_BOWL_CHIP.slice();camera.fov=38;
+    }
+  }
+  if(place===GATE_CITY_PLACES.mapRoom){
+    const map=season.props.find(prop=>prop.type==='map'),lamp=season.props.find(prop=>prop.type==='lantern');
+    [lamp.x,lamp.y,lamp.z]=atCity([-.67,3.63,.805]);
+    map.unfold=filmPhase(time,scene.moments[2].start+1,scene.moments[3].start+4);
+    if(time>=scene.moments[3].start+5){
+      camera.eye=[map.x+.85,map.y-1.38,map.z+1.75];
+      camera.target=[map.x+.13,map.y,map.z];camera.fov=43;
+    }
+  }
+  for(const [id,x,y,heading,action,z=0] of GATE_CITY_RESIDENTS[place.district]){
+    const {name,role,villager,scale}=FILM_CAST_BY_ID.get(id);
+    actors.push({id,name,role,villager,scale:scale||1,x,y,z,heading,action,actionTime:time,featured:false});
+  }
+  frame.setId='city';
+  frame.props=[{id:'saved-bowl',kind:'bowl',name:'ชามใบบิ่น',point:FILM_BOWL_HOME}];
+  const truce=story.scenes[1].moments[2].start;
+  frame.gateOpen=filmPhase(time,truce+1,truce+5);
+  frame.winch=filmWinchAt(FILM_GATE_LATCH);
+  frame.winch.open=frame.gateOpen;frame.winch.rope=(1-frame.gateOpen)*FILM_WINCH.drop;
+  frame.winch.angle=frame.winch.rope/FILM_WINCH.drumRadius;
+  return frame;
 }
 
 function plannedEpisodeFrame(time,story) {
@@ -864,5 +978,9 @@ function plannedEpisodeFrame(time,story) {
   const beat=scene.moments[filmIndexAt(scene.moments,time)],line=beat.subtitle;
   const subtitle=line&&time>=line.start&&time<line.end?{...line}:null;
   const board=filmBoardFrame(story,index,shots,index,time,beat.description,subtitle);
-  return scene.staging?gateSeasonFrame(time,story,board):board;
+  if(!scene.staging)return board;
+  const frame=gateSeasonFrame(time,story,board);
+  const narration=beat.readings?.[0];
+  if(narration&&time>=narration.start&&time<narration.end)frame.narration=narration;
+  return frame;
 }

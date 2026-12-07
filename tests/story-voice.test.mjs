@@ -165,3 +165,30 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   assert.equal(clip.actor,present.actor);assert.equal(clip.voice,present.voice);
   assert.equal(clip.channel,'archive');assert.equal(present.channel,'room');
 });
+
+
+test('episode two gives the narrator every beat and keeps the cast on the quoted subtitles',()=>{
+  vm.runInContext(readFileSync(new URL('../game/art/dyehouse-narration.js',import.meta.url),'utf8'),context);
+  const {story,script,sample}=vm.runInContext('({story:PLANNED_EPISODES[0],script:storyVoiceScript(PLANNED_EPISODES[0]),sample:plannedEpisodeFrame})',context);
+  const track=new Track(),bundled=track.trackFor(story);
+  assert.equal(story.scenes.length,9);assert.equal(story.duration,496);
+  const moments=story.scenes.flatMap(scene=>scene.moments),quotes=moments.filter(beat=>beat.subtitle);
+  assert.equal(quotes.length,20);assert.equal(script.lines.length,moments.length+quotes.length);
+  assert.deepEqual([...new Set(script.lines.map(cue=>cue.actor))],['ผู้บรรยาย']);
+  assert.equal(new Set(script.lines.map(cue=>cue.voice)).size,1);
+  assert.equal(bundled.clips.length,script.lines.length);
+  for(const beat of moments){
+    const reading=beat.readings[0],f=sample(reading.start+.1,story);
+    assert.equal(f.narration.text,beat.description);assert.equal(f.subtitle,null);
+    assert.ok(!f.actors.some(a=>a.speaking));
+    if(!beat.subtitle)continue;
+    const {speaker,text,start}=beat.subtitle,spoken=beat.readings[1],q=sample(start+.1,story);
+    assert.ok(reading.end<start&&spoken.start===start&&spoken.end<=beat.end);
+    assert.ok(spoken.text.startsWith(speaker)&&spoken.text.includes('“'+text+'”'));
+    assert.equal(q.narration,undefined);assert.equal(q.subtitle.text,text);
+    assert.equal(q.actors.find(a=>a.speaking)?.name,speaker);
+  }
+  const replacement={episodeId:story.id,clips:[]};
+  track.pack=replacement;assert.equal(track.trackFor(story),replacement);
+  track.clear();assert.equal(track.trackFor(story),bundled);
+});

@@ -30,7 +30,7 @@ for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
       const original=sim.n;
       try{const r=await massPerf.runFilmSuite({backend:'canvas',width:240,height:426,preview,progress:(done)=>{if(done>=1)massPerf.stop();}});return {scenes:r.completedScenes,total:r.expectedScenes,aborted:r.aborted,errors:r.errors,army:sim.n,original};}finally{preview.remove();}
     });
-    assert.equal(sweep.scenes,1);assert.equal(sweep.total,135);assert.equal(sweep.aborted,true);assert.deepEqual(sweep.errors,[]);assert.equal(sweep.army,sweep.original);assert.deepEqual(errors,[]);
+    assert.equal(sweep.scenes,1);assert.equal(sweep.total,140);assert.equal(sweep.aborted,true);assert.deepEqual(sweep.errors,[]);assert.equal(sweep.army,sweep.original);assert.deepEqual(errors,[]);
     await page.close();
   });
 }
