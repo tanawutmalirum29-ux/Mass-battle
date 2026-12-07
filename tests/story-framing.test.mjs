@@ -711,3 +711,33 @@ test('the ward camera separates Pim from the helper while the bed is being readi
     }
   }
 });
+
+test('Rin points in profile before the camera reveals the distant wagon',()=>{
+  for(let i=0;i<120;i++){
+    const t=114+i*.05,frame=api.filmFrameAt(t),cam=frame.camera;
+    assert.equal(frame.shot.number,17);
+    const rin=frame.actors.find(a=>a.id==='scout');
+    const head=landmarks(frame,rin).find(mark=>mark.name==='head').p;
+    assert.ok(!frame.actors.some(a=>a.id!==rin.id&&a.visible!==false&&rayHitsActor(cam.eye,head,a)),
+      'Rin stays clear of passing extras at '+t);
+    if(t>=115&&t<=116.30){
+      assert.equal(frame.subtitle.speaker,'scout');
+      const facing=rin.heading+api.storyActorPose(rin,t).headYaw;
+      const dx=cam.eye[0]-rin.x,dy=cam.eye[1]-rin.y;
+      assert.ok((dx*Math.cos(facing)+dy*Math.sin(facing))/Math.hypot(dx,dy)>.2,
+        'the line starts on her pointing profile, not the back of her head');
+    }
+    for(const aspect of [16/9,1,9/16]){
+      const p=project(head,cam,aspect);
+      assert.ok(p.depth>.12&&p.x>.11&&p.x<.89&&p.y>.12&&p.y<.68,'Rin is framed above subtitles at '+t);
+      if(t>=119.2){
+        const wagon=project([frame.cart.x,frame.cart.y,1.4],cam,aspect);
+        assert.ok(wagon.depth>p.depth&&wagon.x-p.x>.17&&wagon.x<.94&&wagon.y>.18&&wagon.y<.68,
+          'the distant wagon enters the viewer’s frame ahead of Rin before the cut');
+      }
+    }
+  }
+  assert.match(api.filmFrameAt(113.95).camera.label,/รินพบเกวียน/);
+  assert.equal(api.filmFrameAt(113.95).camera.fov,44,'retain Tham’s closer winch insert');
+  assert.equal(api.filmFrameAt(120).shot.number,18);
+});

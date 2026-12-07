@@ -568,7 +568,10 @@ const FILM_SHOTS = [
   {start:89,end:96,eye:[-11.05,-6.98,2.03],endEye:[-11.54,-7.55,2.17],target:[-13.42,-5.62,1.10],endTarget:[-13.64,-5.48,1.10],fov:49,label:'ขนมปังสองชิ้นที่ยังเก็บไว้'},
   {start:96,end:109,eye:[3.8,-17,7],target:[0,-30,1.5],fov:52,insert:FILM_EARLY_WINCH_INSERT,
     finishOn:{start:96.7,end:98.85,eye:[3,-17,5.5],target:[0,-27,1]},label:'กล้องประจำประตู · แนวโล่และทางอพยพ'},
-  {start:109,end:120,follow:'scout',offset:[2.35,3.8,2.45],targetOffset:[0,-.45,1.29],fov:48,insert:FILM_EARLY_WINCH_INSERT,label:'รินพบเกวียนคันสุดท้าย'},
+  // See Rin's pointing profile, then reveal the cart down the road
+  // before cutting to the family. The preceding winch insert stays put.
+  {start:109,end:120,follow:'scout',offset:[-3.65,-1.15,2.25],endOffset:[-2.4,3.8,2.45],
+    moveStart:116.80,moveEnd:119.2,targetOffset:[0,-1.35,1.38],fov:54,insert:FILM_EARLY_WINCH_INSERT,label:'รินพบเกวียนคันสุดท้าย'},
   {start:120,end:133,eye:[-2.35,-57.4,2.10],endEye:[-2.65,-57.89,2.05],target:[-.70,-61.8,1.02],fov:51,label:'เกวียนติดร่อง · ครอบครัวที่ตกค้าง'},
   {start:133,end:146,eye:[-5.6,-67.8,3.05],endEye:[-4.7,-66.8,2.65],target:[-.2,-63.25,.96],fov:46,
     insert:{start:141.75,end:145.90,eye:[-4.05,-65.75,2.15],target:[-1.20,-62.60,.74],fov:43},label:'ช่วยกันยกเกวียน'},
