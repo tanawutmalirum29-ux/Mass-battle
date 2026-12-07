@@ -20,6 +20,31 @@ function seekStoryTimeline(value) {
   seekStoryFilm(value);
 }
 
+function storyJumpBounds() {
+  const film=storyPlayer.film;
+  return storyPlayer.referenceMode
+    ?[film.shots[film.shotIndex].start,storyShotLastTime(film)]
+    :[0,film.duration];
+}
+
+function canJumpStoryPlayback() {
+  return !storyVideo.local&&!storyVideo.active&&!recordingPrepared;
+}
+
+function jumpStoryPlayback(seconds) {
+  if(!canJumpStoryPlayback())return;
+  const [min,max]=storyJumpBounds(),now=storyPlayer.film.time;
+  const to=Math.max(min,Math.min(max,now+seconds));
+  if(to!==now)seekStoryFilm(to,false,true);
+}
+
+function setStoryShotDebug(enabled) {
+  if(!canJumpStoryPlayback())return;
+  storyPlayer.shotDebug=enabled===true;
+  storyPlayer.forcePaint=true;
+  updateStoryControls();
+}
+
 function setStoryReferenceMode(enabled) {
   if(storyVideo.local)return;
   if(storyVideo.active){storyVideoEndTake();if(running)setPaused(true);}

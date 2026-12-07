@@ -880,3 +880,53 @@ test('Still Alive opens a real memorial scene in both renderers before returning
     await page.close();
   }
 });
+
+test('five-second cinema controls preserve play or pause, clamp at the edges and lock during capture',{timeout:30000},async t=>{
+  const page=await open(t,{sdk:true,viewport:{width:320,height:568}});
+  const result=await page.evaluate(()=>{
+    const record=()=>[storyPlayer.film.time,running];
+    seekStoryFilm(8);setPaused(false);
+    $('storyForwardFive').click();const forward=record();
+    $('storyBackFive').click();const back=record();
+    seekStoryFilm(2);setPaused(false);$('storyBackFive').click();const start=record();
+    seekStoryFilm(20);$('storyForwardFive').click();const paused=record();
+    seekStoryFilm(storyPlayer.film.duration-2);setPaused(false);$('storyForwardFive').click();const end=record();
+    seekStoryFilm(8);setStoryReferenceMode(true);$('storyBackFive').click();const shotEdge=record();
+    setStoryReferenceMode(false);storyVideoSetSelection('2,15');seekStoryFilm(8);
+    const selection=storyVideoIndices().slice();
+    const sdk=buildStorySceneControls().filter(x=>['storyBackFive','storyForwardFive'].includes(x.id));
+    sdk[1].apply();const host=record();
+    const before=storyPlayer.film.time;storyVideoBeginTake();updateStoryControls();
+    $('storyForwardFive').click();sdk[0].apply();
+    const locked=[before===storyPlayer.film.time,$('storyBackFive').disabled,$('storyForwardFive').disabled];
+    storyVideoEndTake();
+    return {forward,back,start,paused,end,shotEdge,host,selection,lockHost:sdk.every(x=>x.lockDuringRecording),locked};
+  });
+  assert.deepEqual(result,{forward:[13,true],back:[8,true],start:[0,true],paused:[25,false],end:[336,false],
+    shotEdge:[5,false],host:[13,false],selection:[1,14],lockHost:true,locked:[true,true,true]});
+  for(const [width,height] of [[320,568],[568,320]]){
+    await page.setViewportSize({width,height});
+    const box=await page.evaluate(()=>['storyBackFive','storySeek','storyForwardFive'].map(id=>{const r=$(id).getBoundingClientRect();return [r.left,r.right,r.width];}));
+    assert.ok(box.every(([l,r,w])=>l>=0&&r<=width&&w>=40),JSON.stringify(box));
+  }
+});
+
+test('shot recording selection previews the upper-right debug badge without seeking and can hide it',{timeout:30000},async t=>{
+  const page=await open(t,{sdk:true});
+  const result=await page.evaluate(()=>{
+    seekStoryFilm(7.5);
+    const draw=drawStoryReference,labels=[];
+    drawStoryReference=(...args)=>{labels.push(args[2].shot.number);return draw(...args);};
+    const probe=()=>{labels.length=0;renderStoryFilm();return {drawn:labels.slice(),time:storyPlayer.film.time};};
+    const normal=probe();
+    storyVideoSetSelection('15,29');const selected=probe();
+    setStoryShotDebug(false);const hidden=probe();
+    const debug=buildStorySceneControls().find(c=>c.id==='storyShotDebug');debug.apply(true);
+    const restored=probe();storyVideoBeginTake();const active=probe();
+    storyVideoEndTake();storyVideoSetSelection('');const cleared=probe();
+    drawStoryReference=draw;
+    return {normal,selected,hidden,restored,active,cleared,locked:debug.lockDuringRecording};
+  });
+  const at=(...drawn)=>({drawn,time:7.5});
+  assert.deepEqual(result,{normal:at(),selected:at(2),hidden:at(),restored:at(2),active:at(2),cleared:at(),locked:true});
+});
