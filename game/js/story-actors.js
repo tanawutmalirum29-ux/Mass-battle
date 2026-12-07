@@ -232,6 +232,54 @@ function storyActorExpression(actor,time,personality) {
   };
 }
 
+// Display stances (EP01 round 3). Used when an actor carries display:true,
+// such as in the exported character sheets: weight rests on one leg, the free
+// foot steps out, shoulders counter-tilt and each cast member holds hands in
+// a pose that suits the role. Marks are [forward,side,height] from the hip.
+const STORY_DISPLAY_STANCES = {
+  king:           {shift:.030,fwd:.10,out:.035,yaw:.10,head:-.045,turn:.10,lean:-.012,hands:[[.13,-.30,.075],null]},
+  queen:          {shift:.022,fwd:.07,out:.020,yaw:.08,head:-.030,turn:-.08,lean:-.006,hands:[[.235,-.050,.150],[.215,.060,.115]]},
+  commander:      {shift:.020,fwd:.05,out:.075,yaw:.16,head:-.050,turn:.06,lean:-.010,width:.185,hands:[[.045,-.335,.060],[.170,.300,.030]]},
+  enemyCommander: {shift:.026,fwd:.06,out:.070,yaw:.14,head:-.035,turn:-.10,lean:-.014,width:.180,hands:[[.255,.115,.205],[.270,-.105,.165]]},
+  scout:          {shift:.040,fwd:.12,out:.040,yaw:.12,head:-.020,turn:.16,lean:.030,hands:[[.185,-.135,.335],[.16,.21,.19]]},
+  engineer:       {shift:.034,fwd:.09,out:.045,yaw:.12,head:.010,turn:-.14,lean:.012,hands:[[.115,-.245,.070],[.14,.250,.065]]},
+  medic:          {shift:.024,fwd:.08,out:.020,yaw:.08,head:.030,turn:.12,lean:.010,hands:[[.215,-.050,.105],[.225,.055,.130]]},
+  mother:         {shift:.028,fwd:.08,out:.025,yaw:.08,head:.028,turn:-.12,lean:.008,hands:[[.20,-.11,.30],[.19,.075,.160]]},
+  child:          {shift:.020,fwd:.05,out:.030,yaw:.14,head:.075,turn:.20,lean:.020,hands:[[-.10,-.125,.075],[-.10,.125,.075]]},
+  trooper:        {shift:.022,fwd:.06,out:.070,yaw:.14,head:-.020,turn:.0,lean:-.006,width:.178}
+};
+// Casual hand sets for villagers, picked from the identity hash.
+const STORY_DISPLAY_HANDS = [
+  [[.060,-.305,.050],[.060,.305,.050]],      // both fists on hips
+  [[.250,-.105,.200],[.265,.100,.165]],      // arms folded
+  [[-.105,-.140,.020],[-.105,.140,.020]],    // hands clasped behind
+  [[.190,-.075,.130],[.200,.075,.110]],      // hands clasped in front
+  [[.150,-.255,.040],null],                  // one hand on belt
+  [null,[.150,.255,.040]],
+  [[.060,-.305,.050],null],
+  [null,[.060,.305,.050]]
+];
+function storyDisplayStance(actor,personality){
+  const id=String(actor.id||''),role=actor.role;
+  const trooper=!actor.featured&&!actor.villager&&(role==='soldier'||role==='guard');
+  let base=STORY_DISPLAY_STANCES[id]||(role==='healer'?STORY_DISPLAY_STANCES.medic:role==='child'?STORY_DISPLAY_STANCES.child:null);
+  if(!base&&trooper)base=STORY_DISPLAY_STANCES.trooper;
+  const variant=storyMotionHash(id+':display');
+  const side=variant>.5?1:-1;
+  if(!base){
+    const hands=STORY_DISPLAY_HANDS[Math.floor(storyMotionHash(id+':hands')*STORY_DISPLAY_HANDS.length)];
+    base={shift:.026,fwd:.06+variant*.07,out:.03,yaw:.10,head:(variant-.5)*.06,turn:(storyMotionHash(id+':turn')-.5)*.36,lean:.004,hands};
+  }
+  const amount=.85+storyMotionHash(id+':amt')*.30;
+  const hands=base.hands?base.hands.map(m=>m&&[m[0],m[1],m[2]]):[null,null];
+  if(trooper){
+    // Rank and file: one hand rests on the belt, the other stays easy at the side.
+    hands[0]=side>0?[.055,-.305,.050]:null;hands[1]=side<0?[.055,.305,.050]:[.020,.290,-.020];
+  }
+  return {side,shift:base.shift*amount,fwd:base.fwd*amount,out:base.out,yaw:base.yaw,head:base.head,turn:base.turn,
+    lean:base.lean||0,width:base.width||storyRestWidth(role),hands,roll:-side*.026*amount};
+}
+
 function storyActorPose(actor,time) {
   const action=actor.action||'idle',age=Math.max(0,Number(actor.actionTime)||0);
   const resident=actor.villager;
@@ -249,6 +297,8 @@ function storyActorPose(actor,time) {
   const phase=track?.phase??cycle*Math.PI*2;
   const relaxed=style==='walk'||style==='child'||style==='escort';
   const rest=(1-weight)*(['idle','walk','talk','wave'].includes(action)&&relaxed?1:0);
+  const display=actor.display===true&&!movement&&(action==='idle'||action==='shield')?storyDisplayStance(actor,personality):null;
+  const guarding=display&&action==='shield';
   const winded=actor.id==='scout'?filmContactWeight(time,34.8,40.6,.7):0;
   const breath=Math.sin(time*(1.30+personality*.37)+offset)*.006+Math.sin(time*5.8)*.033*winded;
   const settling=storyMotionDrift(identity,time,4.4+personality*2.4,'weight')*.026*rest;
@@ -261,6 +311,7 @@ function storyActorPose(actor,time) {
   let hipHeight=.96+breath*(1-weight)+weight*(gait.bob*rise*rise-(style==='carry'||style==='retreat'?.035:.012));
   let lean=gait.lean*weight+rest*storyMotionDrift(identity,time,5.9,'posture')*.012,dip=0;
   if(resident?.age==='elder'){lean+=.055;dip=.025;}
+  if(display)hipHeight=(guarding?.925:.985)+breath;
   const feet=track?track.feet.map(p=>p.slice()):[];
   const footPitch=track?track.pitch.slice():[0,0],footYaw=track?track.yaw.slice():[0,0];
   for(let side=0;!track&&side<2;side++){
@@ -280,8 +331,21 @@ function storyActorPose(actor,time) {
   const brace=actor.support?.weight||0;
   const supportSide=actor.handSide===0?-1:1;
   // The patient shifts towards the helper. The helper sinks into the load.
-  const sway=transfer*gait.sway+(style==='limp'?.034*weight:0)+settling+brace*supportSide*(actor.support?.patient?.077:.035);
+  const stanceShift=display&&!guarding?display.side*display.shift:0;
+  const sway=stanceShift+transfer*gait.sway+(style==='limp'?.034*weight:0)+settling+brace*supportSide*(actor.support?.patient?.077:.035);
   hipHeight-=brace*(actor.support?.patient?.052:.037);
+  if(display&&!guarding){
+    // Support leg stays under the hips; the free foot steps ahead and out.
+    const sup=display.side>0?1:0,free=1-sup,sg=side=>side?1:-1;
+    feet[sup]=[-.015,sway+sg(sup)*display.width*.86,.10];
+    feet[free]=[display.fwd,sg(free)*(display.width+display.out)+sway*.35,.10];
+    footYaw[sup]=sg(sup)*display.yaw*.55;footYaw[free]=sg(free)*display.yaw;
+  }
+  if(guarding){
+    // Fighting guard: lead foot forward on the shield side, rear foot braced.
+    feet[0]=[-.20,-.175,.10];feet[1]=[.23,.165,.10];
+    footYaw[0]=-.22;footYaw[1]=.10;
+  }
   if(movement){
     // Let the hips settle into a long contact instead of stretching the shin.
     for(let side=0;side<2;side++){
@@ -323,6 +387,7 @@ function storyActorPose(actor,time) {
   lean+=winded*.14;
   dip+=winded*.048;
   const atEase=!movement&&['idle','talk','point'].includes(action);
+  if(display)lean+=display.lean+(guarding?.07:0);
   if(atEase)lean+=expression.gesture*(actor.performance?.tone==='question'?.052:.034);
   const hip=[0,sway,hipHeight],shoulderZ=hipHeight+(actor.role==='child'?.52:.57)-dip;
   const cargo=[.44,0,.31+lift*(hipHeight+.18-.31)];
@@ -330,7 +395,7 @@ function storyActorPose(actor,time) {
   const twist=(running?runDrive*weight*.042:armsBeat*(style==='carry'?.011:.034))+settling*.12+(atEase?.044*expression.gesture:0);
   const span=resident?.build ? .278*resident.build : actor.role==='child'?.215:actor.role==='scout'||actor.role==='healer'?.256:
     ['soldier','guard','enemy','commander','enemy-commander'].includes(actor.role)?.305:.278;
-  const roll=transfer*(style==='limp'?.045:running?.009:.018)+settling*.24;
+  const roll=transfer*(style==='limp'?.045:running?.009:.018)+settling*.24+(display&&!guarding?display.roll:0);
   const shoulders=[[lean+twist,-span+sway,shoulderZ-roll],[lean-twist,span+sway,shoulderZ+roll]];
   const hands=[[lean+.015,-span-.035+sway,hipHeight-.105],[lean+.015,span+.035+sway,hipHeight-.105]];
   let headPitch=(action==='bow'?.32:action==='work'?.20:action==='kneel'?.16:0)+weight*(style==='limp'?.12:running?-.07:0);
@@ -350,6 +415,7 @@ function storyActorPose(actor,time) {
     }
   }
   headPitch+=rest*storyMotionDrift(identity,time,4.8,'nod')*.024;
+  if(display){headYaw+=guarding?0:display.turn;headPitch+=display.head;}
   if(movement){
     for(let side=0;side<2;side++){
       if(running){
@@ -377,6 +443,12 @@ function storyActorPose(actor,time) {
   if(restingHands&&!movement&&(action==='idle'||action==='talk')&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
     for(let side=0;side<2;side++){
       const mark=restingHands[side];
+      if(mark)hands[side]=[lean+mark[0],sway+mark[1],hipHeight+mark[2]+breath];
+    }
+  }
+  if(display&&!guarding&&!actor.heldItem&&!actor.handWith&&!actor.handTarget){
+    for(let side=0;side<2;side++){
+      const mark=display.hands[side];
       if(mark)hands[side]=[lean+mark[0],sway+mark[1],hipHeight+mark[2]+breath];
     }
   }
@@ -603,7 +675,8 @@ function drawStoryActor(mesh,actor,time) {
   const officer=role==='commander'||role==='enemyCommander';
   const warrior=officer||role==='soldier'||role==='guard'||role==='archer';
   const female=role==='queen'||role==='mother'||role==='healer';
-  const resident=actor.villager,build=resident?.build??1;
+  const resident=actor.villager;
+  let build=resident?.build??1;
   const skirted=female||resident?.garment==='wrap'||resident?.garment==='shawl';
   const featured=actor.featured!==false&&(actor.featured===true||royal||officer||['scout','engineer','healer','mother','child'].includes(role)||actor.id==='store-guard'||actor.id==='woundedEnemy');
   // Stable detail by cast identity, not a per-frame projected-size threshold.
@@ -613,7 +686,19 @@ function drawStoryActor(mesh,actor,time) {
   if(rawRole==='enemy'){palette.cloth='#a45b48';palette.dark='#633b34';palette.trim='#c7a579';}
   if(typeof actor.color==='string')palette.cloth=actor.color;
   const variation=storyActorHash(actor.id);
-  if(!featured&&!resident){
+  // Rank-and-file soldiers and guards each get their own face, helm, build and
+  // tabard trim so a line of them no longer reads as one copied model.
+  const trooper=!featured&&!resident&&(role==='soldier'||role==='guard');
+  if(trooper){
+    const roll=k=>storyActorHash(actor.id+':'+k);
+    palette.skin=['#e1b18b','#cc9977','#b98061','#a06b4d','#8a5a40'][Math.floor(roll('skin')*5)];
+    palette.hair=['#2f241d','#4a352b','#5b4030','#7a6850'][Math.floor(roll('hair')*4)];
+    palette.helm=Math.floor(roll('helm')*4);
+    palette.facial=roll('facial')>.78?2:roll('facial')>.5?1:0;
+    palette.hem=roll('hem')>.5;
+    build=.95+roll('build')*.10;
+  }
+  if(!featured&&!resident&&!trooper){
     if(variation>.66)palette.skin='#b98061';
     else if(variation<.25)palette.skin='#e1b18b';
   }
@@ -849,6 +934,18 @@ function drawStoryActor(mesh,actor,time) {
     if(shin)shapedLimb(shin,ankle,.33,thigh*.71,thigh*.86,thigh*.54,warrior?darkIron:palette.dark);
     if(warrior)oval([knee[0]+.04,knee[1],knee[2]],[.087,.094,.095],iron,detail?6:5);
     if(detail&&!skirted)tube(storyActorMix(knee,ankle,.61),storyActorMix(knee,ankle,.76),thigh*.76,leather,thigh*.69);
+    if(!skirted&&!warrior){
+      // Trousers blouse slightly over a folded boot cuff.
+      tube(storyActorMix(knee,ankle,.50),storyActorMix(knee,ankle,.66),thigh*.80,palette.dark,thigh*.76,6);
+      tube(storyActorMix(knee,ankle,.66),storyActorMix(knee,ankle,.80),thigh*.78,'#4c392f',thigh*.70,6);
+      tube(storyActorMix(knee,ankle,.655),storyActorMix(knee,ankle,.685),thigh*.82,'#7b5a45',thigh*.80,6);
+    }
+    if(warrior){
+      // Riveted greaves with a hinged knee cop and a turned leather boot top.
+      tube(storyActorMix(knee,ankle,.10),storyActorMix(knee,ankle,.62),thigh*.80,iron,thigh*.66,6);
+      tube(storyActorMix(knee,ankle,.62),storyActorMix(knee,ankle,.80),thigh*.76,'#4c392f',thigh*.68,6);
+      tube(storyActorMix(knee,ankle,.60),storyActorMix(knee,ankle,.64),thigh*.84,gold,thigh*.84,6);
+    }
     boot(side,false);
   }
 
@@ -874,6 +971,7 @@ function drawStoryActor(mesh,actor,time) {
       }
     }
     loft([[hip[2]-.32,.22,.29],[hip[2]+.04,.18,.23]],palette.cloth,6);
+    if(palette.hem)loft([[hip[2]-.32,.222,.292],[hip[2]-.265,.214,.282]],gold,6);
     if(detail)for(let k=-1;k<=1;k++)panel([[.223,k*.14-.045,hip[2]-.29],[.223,k*.14+.045,hip[2]-.29],[.20,k*.12+.04,hip[2]-.02],[.20,k*.12-.04,hip[2]-.02]],darkIron);
   } else if(skirted){
     drapedSkirt();
@@ -881,7 +979,15 @@ function drawStoryActor(mesh,actor,time) {
       panel([[.19,-.07,hip[2]+.08],[lean+.20,-.10,shoulderZ-.08],[lean+.20,.10,shoulderZ-.08],[.19,.07,hip[2]+.08]],palette.dark);
     }
   } else {
-    loft([[hip[2]-.23,.23,.28],[hip[2]+.08,.18,.23]],palette.cloth,6);
+    // Tunic skirt: a flared hem with soft folds, side vents and a trim band.
+    const fold=(amp,seed)=>p=>{
+      const a=Math.atan2(p[1]-hip[1],p[0]),k=1+amp*Math.sin(a*5+seed);
+      return [p[0]*k,hip[1]+(p[1]-hip[1])*k,p[2]];
+    };
+    const seed=storyActorHash(actor.id)*6.28;
+    const hemZ=hip[2]-.255;
+    loft([[hemZ,.255,.315],[hemZ+.07,.236,.292],[hip[2]-.06,.205,.255],[hip[2]+.08,.18,.23]],palette.cloth,12,Math.PI/12,fold(.040,seed));
+    loft([[hemZ,.256,.316],[hemZ+.038,.246,.304]],palette.dark,12,Math.PI/12,fold(.040,seed));
     if(detail)panel([[.227,-.08,hip[2]-.21],[.227,.08,hip[2]-.21],[lean+.20,.06,shoulderZ-.07],[lean+.20,-.06,shoulderZ-.07]],palette.dark);
   }
   if(royal){
@@ -946,6 +1052,61 @@ function drawStoryActor(mesh,actor,time) {
   mantle(!detail);
   if(resident)drawStoryVillageClothes(actor,pose,false,{face,loft,tube,oval,box,chestPoint});
 
+  // ---- Round 3 clothing detail -------------------------------------------
+  if(!warrior&&!child){
+    // Open collar with a lace-up placket, so the neck reads as a garment edge.
+    loft([[shoulderZ-.012,.128,width*.52,lean,hip[1]],[shoulderZ+.040,.112,.150,lean+.006,hip[1]],
+      [shoulderZ+.078,.100,.118,lean+.010,hip[1]]],royal?gold:palette.dark,8,Math.PI/8);
+    if(!female){
+      panel([[lean+.192,hip[1]-.052,shoulderZ+.010],[lean+.192,hip[1]+.052,shoulderZ+.010],[lean+.214,hip[1],shoulderZ-.150]],skin);
+      for(let k=0;k<3;k++){
+        const z=shoulderZ-.02-k*.045,w=.040-k*.008;
+        tube([lean+.206-k*.003,hip[1]-w,z],[lean+.206-k*.003,hip[1]+w,z-.03],.007,palette.trim,.007,3);
+        tube([lean+.206-k*.003,hip[1]+w,z],[lean+.206-k*.003,hip[1]-w,z-.03],.007,palette.trim,.007,3);
+      }
+    }
+  }
+  if(warrior){
+    // Gorget and a turned-down collar of the tabard, plus a belt tail.
+    loft([[shoulderZ-.045,.150,width*.60,lean,hip[1]],[shoulderZ+.040,.118,.158,lean+.008,hip[1]]],iron,8,Math.PI/8);
+    loft([[shoulderZ+.034,.121,.161,lean+.008,hip[1]],[shoulderZ+.052,.116,.152,lean+.010,hip[1]]],gold,8,Math.PI/8);
+    panel([[bodyFront+lean*.15+.016,hip[1]+.018,hip[2]+.085],[bodyFront+lean*.15+.016,hip[1]+.060,hip[2]+.085],
+      [bodyFront+lean*.15+.030,hip[1]+.062,hip[2]-.115],[bodyFront+lean*.15+.030,hip[1]+.020,hip[2]-.115]],leather);
+    if(trooper||role==='soldier'||role==='guard'){
+      // Quartered badge on the tabard in the unit colour.
+      const rx=.22-(hip[2]-.12-(hip[2]-.32))/.36*.04,xf=rx*.866+.006,ym=hip[1];
+      panel([[xf,ym,hip[2]-.045],[xf,ym+.058,hip[2]-.125],[xf,ym,hip[2]-.205],[xf,ym-.058,hip[2]-.125]],gold);
+      panel([[xf+.003,ym,hip[2]-.075],[xf+.003,ym+.032,hip[2]-.125],[xf+.003,ym,hip[2]-.175],[xf+.003,ym-.032,hip[2]-.125]],palette.dark);
+    }
+  }
+  if(!warrior){
+    // Belt tail and a side pouch, shifted to alternate sides between people.
+    const pouchSide=storyActorHash(actor.id+':pouch')>.5?1:-1;
+    if(role!=='healer'&&role!=='engineer'){
+      panel([[bodyFront+lean*.15+.020,hip[1]-.020,hip[2]+.085],[bodyFront+lean*.15+.020,hip[1]+.020,hip[2]+.085],
+        [bodyFront+lean*.15+.034,hip[1]+.026,hip[2]-.080],[bodyFront+lean*.15+.034,hip[1]-.026,hip[2]-.080]],leather);
+      if(!female&&role!=='scout'&&!resident&&!royal)
+        box([.010,hip[1]+pouchSide*(width*.98),hip[2]+.000],[.105,.065,.125],'#5b4033');
+    }
+  }
+  if(royal){
+    // Jewelled chain across the chest with a pendant.
+    const left=[lean+.205,hip[1]-.140,shoulderZ-.040],right=[lean+.205,hip[1]+.140,shoulderZ-.040];
+    let prev=left;
+    for(let k=1;k<=6;k++){
+      const u=k/6,pt=[lean+.208+.020*Math.sin(u*Math.PI),hip[1]+(u-.5)*.28,shoulderZ-.040-.115*Math.sin(u*Math.PI)];
+      tube(prev,pt,.0085,gold,.0085,4);prev=pt;
+    }
+    oval([lean+.230,hip[1],shoulderZ-.162],[.017,.021,.027],role==='queen'?'#53aca0':'#b04e47',6);
+    if(role==='king'){
+      // Ermine collar over the shoulders.
+      loft([[shoulderZ-.070,.150,.285,lean,hip[1]],[shoulderZ-.010,.135,.250,lean+.004,hip[1]],[shoulderZ+.040,.118,.170,lean+.008,hip[1]]],'#eee7d6',12,Math.PI/12);
+      for(let k=0;k<6;k++){const a=Math.PI*(.25+.5*k/5)*(k%2?1:-1)*0+(-.9+k*.36);
+        panel([[lean+.150*Math.cos(a)+.012,hip[1]+.285*Math.sin(a),shoulderZ-.055],[lean+.150*Math.cos(a)+.012,hip[1]+.285*Math.sin(a)+.018,shoulderZ-.085],
+          [lean+.150*Math.cos(a)+.012,hip[1]+.285*Math.sin(a)-.018,shoulderZ-.085]],'#2d2926');}
+    }
+  }
+
   for(let side=0;side<2;side++){
     const shoulder=shoulders[side],hand=hands[side];
     const limb=storyActorArm(shoulder,hand,side,pose.running),{elbow,wrist}=limb;
@@ -961,6 +1122,19 @@ function drawStoryActor(mesh,actor,time) {
         royal?gold:palette.dark,arm*.85,6);
     }
     if(detail)tube(storyActorMix(elbow,wrist,.64),storyActorMix(elbow,wrist,.92),warrior?.072:.060,leather,warrior?.053:.048,5);
+    if(!warrior){
+      // Sleeve continues past the elbow: rolled to mid-forearm for workers,
+      // long to the wrist with a banded cuff for royalty.
+      const long=royal||role==='healer'||role==='mother';
+      const end=long?.90:.40;
+      tube(elbow,storyActorMix(elbow,wrist,end),arm*.93,palette.cloth,arm*(long?.70:.80),detail?8:6);
+      const cuffA=storyActorMix(elbow,wrist,end-.06),cuffB=storyActorMix(elbow,wrist,end+.02);
+      tube(cuffA,cuffB,arm*(long?.76:.86),royal?gold:long?palette.trim:palette.dark,arm*(long?.76:.86),detail?8:6);
+    }else{
+      // Vambrace with a gold edge and a quilted arming sleeve at the elbow.
+      tube(storyActorMix(elbow,wrist,.04),storyActorMix(elbow,wrist,.32),arm*.92,'#3b4a5a',arm*.84,6);
+      tube(storyActorMix(elbow,wrist,.58),storyActorMix(elbow,wrist,.64),arm*.62,gold,arm*.60,6);
+    }
     sculptHand(side,limb);
   }
 
