@@ -597,7 +597,7 @@ const FILM_SHOTS = [
     insert:{start:319.48,end:322,eye:[16.8,-34.7,5.8],endEye:[17.8,-35.5,5.15],
       target:[FILM_DYER_YARD.x-1.15,FILM_DYER_YARD.y+5.3,.62],fov:50},
     label:'เสียงตอบลอดประตูที่ยังปิด · ทางโรงย้อมริมฝั่ง'},
-  {start:322,end:FILM_DURATION,eye:[-21.55,-8.38,1.96],endEye:[-21.68,-7.76,1.87],target:[-23.13,-5.54,1.15],fov:48,label:'สองแม่ลูกฟังจนเสียงเงียบ'}
+  {start:322,end:FILM_DURATION,eye:[-21.42,-6.75,1.77],endEye:[-21.12,-7.12,1.83],target:[-23.23,-5.58,1.40],endTarget:[-23.24,-5.59,1.39],fov:51,label:'สองแม่ลูกฟังจนเสียงเงียบ'}
 ];
 
 // The same instants drive the child's fingertips and the near/far audio.
