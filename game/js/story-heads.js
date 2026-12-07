@@ -154,7 +154,8 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     }
   }
 
-  if(role==='king'||role==='enemyCommander'||role==='engineer'||resident?.beard){
+  const fullBeard=role==='king'||role==='enemyCommander'||role==='engineer'||resident?.beard||palette.facial===2;
+  if(fullBeard||palette.facial===1){
     // The beard follows the cheeks and under-chin, leaving the lips exposed.
     const upper=[],lower=[],ridge=[];
     for(let i=0;i<=8;i++){
@@ -163,7 +164,7 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
       ridge.push([.030+.144*Math.cos(a),width*.85*Math.sin(a),z-.048]);
       lower.push([.010+.098*Math.cos(a),width*.66*Math.sin(a),-.221-chinDrop+.115*Math.abs(u)]);
     }
-    for(let i=0;i<8;i++){
+    if(fullBeard)for(let i=0;i<8;i++){
       face([upper[i],upper[i+1],ridge[i+1],ridge[i]],hair);
       face([ridge[i],ridge[i+1],lower[i+1],lower[i]],role==='king'&&i%3===0?'#795b42':hair);
     }
@@ -218,7 +219,7 @@ function storyHeadCostume(role,palette,level,width,hat){
   const far=level===0,child=role==='child',royal=role==='king'||role==='queen';
   const officer=role==='commander'||role==='enemyCommander',helmet=officer||role==='soldier'||role==='guard';
   const {hair,trim}=palette;
-  const key=[role,level,width,hat,hair,trim,palette.dark,role==='mother'?palette.cloth:''].join('|');
+  const key=[role,level,width,hat,hair,trim,palette.dark,role==='mother'?palette.cloth:'',palette.helm??'',palette.helm?palette.cloth:''].join('|');
   if(storyHeadCostumes.has(key))return storyHeadCostumes.get(key);
   const points=[],faces=[],index=new Map();
   function face(vertices,colour){
@@ -238,7 +239,10 @@ function storyHeadCostume(role,palette,level,width,hat){
     const z=-.112+.249*front*front+.014*Math.sin(2*a+.4);
     return [-.015+.191*Math.cos(a),Math.sin(a)*(width+.009),z];
   });
-  shell([hairline,ellipse(-.024,0,.155,.184,width+.011),ellipse(-.030,0,.221,.147,width*.82),
+  // Under a helmet only the hair below the rim shows; the upper hair shell
+  // would poke through the iron as dark flecks.
+  if(helmet)join(hairline,ellipse(-.024,0,.150,.178,width+.006),hair);
+  else shell([hairline,ellipse(-.024,0,.155,.184,width+.011),ellipse(-.030,0,.221,.147,width*.82),
     ellipse(-.036,0,.258,.070,width*.45)],hair);
 
   if(hat){
@@ -293,16 +297,28 @@ function storyHeadCostume(role,palette,level,width,hat){
     oval([.195,0,queen?.193:.207],[.020,.037,.042],queen?'#459b93':'#a94e42',6);
     if(!far&&queen)for(const side of [-1,1])oval([-.012,side*(width+.027),-.096],[.014,.014,.033],trim,6);
   }else if(helmet){
-    const iron=role==='enemyCommander'?'#707579':'#788b97',edge=officer?trim:'#a4a399';
+    const style=officer?0:(palette.helm||0);
+    const iron=role==='enemyCommander'?'#707579':'#788b97',edge=officer||style===3?trim:'#a4a399';
     const low=ring(a=>[-.017+.200*Math.cos(a),(width+.024)*Math.sin(a),.024+.060*Math.cos(a)]);
     const brim=ring(a=>[-.014+.211*Math.cos(a),(width+.035)*Math.sin(a),.055+.059*Math.cos(a)]);
     join(low,brim,edge);
-    shell([brim,ellipse(-.022,0,.177,.195,width+.026),ellipse(-.036,0,.245,.142,width*.82),
-      ellipse(-.049,0,.282,.055,.067)],iron);
+    shell([brim,ellipse(-.022,0,.177,.200,width+.030),ellipse(-.036,0,.245,.150,width*.86),
+      ellipse(-.049,0,.282,.062,.072)],iron);
     for(const side of [-1,1]){
       const cheek=(x,y,z)=>[x,side*y,z];
       face([cheek(.11,width+.015,.093),cheek(-.125,width+.01,.071),cheek(-.119,width+.024,-.093),
         cheek(.026,width+.036,-.138),cheek(.068,width+.027,-.058)],iron);
+    }
+    if(style===1||style===3){
+      // 1: comb crest in squad colour front to back; 3: short tuft at the crown.
+      const n=far?4:6,rows=style===1
+        ?[[.150,.255,.010,.014],[.090,.300,.014,.030],[-.030,.318,.016,.038],[-.150,.295,.014,.032],[-.240,.215,.010,.018]]
+        :[[-.010,.285,.020,.020],[-.065,.335,.034,.060],[-.140,.318,.030,.058],[-.215,.245,.014,.026]];
+      shell(rows.map(([x,z,ry,rz])=>ring(a=>[x,Math.cos(a)*ry,z+Math.sin(a)*rz],n)),palette.cloth);
+    }
+    if(style===2&&!far){
+      // Nasal bar: a narrow iron strip from the brow down past the bridge of the nose.
+      face([[.192,-.011,.172],[.192,.011,.172],[.252,.013,-.010],[.252,-.013,-.010]],'#8d9aa3');
     }
     if(officer){
       const n=far?4:8,plume=role==='enemyCommander'?'#a65343':'#416c91';
