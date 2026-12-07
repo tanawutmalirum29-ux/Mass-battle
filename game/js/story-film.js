@@ -96,28 +96,50 @@ const filmTime = (value,duration=STORY_FILM.duration) => Number.isFinite(value) 
 
 // Thai spaces and punctuation mark phrase breaks. Allocate the subtitle's own
 // time among the phrases once, leaving a longer silence at an ellipsis.
-function filmSpeechPhrases([start,end,,text]) {
+// The authored [start,end] pair is only the slot a line may use. Once a voice
+// pack is loaded, filmFitSpeech() shortens the live window to the real speech
+// so subtitles, mouth and gesture stop with the voice instead of idling.
+const FILM_SPEECH_END=new Map();
+const FILM_SPEECH_TAIL=.45;
+function filmLineEnd(line){return FILM_SPEECH_END.get(line)??line[1];}
+function filmSpeechPhrases(line,until=line[1]) {
+  const [start,,,text]=line,end=until;
   const parts=Array.from(text.matchAll(/([^\s…!?.,]+)([\s…!?.,]*)/gu), ([,words,after])=>({
     letters:Math.max(1,words.replace(/\p{M}/gu,'').length), pause:after.includes('…')?.48:.16
   }));
   const letters=parts.reduce((sum,part)=>sum+part.letters,0);
-  const duration=end-start-.38-parts.slice(0,-1).reduce((sum,part)=>sum+part.pause,0);
-  let cursor=.16;
+  const pauses=parts.slice(0,-1).reduce((sum,part)=>sum+part.pause,0);
+  const pace=Math.min(1,(end-start)/(.38+pauses+.15));
+  const duration=Math.max(.001,end-start-(.38+pauses)*pace);
+  let cursor=.16*pace;
   return parts.map(({letters:count,pause})=>{
     const length=duration*count/letters;
     const phrase={start:cursor,length,beats:Math.max(1,Math.min(Math.round(length*3.8),Math.ceil(count/2.4)))};
-    cursor+=length+pause;
+    cursor+=length+pause*pace;
     return phrase;
   });
 }
 
 const FILM_READINGS=new Map(FILM_DIALOGUE.map(line=>[line,filmSpeechPhrases(line)]));
+function filmFitSpeech(clips) {
+  FILM_SPEECH_END.clear();
+  for(const line of FILM_DIALOGUE)FILM_READINGS.set(line,filmSpeechPhrases(line));
+  for(const clip of clips||[]) {
+    const line=FILM_DIALOGUE.find(l=>l[0]===clip.start&&l[2]===clip.speaker);
+    if(!line)continue;
+    const spoken=clip.samples.length/24000,fit=Math.max(1,spoken/(line[1]-line[0]));
+    const end=line[0]+spoken/fit+FILM_SPEECH_TAIL;
+    if(end<line[1]-.4){FILM_SPEECH_END.set(line,end);FILM_READINGS.set(line,filmSpeechPhrases(line,end));}
+  }
+  FILM_THUMB_CUE=filmClamp(FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start,16.05,20.25);
+  FILM_THUMB_INSERT.start=FILM_THUMB_CUE;FILM_THUMB_INSERT.end=FILM_THUMB_CUE+2.6;
+}
 // Cut to the thumb on the second spoken phrase of Pa Paen's market line.
 const FILM_BOWL_LINE=FILM_DIALOGUE.find(line=>line[2]==='town-0');
-const FILM_THUMB_CUE=FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start;
+let FILM_THUMB_CUE=FILM_BOWL_LINE[0]+FILM_READINGS.get(FILM_BOWL_LINE)[1].start;
 const FILM_SPEAKERS=new Set(FILM_DIALOGUE.map(line=>line[2]));
 function filmDelivery(line,time,listening=false) {
-  const elapsed=time-line[0],remaining=line[1]-time;
+  const elapsed=time-line[0],remaining=filmLineEnd(line)-time;
   const weight=filmEase(filmClamp(Math.min(elapsed/(listening?.48:.28),remaining/.32),0,1));
   // A listener registers the speaker's accent a little later.
   const clock=elapsed-(listening?.18:0);
@@ -151,7 +173,7 @@ const FILM_PATHS = Object.freeze({
   engineer:[[0,-4.43,-24.45],[24,-4.43,-24.45],[30,-5.4,-22],[105,-5.4,-22],[107.4,-4.61,-23.23,0,'stop'],[114.25,-4.61,-23.23],[117,-5.4,-22,0,'stop'],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.45,-24.47],[230,-4.45,-24.47],[232.5,-3.62,-24.23],[240,-3.62,-16],[250,-9,-16],[300,-9,-16]],
   medic:[[0,21,6],[54,21,6],[58,23.34,7.64,0,'stop'],[65,23.34,7.64],[68,21,7.8,0,'stop'],[206,21,7.8],[210,17,7.8],[215,17,6],[237.35,17,6],...filmBeside(FILM_FROM_WARD,-.7)],
   enemyCommander:[[0,0,-83],[96,0,-83],[139,0,-76],[146,0,-76],[173,0,-47],[244,0,-47],[253,-.5,-42,0,'stop'],[FILM_DURATION,-.5,-42]],
-  mother:[[0,-1.85,-62.49],[131,-1.85,-62.49],[134.6,-1.84,-61.87,0,'stop'],[143.6,-1.84,-61.87],[146,-1.84,-61.50],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[253,-16,-14],[259,-22,-14],[263.5,-22,-10.1],[266,-23.1,-9],[272,-23.9,-6.25,0,'stop'],[FILM_DURATION,-23.9,-6.25]],
+  mother:[[0,-1.98,-61.95],[131,-1.98,-61.95],[134.6,-1.84,-61.87,0,'stop'],[143.6,-1.84,-61.87],[146,-1.84,-61.50],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[253,-16,-14],[259,-22,-14],[263.5,-22,-10.1],[266,-23.1,-9],[272,-23.9,-6.25,0,'stop'],[FILM_DURATION,-23.9,-6.25]],
   child:[[0,...FILM_CHILD_SEAT],[132,...FILM_CHILD_SEAT],[133.1,1.08,-61.61,.64],[134.1,1.48,-61.7,.42],[135.2,1.63,-61.55,.23],[136.5,2.04,-61.33,0,'stop'],[139,2.04,-61.33],[144.85,2.6,-60,0,'stop'],[146,2.6,-60],[155,2.6,-48.6],[158,3.17,-45.1],[161,2.6,-41.5],[168,2.6,-31],[180,2.6,-19],[186,2.6,-14],[194,-14,-14],[252,-14,-14],[254,-16.1,-13.04],[257,-20,-13.04],[262,-20,-10.25],[263,-20,-10.25],[267,-21.4,-7],[273,-21.95,-5.78],[278,-22.7,-4.85,0,'stop'],[FILM_DURATION,-22.7,-4.85]],
   woundedEnemy:[[0,...FILM_CAMP_RATION.stance],[75,...FILM_CAMP_RATION.stance],[76.35,-1.5,-87.2],[77.95,-1.3,-84.3],[79.15,-1.1,-83,0,'stop'],[96,-1.1,-83],[118,-1.1,-80],[146,-1.1,-75],[173,-1.1,-40],[186.8,-1.1,-27],...FILM_TO_WARD,...FILM_FROM_WARD]
 });
@@ -162,11 +184,11 @@ const FILM_ACTIONS = Object.freeze({
   king:[{start:34,end:40,action:'idle',lookAt:'scout'},{start:40,end:46,action:'point',lookAt:'commander'},{start:205,end:212,action:'point',lookAt:'engineer'},{start:258,end:FILM_DURATION,action:'idle',lookAt:[0,-28,4]}],
   queen:[{start:44.5,end:48.6,action:'inspect',lookAt:[-22.05,20.03,1.26]},{start:48.6,end:53,action:'point',lookAt:'store-guard'},{start:66,end:70,action:'point',lookAt:'ward-runner'},{start:94,end:110,action:'kneel'},{start:220,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:264,action:'walk',lookAt:'woundedEnemy'},{start:264,end:FILM_DURATION,action:'idle',lookAt:'woundedEnemy'}],
   commander:[{start:35,end:42.1,action:'idle',lookAt:'king'},{start:42.1,end:43.5,action:'bow',lookAt:'king'},{start:43.5,end:48,action:'point',lookAt:[0,17,1.6]},{start:99,end:107,action:'point',lookAt:[0,-30,1]},{start:135,end:146,action:'work',lookAt:[0,-63,1]},{start:146,end:179,action:'shield',lookAt:[0,-85,1]},{start:179,end:196,action:'shield',lookAt:'woundedEnemy'},{start:202,end:224,action:'shield',lookAt:[0,-33,1]},{start:247,end:FILM_DURATION,action:'shield',lookAt:[0,-28,3]}],
-  scout:[{start:35,end:37.5,action:'idle',lookAt:'king'},{start:37.5,end:40,action:'point',lookAt:'king'},{start:112.7,end:115.4,action:'inspect',lookAt:[1,-62,1]},{start:115.4,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',handSide:0,lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224.5,action:'pull',lookAt:[-4.8,-23.93,1.31]},{start:259,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
+  scout:[{start:35,end:38.3,action:'idle',lookAt:'king'},{start:38.3,end:40,action:'point',lookAt:[-1.3,-61.85,1.1]},{start:112.7,end:115.4,action:'inspect',lookAt:[1,-62,1]},{start:115.4,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',handSide:0,lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224.5,action:'pull',lookAt:[-4.8,-23.93,1.31]},{start:259,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   engineer:[{start:0,end:24,action:'work'},{start:107.35,end:114.22,action:'talk',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.8,-24.3,1.31]},{start:252,end:278,action:'work',lookAt:[-9,-14,.5]},{start:279,end:300,action:'work',lookAt:[-9,-14,.5]}],
   medic:[{start:46,end:58,action:'work'},{start:58,end:63.8,action:'work',lookAt:[23.8,7.4,.8]},{start:63.8,end:66,action:'point',lookAt:'ward-orderly'},{start:65,end:71,action:'idle',lookAt:'queen'},{start:215,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',handSide:1,lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
   enemyCommander:[{start:70,end:78,action:'idle',lookAt:[-3.6,-86.25,.3]},{start:78,end:84,action:'talk',lookAt:'woundedEnemy'},{start:83,end:89,action:'point',lookAt:[.53,-83.4,1]},{start:88,end:96,action:'talk',lookAt:[0,-28,3]},{start:254,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
-  mother:[{start:8,end:26.5,action:'idle',lookAt:'child'},{start:26.5,end:33.8,action:'inspect',lookAt:[-1.32,-61.85,.42]},{start:33.8,end:35,action:'idle',lookAt:'child'},{start:120,end:135,action:'inspect',lookAt:[-1.37,-61.85,.41]},{start:135,end:146,action:'work',lookAt:[-1.20,-61.65,.9]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:279,end:320,action:'kneel',lookAt:'child'},{start:320,end:324.2,action:'idle',lookAt:[0,-28,3]},{start:324.2,end:332,action:'idle',lookAt:'child'},{start:332,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
+  mother:[{start:8,end:24.6,action:'idle',lookAt:'child'},{start:24.6,end:29,action:'inspect',lookAt:[-1.32,-61.85,.42]},{start:29,end:35,action:'idle',lookAt:'child'},{start:120,end:135,action:'inspect',lookAt:[-1.37,-61.85,.41]},{start:135,end:146,action:'work',lookAt:[-1.20,-61.65,.9]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:279,end:320,action:'kneel',lookAt:'child'},{start:320,end:324.2,action:'idle',lookAt:[0,-28,3]},{start:324.2,end:332,action:'idle',lookAt:'child'},{start:332,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   child:[{start:0,end:123,action:'sit',lookAt:'mother'},{start:123,end:131.6,action:'sit',lookAt:'scout'},{start:131.6,end:138,action:'idle',lookAt:'scout'},{start:146,end:180,action:'walk',handWith:'scout',handSide:1,lookAt:'scout'},{start:192,end:209,action:'bow',lookAt:'mother'},{start:262,end:265,action:'point',lookAt:[-19,-8,1.57]},{start:265,end:269,action:'point',lookAt:[-23,-3.9,2.2]},{start:278,end:281,action:'idle',lookAt:'town-0'},{start:281,end:290,action:'idle',lookAt:FILM_BOWL_CHIP},{start:290,end:295,action:'idle',lookAt:'mother'},{start:295,end:300,action:'idle',lookAt:FILM_BOWL_CHIP},{start:300,end:318,action:'tap',lookAt:[FILM_MARKET_BOWL.x,FILM_MARKET_BOWL.y,.94]},{start:318,end:323.6,action:'idle',lookAt:[0,-28,3]},{start:323.6,end:329,action:'idle',lookAt:'mother'},{start:329,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   woundedEnemy:[{start:70,end:75,action:'inspect',lookAt:[-3.6,-86.25,.3]},{start:75,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:186.8,action:'walk'},{start:186.8,end:187.3,action:'kneel',lookAt:'guard-1'},{start:187.3,end:188.8,action:'kneel',lookAt:'guard-1',...filmRescueHold('guard-1',0)},{start:188.8,end:225.5,action:'walk',...filmRescueHold('guard-1',0)},{start:225.5,end:237,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic',handSide:0},{start:269,end:FILM_DURATION,action:'idle',lookAt:'medic'}]
 });
@@ -391,10 +413,10 @@ function filmActorDefinitions() {
         [errand.clear,x+drift,errand.to],[settled,x,errand.rest,0,'stop'],...bakeryTrip,...(i===0?[[267,-22.44,-4.41,0,'stop'],[271.8,-22.44,-4.41],
           [274.4,-22.19,-4.31,0,'stop'],[276,-22.19,-4.31],[279,-22.40,-3.79,0,'stop']]:
           [[resume,x,errand.rest],[resume+7.5,x,errand.y,0,'stop'],[300,x,errand.y]])],
-      actions:[...(i===0?[{start:5.7,end:11,action:'talk',lookAt:'town-1'},
+      actions:[...(i===0?[{start:5,end:13.6,action:'idle',lookAt:'town-1'},
           {start:16.1,end:23.2,action:'idle',lookAt:FILM_BOWL_SHOW},{start:267,end:271.8,action:'work',lookAt:FILM_BOWL_CHIP},
           {start:271.8,end:276,action:'wave',lookAt:'child'},{start:276,end:281,action:'idle',lookAt:[-17,-13,1.7]}]:[]),
-        ...(i===1?[{start:6.8,end:12.8,action:'talk',lookAt:'town-0'},{start:16.2,end:23.1,action:'idle',lookAt:FILM_BOWL_CHIP}]:[]),
+        ...(i===1?[{start:5,end:13.6,action:'idle',lookAt:'town-0'},{start:16.2,end:23.1,action:'idle',lookAt:FILM_BOWL_CHIP}]:[]),
         {start:-9,end:errand.depart,action:boxed?'work':i%3===0?'talk':'idle',lookAt:friend},
         ...(i===2?[{start:86,end:89,action:'work',lookAt:[-13.12,-5.9,1.1]},{start:89,end:92.7,action:'work',lookAt:[-13.1,-5.88,1.14]},{start:92.7,end:96,action:'talk',lookAt:'town-5'}]:[]),
         ...(i===5?[{start:91,end:96,action:'idle',lookAt:'town-2'},{start:96,end:115,action:'walk',lookAt:'town-2'}]:[]),
@@ -488,13 +510,15 @@ const FILM_PROP_SCORE=[...FILM_PROP_TRACKS,...FILM_ACTORS.flatMap(filmPlanCargo)
 // smoothing state, so the first preview after a seek is already correct.
 // Keep Tham and the winch on screen across the two shot ranges for his cue.
 const FILM_EARLY_WINCH_INSERT={start:108,end:114,eye:[-2,-25.6,2.30],target:[-5.23,-22.6,1.17],fov:44};
+const FILM_THUMB_INSERT={start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2.6,eye:[-22.2,-6.1,1.62],target:filmOffset(FILM_BOWL_SHOW,[.02,0,.02]),fov:34};
 const FILM_SHOTS = [
   {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
-  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.05,-7.65,1.94],target:[-22.30,-3.60,1.12],fov:48,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
+  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.55,1.82],target:[-22.30,-3.60,1.12],endTarget:[-22.42,-4.05,1.42],fov:48,endFov:42,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
   {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
-    insert:{start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2,eye:[-22.37,-5.79,1.54],target:filmOffset(FILM_BOWL_SHOW,[.04,-.02,.05]),fov:36},label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
-  {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.68,-57.16,2.49],target:[-.79,-61.82,.81],fov:41,label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
-  {start:35,end:40,location:'พระราชวัง',eye:[2.1,26.5,2.13],target:[0,24.05,1.53],fov:39,label:'รินรายงานหน้าท้องพระโรง'},
+    insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
+  {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.2,-57.4,2.5],target:[-.79,-61.82,.81],endTarget:[-1.05,-61.7,.8],fov:41,endFov:42,
+    insert:{start:29,end:35,eye:[-3.6,-57.7,2.4],endEye:[-3.3,-58.1,2.3],target:[-.9,-61.7,1.0],endTarget:[-.9,-61.7,.9],fov:54},label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
+  {start:35,end:40,location:'พระราชวัง',eye:[-4.5,28,2.8],endEye:[-4.6,27.9,2.75],target:[.5,26,1.35],fov:54,label:'รินรายงานหน้าท้องพระโรง'},
   // Hold the speaker first, then let the reply and departure carry the cut.
   {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,
     insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
@@ -600,12 +624,12 @@ function filmLookTarget(target,positions,poses) {
 
 function filmActionAt(def,time,pos=filmPathSample(def.path,time,def.heading)) {
   const clip=def.actions.find(c=>time>=c.start&&time<c.end);
-  const line=FILM_DIALOGUE.find(cue=>cue[2]===def.id&&time>=cue[0]&&time<cue[1]);
+  const line=FILM_DIALOGUE.find(cue=>cue[2]===def.id&&time>=cue[0]&&time<filmLineEnd(cue));
   let action=clip?.action||(pos.moving?(pos.speed>2.2?'run':'walk'):'idle');
   let start=clip?.start??pos.segmentStart;
   if(!clip){
     for(const previous of def.actions)if(previous.end<=time&&previous.end>start)start=previous.end;
-    if(!pos.moving)for(const spoken of FILM_DIALOGUE)if(spoken[2]===def.id&&spoken[1]<=time&&spoken[1]>start)start=spoken[1];
+    if(!pos.moving)for(const spoken of FILM_DIALOGUE)if(spoken[2]===def.id&&filmLineEnd(spoken)<=time&&filmLineEnd(spoken)>start)start=filmLineEnd(spoken);
   }
   if(line&&!pos.moving&&action==='idle'){action='talk';start=Math.max(start,line[0]);}
   // Stationary work/ceremonial clips must not freeze a moving lower body or
@@ -658,8 +682,8 @@ function filmFacing(def,time,pos,pose,lookAt) {
 
 function filmFrameAt(value) {
   const time=filmTime(value),sceneIndex=filmSceneIndex(time),scene=STORY_FILM.scenes[sceneIndex];
-  const line=FILM_DIALOGUE.find(cue=>time>=cue[0]&&time<cue[1]);
-  const subtitle=line?{speaker:line[2],text:line[3],start:line[0],end:line[1]}:null;
+  const line=FILM_DIALOGUE.find(cue=>time>=cue[0]&&time<filmLineEnd(cue));
+  const subtitle=line?{speaker:line[2],text:line[3],start:line[0],end:filmLineEnd(line)}:null;
   const shotIndex=filmShotIndex(time),shot=FILM_SHOTS[shotIndex];
   if(shot.description)return filmBoardFrame(STORY_FILM,sceneIndex,FILM_SHOTS,shotIndex,time,shot.description,subtitle);
   const knock=FILM_BOWL_KNOCKS.find(at=>time>=at&&time<at+.45);
@@ -711,7 +735,10 @@ function filmFrameAt(value) {
     eye=filmVector(eye,shot.finishOn.eye,move);target=filmVector(target,shot.finishOn.target,move);
   }
   const insert=shot.insert && time>=shot.insert.start && time<shot.insert.end ? shot.insert : null;
-  if(insert){eye=insert.eye.slice();target=insert.target.slice();}
+  if(insert){
+    const q=filmEase(filmClamp((time-insert.start)/(insert.end-insert.start),0,1));
+    eye=filmVector(insert.eye,insert.endEye||insert.eye,q);target=filmVector(insert.target,insert.endTarget||insert.target,q);
+  }
   const winch=filmWinchAt(time),gateOpen=winch.open;
   const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmPathSample(FILM_SUPPLY_PATH,time);
   const effects=FILM_EFFECT_CUES.flatMap((cue,i)=>time>=cue.at&&time<cue.at+cue.duration?[{id:'film-fx-'+i,type:cue.type,x:cue.x,y:cue.y,z:cue.z,age:time-cue.at,duration:cue.duration,intensity:cue.intensity,seed:i+1}]:[]);
@@ -721,7 +748,7 @@ function filmFrameAt(value) {
   return {
     time,sceneIndex,scene,shotIndex,
     shot:filmShotInfo(FILM_SHOTS,shotIndex,time),
-    actors,camera:{eye,target,fov:insert?.fov??shot.fov,label:shot.label},subtitle:subtitle||(answer!==undefined||knock!==undefined?
+    actors,camera:{eye,target,fov:insert?.fov??filmMix(shot.fov,shot.endFov??shot.fov,p),label:shot.label},subtitle:subtitle||(answer!==undefined||knock!==undefined?
       {speaker:'เสียง',text:answer!==undefined?'ก๊อก… จากอีกฟากของประตู':'แก๊ง… ที่ขอบชาม',start:answer??knock,end:(answer??knock)+.55}:null),objective:scene.objective,gateOpen,
     locationCard:shot.location && time-shot.start<3 ? {text:shot.location,age:time-shot.start} : null,
     props,winch,cart,
