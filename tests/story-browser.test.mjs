@@ -502,6 +502,22 @@ test('the shelf never paints over the bowl during either tapping shot in Canvas'
     assert.ok(g>r+25&&b>r+25,'glaze must be visible instead of brown shelf');
 });
 
+test('the Canvas axle insert shows silt water between the wheel and raised mud banks',{timeout:35000},async t=>{
+  const page=await open(t,{noGL:true,viewport:{width:360,height:640}});
+  const result=await page.evaluate(()=>{
+    seekStoryFilm(28.24);
+    const out=document.createElement('canvas');out.width=360;out.height=640;
+    const g=out.getContext('2d');
+    drawStorySoftware(g,storyPlayer.frame,360,640);
+    const sample=(x,y)=>Array.from(g.getImageData(x,y,1,1).data);
+    return {shot:storyPlayer.frame.shot.number,water:[sample(48,407),sample(87,375),sample(131,378)],bank:sample(110,356)};
+  });
+  assert.equal(result.shot,4);
+  for(const [r,g,b] of result.water)
+    assert.ok(g>r+8&&b>r+6,'the continuous wet surface must not show an overdrawn mud wedge');
+  assert.ok(result.bank[0]>result.bank[2]+30,'the nearby raised bank remains warm mud');
+});
+
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
   const page=await open(t);
   await page.evaluate(()=>{window.previousCanvas=canvas; seekStoryFilm(55);});
