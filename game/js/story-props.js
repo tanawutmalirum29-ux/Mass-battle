@@ -23,6 +23,9 @@ const FILM_KITCHEN={bench:{x:-15,y:12.96,z:.44,width:.86,depth:.76,height:.11},
   reserve:{x:-11.7,y:11.5,z:.04,width:2.5,depth:.60,height:.16},
   guardY:13.82,cookX:-14.23,cookY:12.77};
 const FILM_WHEEL_SINK=.54;
+// The near bed sits beside the south entrance, not in the patient aisle.
+const FILM_WARD_NEAR={bed:[23.95,4.95],pim:[23.45,6.47],orderlyStart:[22.93,5.76],
+  orderlyEnd:[22.15,6.52],water:[22.92,6.56,.77]};
 const FILM_WRAP_START=232.4,FILM_WRAP_END=236.4;
 const FILM_GATE_LATCH=224;
 const FILM_WINCH={x:-4.95,y:-24.1,z:1.31,drumRadius:.30,pegRadius:.34,drop:7.3};
@@ -118,11 +121,11 @@ const FILM_PROP_TRACKS=[
     grips:[['town-0',0,5.3,10.35,[-.065,0,.055]],['town-1',1,9.45,12,[.065,0,.055]]]},
   {id:'store-hatch',kind:'shutter',name:'บานเปิดคลัง',keys:[[0,[-22.55,20.06,1.35]],[46.45,[-22.55,20.06,1.35]],
     [48.22,[-22.55,20.06,2.16]]],grips:[['queen',0,45.85,48.72,[.64,-.11,-.37]]]},
-  {id:'ward-linen',kind:'linen',name:'ผ้ารองเตียง',keys:[[0,[23.78,7.52,.80]],[61,[23.78,7.52,.80]],
-    [62.1,[23.72,7.5,1.01]],[63.8,[23.87,7.83,.80]]],grips:[
+  {id:'ward-linen',kind:'linen',name:'ผ้ารองเตียง',keys:[[0,[23.83,5.70,.80]],[61,[23.83,5.70,.80]],
+    [62.1,[23.78,5.80,1.01]],[63.8,[23.87,5.88,.80]]],grips:[
     ['medic',0,60.8,64.3,[-.15,-.14,.03]],['medic',1,60.8,64.3,[-.15,.14,.03]]]},
-  {id:'water-jug',kind:'jug',name:'เหยือน้ำล้างแผล',keys:[[0,[23.84,6.52,.75]],[62.15,[23.84,6.52,.75]],
-    [63.5,['ward-orderly',.29,-.13,1.14]],[65.15,['ward-orderly',.29,-.13,1.14]],[66.45,[21.63,6.72,.77]]],
+  {id:'water-jug',kind:'jug',name:'เหยือน้ำล้างแผล',keys:[[0,[23.53,5.72,.77]],[62.15,[23.53,5.72,.77]],
+    [63.5,['ward-orderly',.29,-.13,1.14]],[65.15,['ward-orderly',.29,-.13,1.14]],[66.45,FILM_WARD_NEAR.water]],
     grips:[['ward-orderly',0,61.5,66.95,[0,0,.19]]]},
   {id:'tub-lid',kind:'lid',name:'ฝาถังข้าว',keys:[[0,[-3.6,-86.25,.56]],[70.5,[-3.6,-86.25,.56]],
     [71.22,[-3.75,-86.43,.86]],[71.72,[FILM_CAMP_LID_REST[0],FILM_CAMP_LID_REST[1],.86]],[72.05,FILM_CAMP_LID_REST]],

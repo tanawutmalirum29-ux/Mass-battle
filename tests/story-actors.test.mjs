@@ -524,3 +524,16 @@ test('display stance remains opt-in and never overrides walking or authored gest
     assert.deepEqual(storyActorPose({...moving,display:true},1),storyActorPose(moving,1));
   }
 });
+
+test('ward linen and water reach the visible palms without an overextended arm',()=>{
+  const film=new context.CinematicStory();
+  const checks=[['medic',0,[61.19,61.9,62.1,62.75,63.65]],['medic',1,[61.19,61.9,62.1,62.75,63.65]],
+    ['ward-orderly',0,[61.99,62.3,63.5,64.21,65.6,66.45]]];
+  for(const [id,side,times] of checks)for(const t of times){
+    const a=film.sample(t).actors.find(subject=>subject.id===id),c=a.contacts[side];
+    const actual=worldPoint(a,storyActorPose(a,t).hands[side]);
+    assert.equal(c.weight,1);
+    const miss=Math.hypot(...actual.map((v,i)=>v-c.point[i]));
+    assert.ok(miss<.03,id+' at '+t+' misses by '+miss.toFixed(3)+' m');
+  }
+});

@@ -112,3 +112,13 @@ test('manual follow cameras enter rooms and the overview includes the expanded c
   }
   api.storyPlayer.camera='scripted';
 });
+
+test('the opening ward bed is beside the entrance and a wide stretcher path stays clear',()=>{
+  // The closer bed now begins about a meter inside the entrance, to the east.
+  assert.ok(firstSurface([24,3.2,.70],[24,4.4,.70]),'the bed footboard is near the threshold');
+  for(const x of [18,19,20,21,22])for(const z of [.24,.65,1.42])
+    assert.equal(firstSurface([x,2.4,z],[x,7.25,z]),null,'the bed and jug stand are outside the entrance lane');
+  const start=api.filmFrameAt(61.01);
+  assert.ok(start.camera.eye[1]<3,'start outside the threshold');
+  assertSeen(start,'medic');
+});
