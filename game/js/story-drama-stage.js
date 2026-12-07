@@ -1382,9 +1382,10 @@ function drawDramaArchiveNoticeProps(mesh,frame){
         mesh.box(x,y,z+.026,.096,.178,.006,'#9bbdc3');
         mesh.box(x,y-.065,z+.032,.071,.009,.002,'#c9dad1');
       }else{
-        mesh.box(x,y,z,.102,.054,.177,'#474d50');
-        mesh.box(x,y-.029,z+.015,.085,.009,.148,p.lit?'#9bbdc3':'#657477');
-        mesh.box(x,y-.035,z+.093,.062,.008,.024,'#bfd0c7');
+        const angle=p.rotation||0,side=distance=>[x+Math.sin(angle)*distance,y-Math.cos(angle)*distance];
+        mesh.box(x,y,z,.102,.054,.177,'#474d50',angle);
+        mesh.box(...side(.029),z+.015,.085,.009,.148,p.lit?'#9bbdc3':'#657477',angle);
+        mesh.box(...side(.035),z+.093,.062,.008,.024,'#bfd0c7',angle);
       }
     }
   }

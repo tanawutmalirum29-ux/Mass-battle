@@ -127,7 +127,9 @@ for(const [k,name] of names.entries()) {
     const verts=poseVertices(mesh,poses[frame]),row=[];
     let x=0,rowHeight=0;
     for(let d=0;d<directions;d++) {
-      const tile=renderTile(verts,mesh.indices,d,scale,outline,k===0);
+      // Organic meshes carry blended normals; hard armour faces still carry
+      // identical corner normals. Preserve that distinction in every atlas.
+      const tile=renderTile(verts,mesh.indices,d,scale,outline,true);
       row.push(x,height,tile.width,tile.height,tile.left,tile.top);
       tiles.push({...tile,x,y:height});
       x+=tile.width;rowHeight=Math.max(rowHeight,tile.height);

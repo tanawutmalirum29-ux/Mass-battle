@@ -180,6 +180,29 @@ test('footsteps require movement and the result cue plays once despite running f
   assert.equal(audio.getDiagnostics().activeSources, 0);
 });
 
+test('a film ending stays silent instead of playing the battlefield victory fanfare',()=>{
+  const {audio}=environment();
+  audio.unlock();audio.update({...playing,story:true,ambience:'room'});
+  assert.equal(audio.getDiagnostics().activeSources,2,'only room ambience before a foot contact');
+  audio.update({phase:'finished',running:false,time:336,story:true});
+  assert.equal(audio.getDiagnostics().activeSources,0,'no battle result cue under film credits');
+});
+
+test('story foley follows contacts and master volume changes the permanent capture mix',()=>{
+  const {audio}=environment();audio.unlock();
+  audio.update({...playing,story:true,ambience:'room',movingCount:100});
+  assert.equal(audio.getDiagnostics().activeSources,2,'a crowd is not a marching loop');
+  audio.footstep(.025,.1,true);
+  assert.equal(audio.getDiagnostics().activeSources,4);
+  const capture=audio.capture,mix=audio.mix;
+  audio.setVolume(.5);assert.equal(audio.volume,.5);assert.equal(mix.gain.value,.36);
+  audio.setVolume(0);assert.equal(mix.gain.value,0);
+  audio.setVolume(NaN);assert.equal(audio.volume,0);
+  audio.setVolume(4);assert.equal(audio.volume,1);
+  audio.reset();assert.equal(audio.capture,capture);assert.equal(audio.mix,mix);
+  audio.footstep();assert.equal(audio.getDiagnostics().activeSources,0,'no foley while paused');
+});
+
 test('hidden pages stop voices; returning to a paused game does not start simulation audio', () => {
   const { audio, document, window } = environment();
   audio.unlock();

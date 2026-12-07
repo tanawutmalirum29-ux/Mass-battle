@@ -17,6 +17,7 @@ function createBattleAudio({ canvas } = {}) {
   let introPlayed = false, chargePlayed = false, resultPlayed = false;
   let lastMarch = -1, lastTime = 0, activity = 0, lastRecovery = -1;
   let wind = null, distant = null, errorMessage = '';
+  let volume = 1;
   const audioElement = document.getElementById('live-audio') || document.createElement('audio');
   const unlockButton = document.getElementById('unlock-audio') || document.createElement('button');
   audioElement.id = 'live-audio';
@@ -63,6 +64,14 @@ function createBattleAudio({ canvas } = {}) {
       direct.gain.setValueAtTime(livePlaying ? 0 : 1, context.currentTime);
     }
     refreshPrompt();
+  }
+  function setVolume(value) {
+    if(!Number.isFinite(Number(value)))return;
+    volume=Math.max(0,Math.min(1,Number(value)));
+    if(mix&&context?.state!=='closed'){
+      mix.gain.cancelScheduledValues(context.currentTime);
+      mix.gain.setTargetAtTime(.72*volume,context.currentTime,.025);
+    }
   }
   function unlock() {
     if (disposed || !context || !capture || context.state === 'closed') {
@@ -348,7 +357,7 @@ function createBattleAudio({ canvas } = {}) {
     phase = nextPhase;
     wasRunning = running;
     if (phase === 'finished') {
-      if (!resultPlayed) { resultPlayed = true; if (canPlay()) result(state.winner); }
+      if (!resultPlayed) { resultPlayed = true; if (canPlay()&&!state.story) result(state.winner); }
       return;
     }
     if (!running) return;
@@ -365,8 +374,14 @@ function createBattleAudio({ canvas } = {}) {
     if (!distant) distant = atmosphereVoice(noise, 280, .002, .28);
     const population = Math.max(0, Number(state.population) || 0);
     if (distant) distant.envelope.gain.setTargetAtTime(.002 + activity * .026 * Math.min(1, Math.sqrt(population / 1200)), context.currentTime, .15);
-    if(wind&&state.story)wind.envelope.gain.setTargetAtTime(state.hush?.008:.055,context.currentTime,.22);
-    if(state.hush)return;
+    if(wind&&state.story){
+      const ambienceLevel=state.ambience==='room'?.007:state.ambience==='river'?.032:state.ambience==='street'?.022:.04;
+      wind.envelope.gain.setTargetAtTime(state.hush?Math.min(.008,ambienceLevel):ambienceLevel,context.currentTime,.22);
+      if(distant)distant.envelope.gain.setTargetAtTime(state.ambience==='room'?.0005:.0015,context.currentTime,.22);
+    }
+    // A conversation with one walking person must not acquire a whole army's
+    // marching loop. Story footsteps are emitted from actual foot contacts.
+    if(state.hush||state.story)return;
     // March cadence follows simulation progress and actual moving troops.
     const moving = Math.max(0, Number(state.movingCount) || 0);
     if (phase === 'playing' && moving > 0 && (lastMarch < 0 || time - lastMarch >= .22) && sources.size < MAX_VOICES - 2) {
@@ -376,6 +391,12 @@ function createBattleAudio({ canvas } = {}) {
       layer('brown', 600, 100, .075, level, 0, pan, 'march');
       layer('noise', 1300, 500, .045, level * .22, .012, pan, 'march');
     }
+  }
+  function footstep(level=.025,pan=0,hard=false) {
+    if(!canPlay()||!wasRunning||phase!=='playing')return;
+    const gain=Math.max(0,Math.min(.07,Number(level)||0));
+    layer('brown',hard?900:540,hard?220:120,.07,gain,0,pan,'footstep');
+    if(hard)layer('noise',1900,700,.025,gain*.22,.008,pan,'footstep');
   }
   function reset(seed = 42) {
     generation++;
@@ -430,7 +451,8 @@ function createBattleAudio({ canvas } = {}) {
   });
   refreshPrompt();
   return {
-    context, capture, mix, direct, unlock, status, step, update, reset, dispose,
+    context, capture, mix, direct, unlock, status, step, update, reset, dispose, setVolume, footstep,
+    get volume() { return volume; },
     get supported() { return !!context && !!capture && !disposed; },
     getDiagnostics() {
       return { phase, activeSources: sources.size, ambienceSources: [...sources].filter(source => source.group === 'ambience').length,

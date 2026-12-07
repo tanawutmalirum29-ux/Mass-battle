@@ -12,6 +12,42 @@ const kitchen=vm.runInContext('FILM_KITCHEN',context);
 const actor=(frame,id)=>frame.actors.find(a=>a.id===id);
 const allowedActions=new Set(['idle','walk','run','talk','point','kneel','carry','work','shield','attack','bow','wave','pull','pickup','setdown','inspect','tap','sit']);
 
+function facingAt(def,time){
+  const position=context.filmPathSample(def.path,time,def.heading),pose=context.filmActionAt(def,time,position);
+  return context.filmFacing(def,time,position,pose,context.filmTargetAt(pose.clip?.lookAt,time));
+}
+
+test('an overlapping cue turns from the actual activation boundary and survives reverse seeking',()=>{
+  const def={id:'turn-review',heading:0,path:[[0,0,0],[5,0,0]],actions:[
+    {start:0,end:2,action:'idle',lookAt:[1,0]},
+    {start:1.8,end:4,action:'idle',lookAt:[-1,0]}
+  ]};
+  assert.equal(facingAt(def,1.99),0);
+  assert.ok(Math.abs(facingAt(def,2))<1e-6,'a queued cue must not start halfway through its turn');
+  let previous=facingAt(def,1.95);
+  for(let time=1.95;time<=2.6;time+=1/60){
+    const heading=facingAt(def,time),step=Math.atan2(Math.sin(heading-previous),Math.cos(heading-previous));
+    assert.ok(Math.abs(step)<.23,'the body rotates continuously at the sampling rate');previous=heading;
+  }
+  assert.ok(Math.abs(Math.abs(facingAt(def,2.6))-Math.PI)<1e-6);
+  const middle=facingAt(def,2.14);facingAt(def,4.8);facingAt(def,.2);
+  assert.equal(facingAt(def,2.14),middle);
+});
+
+test('all reported premiere pickup, stop and conversation turns stay continuous at 60fps',()=>{
+  const windows=[['store-guard',49.98],['ward-orderly',65.6],['enemyCommander',84],['enemyCommander',89],
+    ['scout',132.25],['commander',224.133],['town-0',271.366],['town-0',279.133],['town-0',280.9],
+    ...Array.from({length:8},(_,i)=>['north-'+i,278.133+i*.47])];
+  for(const [id,at]of windows){
+    const def=filmInternals.actors.find(actor=>actor.id===id);let previous=facingAt(def,at-.6);
+    for(let tick=1;tick<=72;tick++){
+      const time=at-.6+tick/60,heading=facingAt(def,time);
+      const step=Math.atan2(Math.sin(heading-previous),Math.cos(heading-previous));
+      assert.ok(Math.abs(step)<.30,`${id} reverses instantly at ${time}: ${step} radians`);previous=heading;
+    }
+  }
+});
+
 test('the opening episode has twelve adjacent scenes and a distinct named cast',()=>{
   assert.ok(STORY_FILM.duration>=300);
   assert.equal(STORY_FILM.scenes.length,12);

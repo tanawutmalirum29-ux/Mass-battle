@@ -76,7 +76,7 @@ function storyVoiceStudioApply(pack){
 }
 
 function storyVoiceLines(story) {
-  if(story.storyboard) return story.scenes.flatMap(scene=>scene.moments.flatMap(beat=>{
+  if(story.scenes?.every(scene=>Array.isArray(scene.moments))) return story.scenes.flatMap(scene=>scene.moments.flatMap(beat=>{
     const subtitle=beat.subtitle;
     if(!subtitle)return [];
     return [{...subtitle,speechText:storySpeechText(subtitle.text,story.id),name:subtitle.speaker,
@@ -115,7 +115,7 @@ function parseStoryVoicePack(pack,story) {
 }
 
 class StoryVoiceTrack {
-  constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.filter=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;}
+  constructor(){this.pack=null;this.enabled=true;this.source=null;this.gain=null;this.filter=null;this.activeKey=null;this.rate=0;this.anchor=null;this.loading=0;this.buffers=new WeakMap();}
   get enabled(){return this._enabled;}
   set enabled(value){this._enabled=Boolean(value);this.syncFilmSpeech();}
   syncFilmSpeech(){filmFitSpeech(this._enabled&&this.pack?.episodeId===STORY_FILM.id?this.pack.clips:null);}
@@ -125,17 +125,18 @@ class StoryVoiceTrack {
     try{this.filter?.disconnect();}catch{}
     this.source=null;this.gain=null;this.filter=null;this.activeKey=null;this.anchor=null;
   }
-  clear(){this.loading++;this.stop();this.pack=null;this.syncFilmSpeech();}
-  async load(file,story){
+  clear(){this.loading++;this.stop();this.pack=null;this.buffers=new WeakMap();this.syncFilmSpeech();}
+  async load(file,story,canApply=()=>true){
     if(!file||file.size>36*1024*1024)throw Error('ชุดเสียงต้องมีขนาดไม่เกิน 36 MiB');
     const request=++this.loading;
     const parsed=parseStoryVoicePack(JSON.parse(await file.text()),story);
-    if(request!==this.loading)return false;
-    this.stop();this.pack=parsed;this.enabled=true;return true;
+    if(request!==this.loading||!canApply())return false;
+    this.stop();this.buffers=new WeakMap();this.pack=parsed;this.enabled=true;return true;
   }
   status(story){
-    if(this.pack?.episodeId!==story.id)return 'ยังไม่ได้โหลดชุดเสียง AI ของตอนนี้';
-    return (this.enabled?'เปิด':'ปิด')+' · '+this.pack.engine+' · '+this.pack.clips.length+'/'+storyVoiceLines(story).length+' ประโยค';
+    if(this.pack?.episodeId!==story.id)return 'ยังไม่มีเสียงพากย์ของตอนนี้ · ชมพร้อมบทสนทนาบนภาพ หรือนำเข้าชุดเสียง';
+    const total=storyVoiceLines(story).length,count=this.pack.clips.length;
+    return (this.enabled?'เปิด':'ปิด')+' · '+this.pack.engine+' · '+count+'/'+total+' ประโยค'+(count<total?' · บางประโยคยังไม่มีเสียง':' · ครบทั้งตอน');
   }
   tick(story,time,playing,speed,context,mix){
     if(!playing||!this.enabled||!mix||context?.state!=='running'||this.pack?.episodeId!==story.id||!(speed>0)){
@@ -150,11 +151,20 @@ class StoryVoiceTrack {
     this.stop();this.activeKey=clip.key;this.rate=rate;this.anchor={time,clock:context.currentTime};
     const offset=(time-clip.start)*fit;
     if(offset>=duration)return;
-    const buffer=context.createBuffer(1,clip.samples.length,24000);
-    buffer.getChannelData(0).set(clip.samples);
+    let cache=this.buffers.get(context);
+    if(!cache){cache=new WeakMap();this.buffers.set(context,cache);}
+    let buffer=cache.get(clip);
+    if(!buffer){buffer=context.createBuffer(1,clip.samples.length,24000);buffer.getChannelData(0).set(clip.samples);cache.set(clip,buffer);}
     const source=context.createBufferSource(),gain=context.createGain();
     source.buffer=buffer;source.playbackRate.value=rate;
     gain.gain.value=.8*(clip.mixGain??1);
+    // Fade at the real PCM edges; hard starts at a seek offset can otherwise
+    // click loudly in both the speakers and the captured soundtrack.
+    const now=context.currentTime,remaining=(duration-offset)/rate,fade=Math.min(.012,remaining/3),peak=gain.gain.value;
+    if(gain.gain.setValueAtTime&&gain.gain.linearRampToValueAtTime){
+      gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(peak,now+fade);
+      gain.gain.setValueAtTime(peak,now+Math.max(fade,remaining-fade));gain.gain.linearRampToValueAtTime(0,now+remaining);
+    }
     const filter=clip.channel==='archive'&&context.createBiquadFilter?context.createBiquadFilter():null;
     if(filter){
       filter.type='lowpass';filter.frequency.value=2450;filter.Q.value=.55;

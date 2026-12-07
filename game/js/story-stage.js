@@ -20,6 +20,13 @@ const storyStageUnit = a => { const n = Math.hypot(...a) || 1; return a.map(v =>
 class StoryMesh {
   constructor() { this.data = []; }
   clear() { this.data.length = 0; return this; }
+  surfaceTri(points,normals,colour) {
+    const [r,g,b]=storyStageRGB(colour);
+    for(let i=0;i<3;i++){
+      const p=points[i],n=normals[i];
+      this.data.push(p[0],p[1],p[2],n[0],n[1],n[2],r,g,b);
+    }
+  }
   surfaceQuad(points,normals,colour) {
     const [r,g,b]=storyStageRGB(colour);
     for(const i of [0,1,2,0,2,3]){
@@ -57,7 +64,9 @@ class StoryMesh {
     }
   }
   cylinder(a, b, radius, colour, segments = 8, radiusEnd = radius) {
-    const axis = storyStageUnit(storyStageSub(b, a));
+    const direction=storyStageSub(b,a),length=Math.hypot(...direction);
+    if(length<1e-9)return;
+    const axis = storyStageUnit(direction);
     const side = storyStageUnit(storyStageCross(axis, Math.abs(axis[2]) < .9 ? [0,0,1] : [0,1,0]));
     const up = storyStageCross(axis, side);
     const ring = (p, r) => Array.from({length: segments}, (_, i) => {
@@ -65,21 +74,34 @@ class StoryMesh {
       return p.map((v, j) => v + r*(side[j]*Math.cos(angle) + up[j]*Math.sin(angle)));
     });
     const lo = ring(a, radius), hi = ring(b, radiusEnd);
+    const normals=Array.from({length:segments},(_,i)=>{
+      const angle=i*Math.PI*2/segments;
+      return storyStageUnit(axis.map((v,j)=>length*(side[j]*Math.cos(angle)+up[j]*Math.sin(angle))-v*(radiusEnd-radius)));
+    });
     for (let i = 0; i < segments; i++) {
       const j = (i + 1) % segments;
       this.tri(a, lo[j], lo[i], colour);
-      this.quad(lo[i], lo[j], hi[j], hi[i], colour);
+      if(radius>0&&radiusEnd>0)this.surfaceQuad([lo[i],lo[j],hi[j],hi[i]],[normals[i],normals[j],normals[j],normals[i]],colour);
+      else this.quad(lo[i], lo[j], hi[j], hi[i], colour);
       this.tri(b, hi[i], hi[j], colour);
     }
   }
   ellipsoid(x, y, z, rx, ry, rz, colour, segments = 8) {
+    if(rx<=0||ry<=0||rz<=0)return;
     const latitudes = Math.max(4, Math.ceil(segments*.65));
     const point = (i, j) => {
       const a = i*Math.PI*2/segments, p = j*Math.PI/latitudes;
       return [x+Math.cos(a)*Math.sin(p)*rx, y+Math.sin(a)*Math.sin(p)*ry, z+Math.cos(p)*rz];
     };
+    const normal=(i,j)=>{
+      const a=i*Math.PI*2/segments,p=j*Math.PI/latitudes;
+      return storyStageUnit([Math.cos(a)*Math.sin(p)/rx,Math.sin(a)*Math.sin(p)/ry,Math.cos(p)/rz]);
+    };
     for (let j=0; j<latitudes; j++) for (let i=0; i<segments; i++) {
-      this.quad(point(i,j), point(i+1,j), point(i+1,j+1), point(i,j+1), colour);
+      // Outward winding agrees with the analytic normals, including poles.
+      if(j===0)this.surfaceTri([point(i,j),point(i,j+1),point(i+1,j+1)],[normal(i,j),normal(i,j+1),normal(i+1,j+1)],colour);
+      else if(j===latitudes-1)this.surfaceTri([point(i,j),point(i+1,j+1),point(i+1,j)],[normal(i,j),normal(i+1,j+1),normal(i+1,j)],colour);
+      else this.surfaceQuad([point(i,j),point(i,j+1),point(i+1,j+1),point(i+1,j)],[normal(i,j),normal(i,j+1),normal(i+1,j+1),normal(i+1,j)],colour);
     }
   }
 }
@@ -1462,7 +1484,7 @@ function createStoryStage() {
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       gl.viewport(0,0,w,h);
       gl.clearColor(.58,.70,.69,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22,night=frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
+      const warm=frame.mood==='dawn'||frame.mood==='hope'?.75:.22,night=!!frame.season?.night||frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
       gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(false);
       gl.bindVertexArray(null);gl.useProgram(skyProgram);gl.uniform1f(warmLoc,warm);
       gl.uniform1i(portraitLoc,frame.portrait?1:0);gl.uniform1i(nightLoc,night?1:0);gl.drawArrays(gl.TRIANGLES,0,3);
@@ -1489,24 +1511,12 @@ function createStoryStage() {
       // exact time must produce the same pose regardless of the previous shot.
       const actorKey=JSON.stringify(frame.actors||[]);
       const meshKey=[frame.setId,frame.time,frame.sceneIndex,frame.portrait?1:0,frame.gateOpen,w,h,actorKey,
-        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
+        JSON.stringify(frame.cart),JSON.stringify(frame.supplyCart),JSON.stringify(frame.props),JSON.stringify(frame.season),JSON.stringify(frame.winch),JSON.stringify(frame.effects)].join('|');
       const cameraKey=[...eye,...target,fov,frame.camera.distantCast,...(frame.camera.foregroundCast||[])].join('|');
       if(meshKey!==dynamicKey||frame.time===dynamicTime&&cameraKey!==dynamicCameraKey) {
         dynamicKey=meshKey;dynamicTime=frame.time;dynamicCameraKey=cameraKey;
         dynamicMesh.clear();
-        if(!frame.portrait&&!drama)drawStorySetMotion(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamicMesh,frame);drawDramaEvidenceLedger(dynamicMesh,frame);drawDramaArchiveNoticeProps(dynamicMesh,frame);}
-        if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamicMesh,frame);
-        if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'||frame.setId==='drama-family-house'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
-  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'||frame.setId==='drama-staff-lounge'||frame.setId==='drama-temple-empty'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamicMesh,frame);
-        if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
+        if(!frame.portrait)drawStoryStageMotion(dynamicMesh,frame,!!drama);
         if(typeof drawStoryActors==='function') {
           const cast=frame.actors||[],visible=storyVisibleActors(cast,lastVP,w,h,safeFov,frame.camera.foregroundCast,frame.camera.distantCast);
           drawStoryActors(dynamicMesh,visible,frame.time||0,cast);
@@ -1530,12 +1540,38 @@ function createStoryStage() {
   return stage;
 }
 
+// Both backends consume the same prop dispatcher. A new set cannot silently
+// lose its practical actions only on devices using the Canvas renderer.
+function drawStoryStageMotion(mesh,frame,customSet=false){
+  const id=frame.setId;
+  if(typeof id==='string'&&id.startsWith('gate-season-')){
+    if(typeof drawGateSeasonProps==='function')drawGateSeasonProps(mesh,frame);
+    return;
+  }
+  if(!customSet){drawStorySetMotion(mesh,frame);return;}
+  if(id==='drama-office')drawDramaOfficeProps(mesh,frame);
+  if(id==='drama-river-bank')drawDramaRiverSurface(mesh,frame);
+  if(id==='drama-pickup-cabin')drawDramaPickupTraffic(mesh,frame);
+  if(id==='drama-inheritance-office'){drawDramaBriefingFolder(mesh,frame);drawDramaEvidenceLedger(mesh,frame);}
+  if(id==='drama-bangkok-cafe')drawDramaCafeReport(mesh,frame);
+  if(id==='drama-lodging')drawDramaLodgingPhoto(mesh,frame);
+  if(id==='drama-dressing-room')drawDramaDressingProps(mesh,frame);
+  if(id==='drama-greenhouse')drawDramaGreenhouseProps(mesh,frame);
+  if(['drama-inheritance-office','drama-perfume-archive','drama-private-hall','drama-family-house','drama-office-hall','drama-company-stairs','drama-bangkok-cafe','drama-rear-garden','drama-staff-lounge','drama-temple-empty'].includes(id))drawDramaArchiveNoticeProps(mesh,frame);
+  if(id==='drama-riverside-workshop')drawDramaWorkshopLedger(mesh,frame);
+  if(id==='drama-emergency')drawDramaEmergencyCurtain(mesh,frame);
+}
+
 // The same set and rigged actors remain available on devices without WebGL2.
 // This painter renderer favours continuity over frame rate and reuses each
 // live frame for at most 1/10 second. A paused/seek frame is always exact;
 // reusing a different timestamp from the same tenth makes scrubbing depend
 // on playback history. Subtitles are drawn at native capture resolution.
 function storyDramaSetBuilder(id){
+  if(typeof id==='string'&&id.startsWith('gate-season-')&&typeof buildGateSeasonSet==='function'){
+    const type=id.slice('gate-season-'.length);
+    if(GATE_SEASON_SET_TYPES.includes(type))return mesh=>buildGateSeasonSet(mesh,type);
+  }
   if(id==='drama-funeral')return buildDramaFuneralSet;
   if(id==='drama-temple-road')return buildDramaTempleRoad;
   if(id==='drama-office')return buildDramaOfficeSet;
@@ -1564,8 +1600,8 @@ function storyDramaSetBuilder(id){
   if(id==='drama-dressing-room')return buildDramaDressingRoom;
   return null;
 }
-// For the Canvas fallback, paint depth-sorted
-// filled polygons in one buffer, then upload once. Keep 2x coverage samples
+// For the Canvas fallback, rasterize polygons with per-pixel depth
+// in one buffer, then upload once. Keep 2x coverage samples
 // so the final downsample preserves small edges without changing geometry.
 function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
   const ratio=2,W=w*ratio,H=h*ratio;
@@ -1574,57 +1610,52 @@ function storySoftwareRasterLayer(cache,target,w,h,triangles,focus=null) {
     let g,pixels;
     try{g=layer.getContext('2d');pixels=g?.createImageData(W,H);}catch{return false;}
     if(!pixels)return false;
-    cache.raster={layer,g,width:W,height:H,pixels,words:new Uint32Array(pixels.data.buffer),
+    cache.raster={layer,g,width:W,height:H,pixels,words:new Uint32Array(pixels.data.buffer),depth:new Float32Array(W*H),
       little:new Uint8Array(new Uint32Array([0x01020304]).buffer)[0]===4};
   }
-  const r=cache.raster,words=r.words;words.fill(0);
-  const x0=focus?Math.max(0,Math.floor(focus[0]*ratio)):0,y0=focus?Math.max(0,Math.floor(focus[1]*ratio)):0,
-    x1=focus?Math.min(W,Math.ceil(focus[2]*ratio)):0,y1=focus?Math.min(H,Math.ceil(focus[3]*ratio)):0;
-  const localW=Math.max(0,x1-x0),localH=Math.max(0,y1-y0),size=localW*localH;
-  if(size&&(!r.localDepth||r.localDepth.length<size))r.localDepth=new Float32Array(size);
-  const local=size?r.localDepth:null;if(local)local.fill(0,0,size);
+  const r=cache.raster,words=r.words,depth=r.depth;words.fill(0);depth.fill(0);
+  // Perspective-correct inverse depth resolves every surface, including cloth,
+  // fingers, furniture and water. Average triangle sorting cannot resolve two
+  // crossing faces; restricting depth to a few bowl shots left all other cuts
+  // dependent on draw order. Reuse one bounded buffer across exact seeks.
   for(const item of triangles){
     const v=item.points,n=v.length,[red,green,blue]=item.colour;
     const rgba=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
+    const inverse=item.inverse,shades=item.shades;
     let minY=Infinity,maxY=-Infinity;
     for(let i=1;i<n;i+=2){const y=v[i]*ratio;minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
-    if(!local||!item.inverse||(item.ground&&!focus[4])){
-      for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
-        const y=(j+.5)/ratio;
-        let minX=Infinity,maxX=-Infinity;
-        for(let k=0;k<n;k+=2){
-          const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
-          if((y1>y)===(y2>y))continue;
-          const x=(x1+(x2-x1)*(y-y1)/(y2-y1))*ratio;minX=Math.min(minX,x);maxX=Math.max(maxX,x);
-        }
-        const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5));
-        if(left<right)words.fill(rgba,j*W+left,j*W+right);
-      }
-      continue;
-    }
     for(let j=Math.max(0,Math.ceil(minY-.5)),end=Math.min(H,Math.ceil(maxY-.5));j<end;j++){
       const y=(j+.5)/ratio;
       let minX=Infinity,maxX=-Infinity,leftDepth=0,rightDepth=0;
-      const measuring=j>=y0&&j<y1;
+      let lr=0,lg=0,lb=0,rr=0,rg=0,rb=0;
       for(let k=0;k<n;k+=2){
         const q=(k+2)%n,x1=v[k],y1=v[k+1],x2=v[q],y2=v[q+1];
         if((y1>y)===(y2>y))continue;
         const t=(y-y1)/(y2-y1),x=(x1+(x2-x1)*t)*ratio;
-        if(measuring){
-          const inverse=item.inverse[k/2]*(1-t)+item.inverse[q/2]*t;
-          if(x<minX){minX=x;leftDepth=inverse;}
-          if(x>maxX){maxX=x;rightDepth=inverse;}
-        }else{minX=Math.min(minX,x);maxX=Math.max(maxX,x);}
+        const iz=inverse?inverse[k/2]*(1-t)+inverse[q/2]*t:0;
+        let cr=0,cg=0,cb=0;
+        if(shades){
+          const a=shades[k/2],b=shades[q/2],u=inverse[k/2]*(1-t),v=inverse[q/2]*t;
+          cr=a[0]*u+b[0]*v;cg=a[1]*u+b[1]*v;cb=a[2]*u+b[2]*v;
+        }
+        if(x<minX){minX=x;leftDepth=iz;lr=cr;lg=cg;lb=cb;}
+        if(x>maxX){maxX=x;rightDepth=iz;rr=cr;rg=cg;rb=cb;}
       }
-      const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5));
+      const left=Math.max(0,Math.ceil(minX-.5)),right=Math.min(W,Math.ceil(maxX-.5)),base=j*W;
       if(left>=right)continue;
-      if(!measuring||right<=x0||left>=x1){words.fill(rgba,j*W+left,j*W+right);continue;}
-      const from=Math.max(left,x0),to=Math.min(right,x1),base=j*W;
-      if(left<from)words.fill(rgba,base+left,base+from);
-      if(to<right)words.fill(rgba,base+to,base+right);
-      const step=(rightDepth-leftDepth)/(maxX-minX);
-      let z=leftDepth+(from+.5-minX)*step,at=(j-y0)*localW+from-x0;
-      for(let x=from;x<to;x++,at++,z+=step)if(z>=local[at]){local[at]=z;words[base+x]=rgba;}
+      // Legacy callers supplying flat 2D polygons keep painter semantics.
+      if(!inverse){words.fill(rgba,base+left,base+right);continue;}
+      const span=maxX-minX,step=(rightDepth-leftDepth)/span;
+      const rStep=(rr-lr)/span,gStep=(rg-lg)/span,bStep=(rb-lb)/span,offset=left+.5-minX;
+      let iz=leftDepth+offset*step,cr=lr+offset*rStep,cg=lg+offset*gStep,cb=lb+offset*bStep;
+      for(let x=left;x<right;x++,iz+=step,cr+=rStep,cg+=gStep,cb+=bStep){
+        const at=base+x;
+        if(iz<depth[at]||iz<=0)continue;
+        depth[at]=iz;
+        if(!shades){words[at]=rgba;continue;}
+        const red=Math.min(255,Math.max(0,Math.round(cr/iz))),green=Math.min(255,Math.max(0,Math.round(cg/iz))),blue=Math.min(255,Math.max(0,Math.round(cb/iz)));
+        words[at]=r.little?(0xff000000|blue<<16|green<<8|red)>>>0:(red<<24|green<<16|blue<<8|255)>>>0;
+      }
     }
   }
   r.g.putImageData(r.pixels,0,0);
@@ -1641,19 +1672,17 @@ function drawStorySoftware(ctx,frame,width,height) {
     const set=new StoryMesh();drama(set);storySoftwareCache.drama.set(frame.setId,set.data);
   }
   if(!frame.portrait&&!drama&&!storySoftwareCache.world) {
-    // Canvas paints floors in elevation order, without a competing depth
-    // buffer. Keep its broad source polygons, cutting only equal-height road
-    // intersections so their paint order cannot change the visible material.
-    // Splitting the grass around every raised surface would expose per-face
-    // fog/antialias seams in this flat-shaded fallback.
+    // Preserve the broad source floors and partition equal-height roads.
+    // Raised surfaces are resolved by depth; coplanar road intersections
+    // still need explicit boundaries to keep the visible material stable.
     const world=new StoryMesh();buildStorySet(world,{partitionFloors:false});
     storySoftwareCache.world=world.data;
   }
-  const night=frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
+  const night=!!frame.season?.night||frame.setId==='drama-river-bank'||frame.setId==='drama-pickup-cabin';
   const cache=storySoftwareCache,eye=frame.camera.eye,target=frame.camera.target,time=frame.time||0;
   const live=typeof running==='boolean'&&running&&!frame.portrait;
   const actors=live?(frame.actors||[]).map(a=>[a.id,a.role,a.action].join(':')).join(','):JSON.stringify(frame.actors||[]);
-  const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.props,frame.winch,frame.effects]);
+  const props=live?'':JSON.stringify([frame.gateOpen,frame.cart,frame.supplyCart,frame.props,frame.season,frame.winch,frame.effects]);
   const key=[live?'live':'exact',live?Math.floor(time*10):time,width,height,frame.portrait?'portrait':frame.setId||'city',frame.sceneIndex,frame.camera.fov,
     actors,props].join('|');
   const cameraKey=[...eye,...target].join('|');
@@ -1672,19 +1701,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   const safeFov=w/h<1&&!frame.portrait?Math.min(102,2*Math.atan(Math.tan(fov*Math.PI/360)*1.35/(w/h))*180/Math.PI):fov;
   const view=storyStageLookAt(eye,target),halfH=Math.tan(safeFov*Math.PI/360),halfW=halfH*w/h;
   const dynamic=new StoryMesh();
-  if(!frame.portrait&&!drama)drawStorySetMotion(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-office')drawDramaOfficeProps(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-river-bank')drawDramaRiverSurface(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-pickup-cabin')drawDramaPickupTraffic(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamic,frame);drawDramaEvidenceLedger(dynamic,frame);drawDramaArchiveNoticeProps(dynamic,frame);}
-  if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamic,frame);
-  if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'||frame.setId==='drama-family-house'))drawDramaArchiveNoticeProps(dynamic,frame);
-  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'||frame.setId==='drama-staff-lounge'||frame.setId==='drama-temple-empty'))drawDramaArchiveNoticeProps(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamic,frame);
-  if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
+  if(!frame.portrait)drawStoryStageMotion(dynamic,frame,!!drama);
   if(typeof drawStoryActors==='function') {
     const vp=storyStageMultiply(storyStagePerspective(w/h,safeFov,storyStageNear(frame.camera)),view);
     const cast=frame.actors||[],visible=storyVisibleActors(cast,vp,w,h,safeFov,frame.camera.foregroundCast,frame.camera.distantCast);
@@ -1693,32 +1710,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   const triangles=[];
   const sun=storyStageUnit(frame.portrait?[.72,.22,.66]:[-.55,-.38,.74]);
   const warm=frame.mood==='dawn'||frame.mood==='hope',haze=night?[.35,.45,.49]:warm?[.79,.78,.65]:[.69,.77,.71];
+  const lightTint=night?[.66,.77,.91]:warm?[1.07,.90,.65]:[.99,.98,.82],ambient=[.48,.52,.53];
   const near=storyStageNear(frame.camera);
-  // Reconstruct depth only around small foreground details whose long
-  // supporting faces can otherwise paint over them in the 2D fallback.
-  let focus=null;
-  const bowlCloseUp=!drama&&!frame.portrait&&[31,33,34].includes(frame.shot?.number);
-  const axleCloseUp=!drama&&!frame.portrait&&frame.shot?.number===4&&time>=27.44&&time<28.99;
-  if(bowlCloseUp||axleCloseUp){
-    const prop=bowlCloseUp?(frame.props||[]).find(x=>x.id==='saved-bowl'):null;
-    const bounds=prop?[
-      [prop.point[0]-.30,prop.point[0]+.30],[prop.point[1]-.30,prop.point[1]+.30],[prop.point[2]-.05,prop.point[2]+.28]
-    ]:axleCloseUp?[
-      [FILM_CART_STOP[0]-2.08,FILM_CART_STOP[0]-.32],[FILM_CART_STOP[1]-.05,FILM_CART_STOP[1]+2.62],[-.31,.30]
-    ]:null;
-    if(bounds){
-      const corners=[];
-      for(const x of bounds[0])for(const y of bounds[1])for(const z of bounds[2]){
-        const vx=view[0]*x+view[4]*y+view[8]*z+view[12],vy=view[1]*x+view[5]*y+view[9]*z+view[13],
-          d=-(view[2]*x+view[6]*y+view[10]*z+view[14]);
-        if(d>near)corners.push([(vx/(d*halfW)*.5+.5)*w,(.5-vy/(d*halfH)*.5)*h]);
-      }
-      if(corners.length===8) {
-        const xx=corners.map(p=>p[0]),yy=corners.map(p=>p[1]);
-        focus=[Math.min(...xx),Math.min(...yy),Math.max(...xx),Math.max(...yy),axleCloseUp];
-      }
-    }
-  }
   const clipPlanes=[p=>p[2]-near,p=>750-p[2],p=>p[0]+p[2]*halfW,p=>-p[0]+p[2]*halfW,
     p=>p[1]+p[2]*halfH,p=>-p[1]+p[2]*halfH];
   const clipPolygon=polygon=>{
@@ -1738,6 +1731,8 @@ function drawStorySoftware(ctx,frame,width,height) {
   };
   const add=data=>{
     for(let n=0;n<data.length;n+=27) {
+      // Most city geometry lies outside a close camera. Transform and reject
+      // it before allocating lighting colours or doing any fog calculations.
       const polygon=[];
       for(let k=0;k<3;k++) {
         const i=n+k*9,x=data[i],y=data[i+1],z=data[i+2];
@@ -1751,40 +1746,57 @@ function drawStorySoftware(ctx,frame,width,height) {
         if(a<0||b<0||c<0)fullyInside=false;
       }
       if(outside)continue;
+      const abx=data[n+9]-data[n],aby=data[n+10]-data[n+1],abz=data[n+11]-data[n+2];
+      const acx=data[n+18]-data[n],acy=data[n+19]-data[n+1],acz=data[n+20]-data[n+2];
+      const facing=(aby*acz-abz*acy)*(eye[0]-data[n])+(abz*acx-abx*acz)*(eye[1]-data[n+1])+
+        (abx*acy-aby*acx)*(eye[2]-data[n+2])>=0?1:-1;
+      const smooth=Math.abs(data[n+3]-data[n+12])>.015||Math.abs(data[n+3]-data[n+21])>.015||
+        Math.abs(data[n+4]-data[n+13])>.015||Math.abs(data[n+4]-data[n+22])>.015||
+        Math.abs(data[n+5]-data[n+14])>.015||Math.abs(data[n+5]-data[n+23])>.015;
+      // Flat masonry/terrain uses one face colour. Only curved surfaces need
+      // vertex colours, still attached before clipping for exact interpolation.
+      if(smooth)for(let k=0;k<3;k++) {
+        const i=n+k*9,x=data[i],y=data[i+1],z=data[i+2];
+        const nx=data[i+3],ny=data[i+4],nz=data[i+5];
+        const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])*facing);
+        const sky=.12+.12*Math.max(0,nz*facing);
+        const distance=Math.hypot(eye[0]-x,eye[1]-y,eye[2]-z);
+        const q=Math.max(0,Math.min(1,(distance-STORY_ATMOSPHERE.near)/(STORY_ATMOSPHERE.far-STORY_ATMOSPHERE.near)));
+        const fog=q*q*(3-2*q)*STORY_ATMOSPHERE.amount;
+        for(let channel=0;channel<3;channel++){
+          const lit=data[i+6+channel]*(ambient[channel]+lightTint[channel]*diffuse*.59+sky),colour=lit*(1-fog)+haze[channel]*fog;
+          polygon[k].push(255*Math.min(1,colour/(.90+colour*.17)));
+        }
+      }
       const clipped=fullyInside?polygon:clipPolygon(polygon);
       if(clipped.length<3)continue;
       const points=clipped.flatMap(p=>[(p[0]/(p[2]*halfW)*.5+.5)*w,(.5-p[1]/(p[2]*halfH)*.5)*h]);
       if(points.length===6&&Math.abs((points[2]-points[0])*(points[5]-points[1])-(points[3]-points[1])*(points[4]-points[0]))<.28)continue;
       const nx=data[n+3],ny=data[n+4],nz=data[n+5];
-      const toward=nx*(eye[0]-data[n])+ny*(eye[1]-data[n+1])+nz*(eye[2]-data[n+2])>=0?1:-1;
-      const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])*toward);
-      const light=.60+diffuse*.58+.12*Math.max(0,nz*toward),depth=clipped.reduce((a,b)=>a+b[2],0)/clipped.length;
+      const diffuse=Math.max(0,(nx*sun[0]+ny*sun[1]+nz*sun[2])*facing);
+      const sky=.12+.12*Math.max(0,nz*facing),depth=clipped.reduce((a,b)=>a+b[2],0)/clipped.length;
       const distance=Math.hypot((polygon[0][0]+polygon[1][0]+polygon[2][0])/3,
         (polygon[0][1]+polygon[1][1]+polygon[2][1])/3,(polygon[0][2]+polygon[1][2]+polygon[2][2])/3);
       const q=Math.max(0,Math.min(1,(distance-STORY_ATMOSPHERE.near)/(STORY_ATMOSPHERE.far-STORY_ATMOSPHERE.near)));
       const fog=q*q*(3-2*q)*STORY_ATMOSPHERE.amount;
-      const colour=[6,7,8].map((offset,i)=>Math.round(255*Math.min(1,data[n+offset]*light*(1-fog)+haze[i]*fog)));
+      const colour=[6,7,8].map((offset,i)=>{
+        const lit=data[n+offset]*(ambient[i]+lightTint[i]*diffuse*.59+sky),tone=lit*(1-fog)+haze[i]*fog;
+        return Math.round(255*Math.min(1,tone/(.90+tone*.17)));
+      });
       const minZ=Math.min(data[n+2],data[n+11],data[n+20]);
       const maxZ=Math.max(data[n+2],data[n+11],data[n+20]);
       // Broad terrain triangles must be painted before the buildings they
       // support; average-depth sorting alone incorrectly covers near houses.
       const ground=maxZ<=.075&&maxZ-minZ<1.4;
-      let inverse=null;
-      if(focus&&(!ground||focus[4])){
-        let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-        for(let i=0;i<points.length;i+=2){
-          x0=Math.min(x0,points[i]);x1=Math.max(x1,points[i]);
-          y0=Math.min(y0,points[i+1]);y1=Math.max(y1,points[i+1]);
-        }
-        if(x0<focus[2]&&x1>focus[0]&&y0<focus[3]&&y1>focus[1])inverse=clipped.map(p=>1/p[2]);
-      }
-      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour,inverse});
+      const inverse=clipped.map(p=>1/p[2]);
+      const shades=smooth?clipped.map(p=>p.slice(3,6)):null;
+      triangles.push({points,depth,ground,z:(minZ+maxZ)*.5,colour,inverse,shades});
     }
   };
   if(!frame.portrait)add(drama?cache.drama.get(frame.setId):cache.world);
   add(dynamic.data);
   triangles.sort((a,b)=>a.ground!==b.ground?(a.ground?-1:1):a.ground?a.z-b.z||b.depth-a.depth:b.depth-a.depth);
-  if(!storySoftwareRasterLayer(cache,g,w,h,triangles,focus))for(const t of triangles){
+  if(!storySoftwareRasterLayer(cache,g,w,h,triangles))for(const t of triangles){
     g.beginPath();g.moveTo(t.points[0],t.points[1]);
     for(let i=2;i<t.points.length;i+=2)g.lineTo(t.points[i],t.points[i+1]);
     g.closePath();g.fillStyle='rgb('+t.colour.join(',')+')';g.fill();

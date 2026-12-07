@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const context=vm.createContext({document:{createElement:()=>({}),addEventListener(){}}});
+const context=vm.createContext({window:{addEventListener(){}},document:{createElement:()=>({}),addEventListener(){}}});
 for(const file of ['story-gait','story-props','story-film','story-villagers','story-actors','story-stage','story-player'])
   vm.runInContext(readFileSync(new URL('../game/js/'+file+'.js',import.meta.url),'utf8'),context);
 const api=vm.runInContext('({StoryMesh,buildStorySet,filmFrameAt,storyActorPose,storyPlayer,storyDirectionFrame,storyStageLookAt,storyStagePerspective,storyStageMultiply})',context);

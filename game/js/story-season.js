@@ -23,8 +23,8 @@ const PLANNED_EPISODES = [
   planEpisode(2,'เสียงจากโรงย้อม','สายพามะลิตามเสียงไปถึงโรงย้อม เด็กต้องตัดสินใจว่าจะถามหาพ่อก่อน หรือฟังคนที่กำลังขอให้ช่วย',[
     ['ตลาดเช้าริมประตู','ฟังให้จบ',[
       [18,'ชามยังอยู่ที่ปลายแผง สายตักข้าวใส่ห่อสองห่อ มะลิเอามือกันห่อที่สองไว้','มะลิ','ห่อนี้ของพ่อ แม่ผูกปมหลวม ๆ นะ'],
-      [20,'ธามให้ทั้งคู่ฟังระหว่างที่ทหารยกกลอน เสียงเหล็กแห้งสั้น เสียงเมื่อคืนกลวงกว่านั้น','ธาม','เหล็กมันตัดเสียงทันที แต่ที่เจ้าได้ยิน หางเสียงมันยังอยู่ใช่ไหม'],
-      [22,'รินวางผ้าสีขาวไว้บนหลักริมทาง นัดให้คนเฝ้าตลาดมองผ้าแทนการตีระฆัง','ริน','ถ้าเห็นผ้ากลับมา ค่อยตั้งหม้อ อย่าให้ข้าวไหม้อีก'],
+      [20,'ธามให้ทั้งคู่ฟังระหว่างที่ทหารยกกลอน เสียงเหล็กแห้งสั้น เสียงที่มะลิเพิ่งได้ยินจากโรงย้อมกลวงกว่านั้น','ธาม','เหล็กมันตัดเสียงทันที แต่ที่เจ้าได้ยิน หางเสียงมันยังอยู่ใช่ไหม'],
+      [22,'รินขอพักการยิงทั้งสองฝั่งก่อนออกไปกับสาย วางผ้าขาวบนหลัก นัดคนเฝ้าตลาดให้ดูสัญญาณกลับ','ริน','ถ้าเห็นผ้ากลับมา ค่อยตั้งหม้อ อย่าให้ข้าวไหม้อีก'],
       [19,'สายพาลูกออกทางเดินข้างกำแพง ทิ้งชามไว้ที่เดิมให้คนซึ่งอาจกลับมาก่อน']
     ]],
     ['แนวตากผ้า','คนหลังม่านคราม',[
@@ -37,12 +37,12 @@ const PLANNED_EPISODES = [
       [19,'ฝ้ายผูกเศษผ้ากับตะกร้าขากลับ บนนั้นมีเส้นเข้มสามเส้นกับจุดกลมหนึ่งจุด','ฝ้าย','เส้นบนสุดหนูเพิ่งขีดเมื่อกี้ ระวังสีมันยังติดมือ'],
       [21,'รินอ่านเส้นเป็นถนน ฝ้ายส่ายหน้าจนชายผ้าบังตา สายพลิกผ้าให้เส้นเข้มอยู่ด้านล่าง','สาย','เส้นนี่อยู่บนผนังใช่ไหม สูงถึงหัวเข่าคนไหนแล้ว'],
       [18,'ฝ้ายแตะเข่าชายชรา แตะเส้นบนสุด แล้วชี้ขึ้นเหนือน้ำ ระดับน้ำเพิ่มทั้งที่ฝนหยุดแล้ว'],
-      [22,'เมื่อมะลิถามถึงพ่อ ฝ้ายวางสากลงแล้วทำมือเหมือนคนกางแขนรับผู้โดยสาร','ฝ้าย','เขาพาคนเดินไม่ไหวไปที่เนินดิน บอกว่าถ้าน้ำลดจะย้อนมา']
+      [22,'รินพาชายชราข้ามทางส่งคนให้พิม ระหว่างรอเที่ยวถัดไป มะลิถามถึงพ่อ ฝ้ายวางสากแล้วชี้เนินดิน','ฝ้าย','เขาพาคนเดินไม่ไหวไปที่เนินดิน บอกว่าถ้าน้ำลดจะย้อนมา']
     ]],
     ['ห้องช่างประตู','รอยน้ำผิดฝั่ง',[
       [20,'พิมรับชายชราที่ทางส่งคน สายพับผ้าเปียกวางข้างแผนเมืองของธาม'],
       [18,'จุดกลมตรงโรงย้อมบนผ้าไปทับที่ว่างบนแผนที่ ไม่มีเนินหรือทางน้ำให้ตาม','ธาม','ข้าเขียนแผนนี้เอง ตรงนั้นข้าจำได้ว่าไม่มีบ้าน'],
-      [21,'ยายอุ่นใช้นิ้วเลอะครามลากเส้นข้างหลังแผนที่ แทนที่กระดาษจะขาด เส้นสีน้ำตาลเก่าก็ค่อย ๆ โผล่ขึ้น','ยายอุ่น','ตอนข้ายังสั้นกว่าโต๊ะนี้ เรือมาจอดใต้หน้าต่างร้านได้'],
+      [21,'ยายอุ่นขอให้ธามยกขอบกรอบ เผยเส้นคลองสีน้ำตาลที่ถูกพับซ่อนไว้ เธอใช้นิ้วเลอะครามลากตามเส้นเดิม','ยายอุ่น','ตอนข้ายังสั้นกว่าโต๊ะนี้ เรือมาจอดใต้หน้าต่างร้านได้'],
       [20,'ธามปลดแผนที่ทั้งกรอบลงจากผนัง ด้านหลังมีรอยพับเป็นสายน้ำที่หายไป']
     ]]
   ]),
@@ -57,7 +57,7 @@ const PLANNED_EPISODES = [
       [21,'รินเดินตามแผนใหม่พบประตูบ้านสองหลังถูกย้าย พบเพียงธรณีไม้จมโคลน','ริน','ถ้าเป็นทางหลวงจริง ทำไมธรณีบ้านถึงอยู่กลางทาง'],
       [19,'ฝ้ายชี้ให้ดูหอยน้ำจืดที่ติดกำแพงสูงกว่าตัว บอกว่าปีก่อนน้ำไม่ถึงตรงนั้น'],
       [22,'ธามขีดฆ่าทางแรกต่อหน้าริน ยอมให้ฝ้ายทำเครื่องหมายทางที่เท้าเล็กของเธอลองมาแล้ว','ธาม','เส้นไหนยังไม่ได้เดิน วาดเป็นจุดพอ เด็กคนต่อไปจะได้ไม่หลง'],
-      [20,'ทั้งสามไปถึงสันดิน เห็นควันครัวเป็นสามกลุ่มและเรือหนึ่งลำจอดอยู่ไกลมาก']
+      [20,'ริน ธาม และฝ้ายหยุดรอให้สายกับมะลิตามทันบนสันดิน ทั้งห้าจึงเห็นควันครัวสามกลุ่มกับเรือไกล ๆ']
     ]],
     ['สันดิน','นับควัน',[
       [19,'รินยกมือจะชูผ้า มะลิขอให้รอก่อน ควันทั้งสามกลุ่มดับพร้อมกันเมื่อลมเปลี่ยน'],
@@ -66,7 +66,7 @@ const PLANNED_EPISODES = [
       [18,'สายเห็นพายพาดกระทงเรือคล้ายพายของสามี แต่ระยะไกลเกินกว่าจะเรียกชื่อ']
     ]],
     ['โต๊ะคลัง','ขีดที่ห้า',[
-      [20,'ราชินีวางเบี้ยให้สี่กลุ่มตามบัญชี มะลิวางเศษชามลงเป็นกองที่ห้า','มะลิ','กองนี้ของคนที่ไม่ได้ก่อไฟ เขาก็หิวเหมือนกัน'],
+      [20,'ราชินีวางเบี้ยสี่กอง มะลิขอเศษหม้อที่ป้าแป้นใช้รองตาชั่งมาวางกองที่ห้า ชามใบบิ่นยังอยู่ที่ร้าน','มะลิ','กองนี้ของคนที่ไม่ได้ก่อไฟ เขาก็หิวเหมือนกัน'],
       [22,'ทหารคลังตักเมล็ดข้าวกองสุดท้าย ราชินีจำถุงผูกด้ายเขียวได้ว่าเป็นข้าวปลูก','มาลินี','กินถุงนี้อิ่มได้คืนนี้ แล้วฤดูหน้าจะให้ใครปลูกอะไร'],
       [18,'ธามแขวนแผนใหม่ไว้ต่ำพอให้ฝ้ายเติมเส้น ผู้ใหญ่ก้มลงอ่านตามเด็กเป็นครั้งแรก'],
       [21,'ป้าแป้นยกตาชั่งจากแผงเครื่องปั้นเข้าคลัง ถ้าวังแบ่งอีกไม่ได้ ตลาดจะลองชั่งของตัวเอง']
@@ -109,7 +109,7 @@ const PLANNED_EPISODES = [
       [21,'พิมจัดที่นอนในเรือ เหลือที่ว่างหนึ่งคน หญิงบนเนินส่งลูกลงมาก่อนแล้วถอยกลับ','หญิงบนเนิน','ข้าลงไปก่อนแล้วใครจะบอกเขาว่าต้องจับตรงไหน'],
       [19,'ศรัณย์นึกว่าเธอกลัวทหาร สายฟังจนจบจึงรู้ว่าสามีของเธอยังยืนจากเก้าอี้ไม่ได้'],
       [20,'เดชวางพายลง เดินกลับไปนั่งเสมอหน้าชายคนนั้นให้เขาเป็นคนบอกจะขยับอย่างไร','เดช','ข้ารอได้ บอกข้าตอนที่เจ้าอยากลุก'],
-      [21,'ถึงจะขึ้นเรือได้ทั้งคู่ เรือก็เต็ม เดชส่งผ้าผูกพายให้ลูกนำกลับแทนตัว']
+      [21,'คู่สามีภรรยาใช้ที่ผู้โดยสารจนเต็ม เดชยังต้องพายรับคนเที่ยวต่อไป จึงฝากผ้าผูกพายกับลูกที่รอบนท่า']
     ]],
     ['ชานพักฝั่งเมือง','ข่าวจากคนเหนือ',[
       [20,'ครามเห็นเรือเข้าฝั่งโดยไม่มีทหารตัวเองกลับมา คิดว่าศรัณย์กักคนไว้','คราม','ข้าเห็นคนที่บ้านเจ้ารับไป แต่คนของข้าอยู่ไหน'],
@@ -211,10 +211,10 @@ const PLANNED_EPISODES = [
       [20,'รินอ่านชื่อทีละคนให้เจ้าตัวตอบ เสียงขานทำให้รู้ว่าชื่อในบัญชีไม่ได้แปลว่ามาถึงแล้ว']
     ]],
     ['ริมคลองเก่า','สามที่นั่ง',[
-      [21,'รินนำบัญชีที่แก้แล้วไปถึงเรือ เดชเอาไม้สั้นสามชิ้นแทนสามที่นั่งเที่ยวสุดท้าย','เดช','ข้าเคยพูดว่าเหลือสามที่ แต่นั่นตอนที่ทุกคนยังนั่งได้'],
-      [20,'บนเนินยังมีแม่ฝ้าย เด็กเล็ก และคนเจ็บที่ต้องนอนยาวเท่าที่นั่งสองที่'],
+      [21,'รินนำบัญชีถึงเรือ เดชวางไม้สามชิ้นแทนพื้นที่ผู้โดยสาร หลังกันหัวท้ายลำให้คนพาย ผู้ช่วย และพิมแล้ว','เดช','ที่ผู้โดยสารเหลือสามที่ แต่นั่นตอนที่ทุกคนยังนั่งได้'],
+      [20,'บนเนินยังมีแม่ฝ้าย เด็กเล็ก และคนเจ็บที่ต้องนอนสองที่ เดชรับเด็กลงกับผู้ดูแลเที่ยวนี้ก่อน'],
       [19,'มะลิจะย้ายไม้ชิ้นเล็กทีละนิดให้พอ เดชวางมือเธอกับเท้าผู้ป่วยไว้ที่หัวท้ายไม้','เดช','คนจริงย่อให้เล็กเท่าตัวหนังสือไม่ได้ลูก'],
-      [21,'แม่ฝ้ายเลือกอยู่ดูแลผู้ป่วยจนกว่าเรือจะกลับ ฝ้ายรับหน้าที่รอโดยรู้ว่าแม่อยู่ไหน']
+      [21,'แม่ฝ้ายอยู่ดูแลผู้ป่วยรอเที่ยวสุดท้าย คนเจ็บจะใช้สองที่และแม่ฝ้ายอีกหนึ่งที่ ฝ้ายรอที่ฝั่งเมืองกับสาย']
     ]],
     ['ลานเกลือ','ข่าวของเที่ยวที่ว่าง',[
       [20,'ข่าวว่าเรือจะกลับเที่ยวเปล่าไปถึงค่าย ครามเห็นคนเริ่มผูกกระสอบจองที่ว่าง'],
@@ -232,21 +232,21 @@ const PLANNED_EPISODES = [
   planEpisode(10,'เรือเที่ยวเปล่า','รินต้องพายเรือของเดชทั้งที่คนสองฝั่งเห็นมันออกไปว่าง ๆ พิมต้องถามคนเจ็บว่าเขาอยากไปไหนเมื่อขึ้นจากน้ำ',[
     ['ผิวน้ำก่อนสว่าง','มือใหม่กับพายเก่า',[
       [21,'รินลงพายตามจังหวะที่เคยได้ยิน แต่เรือเปล่ากินน้ำไม่เหมือนเรือบรรทุก เธอต้องฟังเดชใหม่'],
-      [20,'เดชจับเพียงกราบเรือ สายส่งสายตาให้เขาปล่อยให้รินพายจนจบช่วงโค้ง','ริน','ถ้ามือข้าเร็วไป บอกว่าช้า คำเดียวข้าได้ยิน'],
+      [20,'สายกับเด็กทั้งสองส่งเรือจากท่า เดชซึ่งนั่งประจำหัวเรือคอยบอกแนวน้ำ ปล่อยให้รินพายจนจบช่วงโค้ง','ริน','ถ้ามือข้าเร็วไป บอกว่าช้า คำเดียวข้าได้ยิน'],
       [19,'บ้านริมทางส่งเสียงถามว่าทำไมยังมีที่นั่ง รินหยุดพอให้พิมชูเสื่อแล้วพายต่อ','พิม','เรากำลังไปรับคนที่ต้องใช้ที่ว่างทั้งผืนนี้'],
-      [14,'รินหยุดพายหนึ่งช่วงให้เรือไหลเอง เดชเปิดมือที่กำกราบเรือมาตลอดเป็นครั้งแรก'],
+      [14,'รินค้ำพายประคองเรือในช่วงน้ำสงบตามที่เดชบอก เขาจึงคลายมือที่กำกราบเรือมาตลอด'],
       [20,'ถึงชานสูงก่อนแสงเต็มฟ้า คราบครามของแม่ฝ้ายสว่างอยู่บนเสื้อคนเจ็บ']
     ]],
     ['ชานไม้','บ้านหลังนี้ของใคร',[
       [21,'พิมปูเสื่อ ผู้ป่วยถามชื่อคนบนฝั่งเมืองทีละคน อยากแน่ใจว่าคนที่จะรับเขารู้ว่าเขาเป็นใคร'],
-      [19,'เขาคือช่างไม้ที่ทำกี่ให้ยายอุ่นสมัยยังเป็นลูกมือ พิมส่งหลอดด้ายจากยายอุ่นให้เขาจับ','ช่างไม้','อุ่นยังเก็บหลอดด้ายสีนี้อยู่อีกหรือ'],
+      [19,'เขาคือช่างไม้ที่เคยช่วยสามียายอุ่นทำกี่สมัยยังเป็นลูกมือ พิมส่งหลอดด้ายจากยายอุ่นให้เขาจับ','ช่างไม้','อุ่นยังเก็บหลอดด้ายสีนี้อยู่อีกหรือ'],
       [22,'เมื่อเจ้าตัวพยักหน้า คนบนชานจึงเลื่อนเสื่อพร้อมกัน เดชมีหน้าที่บอกเมื่อเรือหยุดแกว่ง','ช่างไม้','ฝากบอกอุ่นว่าขาโต๊ะที่สั้นนั่น ข้าไม่เคยลืม'],
       [18,'แม่ฝ้ายขึ้นตามคนสุดท้ายพร้อมกล่องสีย้อมเล็กพอกอดไว้กับอก']
     ]],
     ['ช่วงน้ำไหลย้อน','สิ่งที่ลอยสวนมา',[
       [20,'ผ้าผูกเสาทุ่นหลุดลอยสวนทางเรือ รินเห็นทันว่ากระแสน้ำเปลี่ยนก่อนใครให้สัญญาณ'],
       [20,'ฝั่งเหนือกับฝั่งเมืองชี้คนละท่า เสียงทั้งสองฝั่งดังปะปนจนคนพายฟังไม่ได้','ริน','เดช ข้ามองเห็นทุกมือ แต่ข้าพายไปสองท่าพร้อมกันไม่ได้'],
-      [22,'เดชวางฝ่ามือข้างดีบนไม้กราบ เคาะจังหวะที่มะลิเคาะชามไว้ รินหยุดฟังจนได้ยินเสียงตอบเพียงท่าเดียว'],
+      [22,'เดชคุกเข่าข้างม้านั่ง วางมือข้างดีบนไม้ที่นั่ง เคาะจังหวะที่มะลิเคาะชามไว้ รินหยุดฟังจนได้ยินเสียงตอบเพียงท่าเดียว'],
       [19,'เด็กทั้งสองยืนที่ท่าล่างซึ่งพ้นแรงน้ำ ฝ้ายโบกผ้าครามจนแม่มองเห็น','จันทร์','นั่นลูกข้า เห็นครามติดหูแต่ไกลเลย']
     ]],
     ['ท่าล่าง','สิทธิ์ของเรือ',[
@@ -298,12 +298,12 @@ const PLANNED_EPISODES = [
     ]],
     ['ทางข้ามเที่ยวเช้า','เที่ยวที่ธรรมดาที่สุด',[
       [21,'เรือเที่ยวแรกบรรทุกตะกร้าปลา ผ้าย้อม และครอบครัวที่กลับบ้าน ผู้ตรวจนับถามชื่อทีละคนโดยไม่ถามฝ่าย','ริน','ขอชื่อคนที่ลงท่าหน้าด้วย ข้าจะได้บอกคนที่รอถูกคน'],
-      [20,'รินถือพายต้นลำ เดชปล่อยมือข้างที่เคยเจ็บให้พัก เมฆเดินลงบันไดไปหาแม่โดยไม่ต้องให้พิมประคอง'],
+      [20,'รินรับเวรพายเที่ยวเช้าต่อ เดชขึ้นฝั่งพักมือที่ยังพันแผล เมฆเดินลงบันไดไปหาแม่โดยไม่ต้องให้พิมประคอง'],
       [19,'ฝ้ายกับมะลิลองเคาะเรียกเรือเล่น เดชแกล้งรอทีที่สามก่อนหัน ฝ้ายหัวเราะจนเสียงเคาะผิดจังหวะ'],
       [22,'ปิดทางชั่วครู่ให้คนซ่อมแผ่นไม้ คราวนี้คนท้ายแถวเห็นกระดานบอกเหตุและเลือกได้ว่าจะนั่งรอที่ไหน']
     ]],
     ['ปลายแผงเครื่องปั้น','ข้าวยังอุ่น',[
-      [20,'มะลิยกชามใบบิ่นให้พ่อ นิ้วโป้งของเดชลงรอยบิ่นพอดีอย่างที่ป้าแป้นบอกในเช้าวันแรก','มะลิ','เอ้านิ้วโป้งพ่อ ลองดูสิว่าป้าแป้นจำถูกไหม'],
+      [20,'หลังส่งเวรให้ริน เดชนั่งที่แผง มะลิยกชามใบบิ่นให้ นิ้วโป้งเขาลงรอยพอดีอย่างที่ป้าแป้นบอกเช้าวันแรก','มะลิ','เอ้านิ้วโป้งพ่อ ลองดูสิว่าป้าแป้นจำถูกไหม'],
       [21,'เดชกินคำแรกโดยไม่มีใครเรียกไปพายเรือ สายได้นั่งลงกินข้าวพร้อมกันเสียที','เดช','ยังอุ่นอยู่เลย'],
       [20,'เด็กแปลกหน้ายืนอยู่ริมแผง ไม่แน่ใจว่าต้องไปต่อคิวไหน มะลิขยับเก้าอี้ตัวเองครึ่งช่วงแขนแล้วตักข้าวให้'],
       [22,'ชามของเดชอยู่บนโต๊ะ ชามใบใหม่มีคนรับไป เสียงตลาดกลบเสียงระฆังตามธรรมดา ปิดเรื่องที่มือสามคนเอื้อมแบ่งกับข้าว']
@@ -311,9 +311,558 @@ const PLANNED_EPISODES = [
   ])
 ];
 
+// The whole season shares a cast bible. New faces keep their clothes, scale,
+// names and injuries when a cut changes location; no random actor is substituted
+// for the person whose line is playing.
+const GATE_SEASON_CAST=(()=>{
+  const cast={};
+  for(const id of ['king','queen','commander','scout','engineer','medic','enemyCommander','mother','child','woundedEnemy','town-0','town-1','town-2']){
+    const source=FILM_CAST_BY_ID.get(id);
+    cast[id]={id,name:source.name,role:source.role,scale:source.scale||1,villager:source.villager,
+      description:source.description||source.name};
+  }
+  cast.king.name='อัคริน';cast.queen.name='มาลินี';cast.commander.name='ศรัณย์';
+  cast.enemyCommander.name='คราม';cast.woundedEnemy.name='เมฆ';
+  const add=(id,name,trade,description,extra={})=>{
+    const resident=filmVillager(id,trade);
+    cast[id]={...resident,name,description,...extra};
+  };
+  add('dech','เดช','fisher','พ่อของมะลิ คนเรือที่บาดเจ็บมือแต่ไม่ทิ้งผู้โดยสาร');
+  add('fai','ฝ้าย','weaver','ลูกสาวจันทร์ ผู้ขีดรอยน้ำและส่งสัญญาณจากโรงย้อม',{role:'child',scale:.64});
+  cast.fai.villager={...cast.fai.villager,age:'child',hat:'braid',build:.86,
+    palette:{...cast.fai.villager.palette,cloth:'#536ca1',dark:'#303e69',trim:'#a2bbd3'}};
+  add('jan','จันทร์','weaver','แม่ของฝ้าย อยู่ดูแลคนเจ็บจนเรือเที่ยวสุดท้ายมาถึง');
+  add('carpenter','ช่างไม้','porter','ช่างไม้ที่เคยช่วยสามียายอุ่นทำกี่ และต้องใช้เปลในการเดินทาง');
+  add('fishmonger','คนขายปลา','fisher','พ่อค้าแบ่งหม้อและพายโดยยังรักษาอาหารของครอบครัว');
+  add('mek-mother','แม่เมฆ','herbalist','แม่ที่เย็บกางเกงให้ลูกและเปิดครัวร่วมกับคนเมือง');
+  add('hill-woman','หญิงบนเนิน','herbalist','ผู้รอช่วยสามีที่ลุกด้วยตัวเองไม่ได้');
+  add('hill-man','ชายบนเนิน','porter','สามีของหญิงบนเนิน ผู้เลือกจังหวะย้ายตัวของตนเอง');
+  add('elder','ชายชรา','grower','คนที่ฝ้ายเฝ้าดูแลบนชานโรงย้อม');
+  add('new-child','เด็กที่เพิ่งมาถึง','grower','เด็กที่ได้ที่นั่งข้างชามในวันเปิดทาง',{role:'child',scale:.56});
+  return Object.freeze(cast);
+})();
+const GATE_SEASON_NAME=new Map(Object.values(GATE_SEASON_CAST).map(actor=>[actor.name,actor.id]));
+
+// Each scene is authored as [set, cast in blocking order, visible props,
+// beat actions]. A beat action is actor:performance:prop. Repeated objects keep
+// the same identity through hand-offs; an empty beat is an intentional listen.
+// These are the actual river, dye works, store, mill and gate used by the story.
+const GATE_SEASON_STAGING={
+  2:[
+    ['market',['child','mother','engineer','scout','town-0'],['table','bowl','meal','cloth'],['mother:work:meal','engineer:listen','scout:hold:cloth','mother:walk']],
+    ['dyehouse',['child','fai','elder','mother','scout'],['cloth','basket','meal','bench'],['child:tap','fai:hold:cloth','fai:care','child:pass:meal']],
+    ['dyehouse',['fai','scout','mother','child','elder'],['cloth','basket','sign','bench'],['fai:hold:cloth','mother:inspect:cloth','fai:point:sign','scout:care']],
+    ['workshop',['engineer','town-1','mother','medic','elder','child'],['table','map','cloth','bench'],['mother:place:cloth','engineer:inspect:map','town-1:point:map','engineer:work:map']]
+  ],
+  3:[
+    ['workshop',['engineer','town-1','scout','fai'],['table','map','bowl','ledger'],['engineer:work:map','town-1:point:map','engineer:work:map','engineer:inspect:map']],
+    ['riverbank',['scout','fai','engineer','mother','child'],['sign','map','cloth'],['scout:walk','fai:point:sign','engineer:work:map','mother:walk']],
+    ['riverbank',['child','scout','fai','mother','engineer'],['cloth','map','paddle'],['child:listen','child:point','fai:work:map','mother:listen']],
+    ['granary',['queen','child','engineer','fai','town-0'],['table','grain','ledger','bowl','map'],['child:place:bowl','queen:inspect:grain','engineer:place:map','town-0:work:ledger']]
+  ],
+  4:[
+    ['granary',['medic','queen','town-2','fishmonger'],['table','grain','ledger','basket'],['medic:work:grain','town-2:carry','fishmonger:hold:basket','queen:point:ledger']],
+    ['market',['town-0','town-2','fishmonger','mother','medic'],['table','bowl','meal','grain'],['town-0:work:bowl','town-2:work:ledger','fishmonger:work:meal','medic:work:meal']],
+    ['gate',['fai','scout','medic','mother'],['basket','meal','grain','cloth'],['fai:point','scout:carry','medic:pass:meal','mother:hold:basket']],
+    ['riverbank',['mother','engineer','fishmonger','child','scout'],['cloth','paddle','basket'],['mother:hold:cloth','engineer:inspect:cloth','fishmonger:pass:paddle','child:work:paddle']]
+  ],
+  5:[
+    ['riverbank',['dech','child','mother','medic','fai'],['paddle','meal','basket'],['medic:point','child:hold:paddle','dech:hold:paddle','child:hold:meal']],
+    ['riverbank',['hill-woman','hill-man','medic','dech','commander','mother'],['stretcher','bench','paddle','cloth'],['medic:care','mother:listen','dech:care','dech:pass:cloth']],
+    ['gate',['enemyCommander','woundedEnemy','medic','commander'],['bench','cloth','ledger'],['enemyCommander:point','medic:care','woundedEnemy:listen','enemyCommander:hold:ledger']],
+    ['riverbank',['dech','mother','child','engineer'],['paddle','cloth','map','lantern'],['mother:listen','child:place:cloth','engineer:inspect:map','dech:hold:paddle']]
+  ],
+  6:[
+    ['dyehouse',['fai','scout','engineer','elder'],['sign','lantern','cloth','bench'],['fai:work:sign','scout:hold:lantern','scout:walk','engineer:listen']],
+    ['granary',['engineer','town-1','queen'],['table','map','lantern','loom'],['engineer:hold:lantern','town-1:point:map','town-1:work:loom','queen:place:ledger']],
+    ['market',['town-1','town-0','commander','town-2','scout'],['loom','cloth','basket','lantern'],['town-0:work:loom','town-1:work:cloth','town-1:hold:cloth','town-2:hold:bowl','scout:carry']],
+    ['granary',['engineer','scout','king'],['table','ledger','lantern','map'],['engineer:work:ledger','scout:hold:lantern','king:inspect:ledger','engineer:listen']]
+  ],
+  7:[
+    ['market',['king','town-0','town-1','scout'],['table','ledger','bowl'],['town-0:work:bowl','king:hold:ledger','king:inspect:ledger','scout:pass:ledger']],
+    ['gate',['enemyCommander','woundedEnemy','fishmonger','mek-mother','king'],['table','ledger','cloth'],['fishmonger:point:ledger','woundedEnemy:hold:ledger','enemyCommander:place:ledger','mek-mother:walk']],
+    ['ward',['woundedEnemy','mek-mother','mother','medic'],['bench','cloth','map'],['mek-mother:work:cloth','mother:listen','medic:care','woundedEnemy:point:map']],
+    ['mill',['engineer','medic','town-1','town-0'],['stretcher','map','loom','sign'],['engineer:inspect:map','medic:point:stretcher','town-1:work:map','town-0:work:sign']]
+  ],
+  8:[
+    ['mill',['town-2','child','fai','scout','town-0','town-1'],['basket','bowl','meal','cloth'],['town-2:hold:meal','child:hold:bowl','fai:point','fai:hold:basket']],
+    ['mill',['town-2','mek-mother','queen','fai','child'],['table','meal','grain','ledger'],['town-2:work:meal','mek-mother:work:meal','mek-mother:pass:meal','queen:work:ledger']],
+    ['mill',['commander','town-0','enemyCommander','medic'],['stretcher','bowl','cloth','sign'],['enemyCommander:point','town-0:pass:bowl','commander:lie','medic:point:sign']],
+    ['mill',['town-0','scout','mother','fishmonger','mek-mother'],['table','meal','ledger','sign'],['fishmonger:work:meal','town-0:pass:meal','scout:work:ledger','mother:inspect:ledger']]
+  ],
+  9:[
+    ['mill',['scout','fai','town-1','mother'],['table','ledger','cloth','sign'],['scout:work:ledger','fai:work:ledger','town-1:place:cloth','scout:hold:ledger']],
+    ['riverbank',['dech','child','jan','carpenter','scout','fai'],['paddle','stretcher','ledger','bench'],['dech:point:ledger','scout:care','dech:point:stretcher','jan:care']],
+    ['gate',['enemyCommander','woundedEnemy','commander'],['grain','stretcher','cloth'],['enemyCommander:inspect:grain','woundedEnemy:point:stretcher','enemyCommander:work:cloth','commander:point']],
+    ['riverbank',['mother','dech','medic','scout','child'],['stretcher','cloth','paddle','lantern'],['mother:work:cloth','mother:point:stretcher','dech:pass:paddle','scout:hold:paddle']]
+  ],
+  10:[
+    ['ferry',['scout','dech','medic'],['paddle','stretcher','lantern','cloth'],['scout:paddle:paddle','dech:point','medic:hold:cloth','scout:paddle:paddle','dech:point']],
+    ['riverbank',['medic','carpenter','jan','dech'],['stretcher','cloth','basket'],['medic:care','carpenter:hold:cloth','medic:care','jan:hold:basket']],
+    ['ferry',['scout','dech','medic','carpenter','jan'],['paddle','stretcher','cloth'],['scout:paddle:paddle','scout:listen','dech:tap','jan:point']],
+    ['riverbank',['carpenter','town-1','jan','fai','dech','child','commander','enemyCommander'],['stretcher','cloth','paddle','ledger'],['town-1:hold:cloth','jan:care','commander:hold:ledger','dech:place:paddle']]
+  ],
+  11:[
+    ['mill',['fishmonger','queen','town-2','mother'],['table','grain','ledger','meal'],['mother:listen','fishmonger:work:grain','town-2:point:ledger','queen:work:ledger']],
+    ['gate',['king','enemyCommander','fai','medic','commander'],['table','ledger','sign','bell'],['king:point:ledger','fai:hold:sign','medic:work:ledger','commander:walk']],
+    ['mill',['medic','carpenter','woundedEnemy','child','new-child'],['stretcher','cloth','bowl','sign'],['medic:care','woundedEnemy:walk','child:hold:bowl','medic:point:sign']],
+    ['gate',['engineer','town-0','king','enemyCommander','new-child'],['bell','bowl','sign','ledger'],['engineer:listen','town-0:hold:bowl','king:point:bell','new-child:pass:bowl','engineer:work:bell']]
+  ],
+  12:[
+    ['riverbank',['fai','engineer','town-1','carpenter','jan','scout'],['sign','map','loom','ledger'],['fai:work:sign','engineer:place:map','carpenter:inspect:loom','fai:work:ledger']],
+    ['market',['enemyCommander','king','mother','town-0','mek-mother','fishmonger'],['table','ledger','map','sign'],['enemyCommander:point:map','king:work:ledger','mother:point:ledger','fishmonger:hold:ledger']],
+    ['riverbank',['scout','dech','woundedEnemy','fai','child','mek-mother'],['paddle','basket','cloth','sign'],['scout:hold:ledger','dech:pass:paddle','child:tap','woundedEnemy:point:sign']],
+    ['market',['dech','child','mother','town-0','new-child'],['table','bowl','meal','bench'],['child:pass:bowl','dech:hold:bowl','child:pass:meal','mother:work:meal']]
+  ]
+};
+const GATE_SEASON_MARKS=[[0,2.05],[-1.68,2.85],[1.68,2.85],[-1.35,4.6],[1.35,4.6],[-2.85,5.05],[2.85,5.05],[0,5.25]];
+const GATE_FERRY_MARKS=[[-1.1,2.1],[1.05,4.8],[1.1,2.85],[0,3.4],[-1.05,4.8]];
+const GATE_SEASON_PROP_HOME={table:[0,3.2,0],bowl:[-.52,2.83,.81],meal:[.47,3.05,.81],
+  cloth:[.22,3.45,.815],map:[0,3.2,.815],ledger:[.10,2.9,.82],grain:[2.9,1.9,.02],
+  lantern:[-2.6,4.7,.8],loom:[-3.1,4.75,0],stretcher:[0,3.9,.02],
+  sign:[2.75,4.6,0],bell:[-3.15,5.1,0],basket:[2.8,2.15,.02],bench:[0,4.9,0],paddle:[-2.7,2.6,.04]};
+// Foot routes are local to the set and deliberately leave the central
+// worktable/bed clear. Followers keep their own offset instead of stacking.
+const GATE_SEASON_WALKS={
+  '2:0:3':{mother:[[1.6,-2.8,2.05],[4.5,-3.50,.95]],child:[[1.4,0,1.0],[4.5,-2.7,.95]]},
+  '3:1:3':{mother:[[3.4,-2.25,5.75]],child:[[3.4,-.85,5.75]]},
+  '6:0:2':{scout:[[1.5,-1.68,1.35],[3.2,-3.65,1.35],[7.5,-3.65,5.65]]},
+  '7:1:3':{'mek-mother':[[2.6,-2.35,3.40]]},
+  '11:1:3':{commander:[[3.8,3.15,4.9]]},
+  '11:2:1':{woundedEnemy:[[2,2.85,1.70],[4,3.1,.80]]},
+  '11:3:4':{engineer:[[2,-.8,1.5],[4,-3.65,1.5],[7,-3.65,4.7]]}
+};
+const GATE_SEASON_CAMERA_CACHE=new WeakMap();
+for(const story of PLANNED_EPISODES){
+  const staging=GATE_SEASON_STAGING[story.episode];
+  if(!staging||staging.length!==story.scenes.length)throw Error('ฉากภาพยนตร์ไม่ครบ · '+story.id);
+  const castIds=new Set();
+  for(const [index,scene] of story.scenes.entries()){
+    const [set,ids,objects,actions]=staging[index];
+    const cast=[...ids];
+    for(const beat of scene.moments)if(beat.subtitle){
+      const id=GATE_SEASON_NAME.get(beat.subtitle.speaker);
+      if(!id)throw Error('ไม่พบผู้พูด · '+beat.subtitle.speaker);
+      if(!cast.includes(id))cast.push(id);
+    }
+    for(const id of cast){if(!GATE_SEASON_CAST[id])throw Error('ไม่พบตัวละคร · '+id);castIds.add(id);}
+    if(actions.length!==scene.moments.length)throw Error('จังหวะภาพไม่ตรงบท · '+scene.title);
+    scene.staging={set,cast,objects,actions};
+  }
+  story.soundCues=story.scenes.flatMap(scene=>scene.moments.flatMap((beat,index)=>{
+    const action=gateSeasonAction(scene,index);
+    return action.action==='tap'?[7,7.55,10].map(offset=>({at:beat.start+offset,type:'answer'})):
+      action.prop==='bell'&&action.action==='work'?[{at:beat.start+10,type:'bell'}]:[];
+  }));
+  story.illustratedShots=story.scenes.length;
+  story.cast=[...castIds].map(id=>GATE_SEASON_CAST[id]);
+  story.defaultActor=story.cast.find(actor=>actor.id==='child')?.id||story.cast[0].id;
+}
+
+function gateSeasonSpeech(line,time){
+  if(!line)return null;
+  const age=time-line.start,span=line.end-line.start;
+  const weight=filmPhase(age,0,.22)*(1-filmPhase(age,span-.24,span));
+  const envelope=Math.sin(Math.PI*filmClamp(age/Math.max(span,.001),0,1))**2;
+  const tone=/ไหม|หรือ|ทำไม/.test(line.text)?'question':/แม่|พ่อ|ลูก|ขอบ/.test(line.text)?'warm':'firm';
+  const mouth=weight*(.36+.18*envelope)*Math.sin(age*Math.PI*3.05)**2;
+  return {tone,weight,mouth,round:mouth*.28,accent:weight*envelope*.48};
+}
+function gateSeasonAction(scene,index){
+  const [id,action='listen',prop]=scene.staging.actions[index].split(':');
+  return {id,action,prop};
+}
+function gateSeasonPropPoint(actor,type,time,action){
+  // A supported object rests between the palms, below the sternum. The
+  // basket is deeper than a bowl; its rim reaches this same holding height.
+  const height=type==='basket'?.84:type==='lantern'?.88:1.10;
+  const point=filmActorMark(actor,.55,0,height);
+  if(action==='work')point[2]+=.012*(actor.scale||1)*Math.sin(time*2.6);
+  return point;
+}
+function gateSeasonCameraScore(eye,target,cast,subject){
+  const forward=target.map((v,i)=>v-eye[i]),length=Math.hypot(...forward);
+  for(let i=0;i<3;i++)forward[i]/=length;
+  const horizontal=Math.hypot(forward[0],forward[1])||1;
+  const right=[forward[1]/horizontal,-forward[0]/horizontal,0];
+  const up=[right[1]*forward[2],-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0]];
+  const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0),halfHeight=Math.tan(50*Math.PI/360);
+  const project=point=>{
+    const relative=point.map((v,i)=>v-eye[i]),depth=dot(relative,forward);
+    return {depth,x:.5+dot(relative,right)/(2*halfHeight*depth*16/9),y:.5-dot(relative,up)/(2*halfHeight*depth)};
+  };
+  const face=actor=>actor.action==='lie'?[actor.x,actor.y+.7,actor.z+actor.recline.height+.1]:
+    [actor.x,actor.y,actor.z+1.7*actor.scale];
+  const lead=project(face(subject)),focus=project(target);
+  let score=Math.max(0,eye[1]-5.8)*9+Math.max(0,Math.abs(eye[0])-3.65)*5;
+  // An over-the-shoulder frame may include the listener. It must never put
+  // the camera inside another head, or let that head cover the speaker/work.
+  for(const actor of cast){
+    const head=project(face(actor)),scale=actor.scale||1;
+    if(head.depth<=.12)continue;
+    const headHeight=.52*scale/(2*halfHeight*head.depth),rx=headHeight/(2*16/9),ry=headHeight/2;
+    const onScreen=head.x+rx>0&&head.x-rx<1&&head.y+ry>0&&head.y-ry<1;
+    if(onScreen)score+=Math.max(0,headHeight-.31)*200;
+    if(actor===subject)continue;
+    const near=Math.hypot(actor.x-eye[0],actor.y-eye[1]);
+    if(onScreen)score+=Math.max(0,1.65*scale-near)*70;
+    if(head.depth<lead.depth-.3&&Math.abs(head.x-lead.x)<rx+.045&&Math.abs(head.y-lead.y)<ry+.065)score+=55;
+    if(actor.action==='lie')continue;
+    const torso=project([actor.x,actor.y,actor.z+1.03*scale]);
+    const halfWidth=.36*scale/(2*halfHeight*torso.depth*16/9),halfBody=.52*scale/(2*halfHeight*torso.depth);
+    if(torso.depth>.12)for(const point of [lead,focus]){
+      if(torso.depth<point.depth-.35&&Math.abs(torso.x-point.x)<halfWidth+.025&&Math.abs(torso.y-point.y)<halfBody+.025)score+=45;
+    }
+  }
+  if(lead.depth<=.12||lead.x<.08||lead.x>.92||lead.y<.10||lead.y>.73)score+=120;
+  return score;
+}
+function gateSeasonFrame(time,story,board,blockingOnly=false){
+  const {scene,shotIndex,subtitle}=board,stage=scene.staging;
+  const beatIndex=filmIndexAt(scene.moments,time),beat=scene.moments[beatIndex];
+  const age=time-scene.start,beatAge=time-beat.start,phase=filmPhase(time,beat.start,beat.end);
+  const cue=gateSeasonAction(scene,beatIndex),ferry=stage.set==='ferry';
+  const floor=ferry?.18:.025;
+  const cast=stage.cast.map((id,index)=>{
+    const source=GATE_SEASON_CAST[id],mark=(ferry?GATE_FERRY_MARKS:GATE_SEASON_MARKS)[index]||[index%2?-3.3:3.3,6.2+Math.floor(index/2)*.8];
+    const heading=Math.atan2(3.35-mark[1],-mark[0]);
+    // Arrivals use one continuous route at the start of a location. There is
+    // no per-dialogue respawn and no shuffle backwards when a line begins.
+    const walking=index===0&&!ferry&&!['carpenter','woundedEnemy','elder','dech'].includes(id)&&!stage.objects.includes('stretcher');
+    const path=walking?[[scene.start,mark[0]-.75,mark[1]-.55,floor],[scene.start+2.9,mark[0],mark[1],floor,'stop'],[scene.end,mark[0],mark[1],floor]]:null;
+    const pos=path?filmPathSample(path,time,heading):{x:mark[0],y:mark[1],z:floor,heading,moving:false,speed:0,travel:0,gaitCycles:0,stride:.85,segmentStart:scene.start};
+    const speaking=subtitle?.speaker===source.name;
+    let action=pos.moving?'walk':speaking?'talk':'idle';
+    const resting=['elder','hill-man'].includes(id)||id==='woundedEnemy'&&story.episode<12;
+    if(resting)action='sit';
+    if(!pos.moving&&cue.id===id){
+      if(['work','inspect','care'].includes(cue.action))action=cue.action==='care'?'kneel':cue.action;
+      if(cue.action==='point')action='point';
+      if(cue.action==='carry')action='carry';
+      if(cue.action==='paddle')action='work';
+      if(cue.action==='tap')action='work';
+    }
+    if(id==='carpenter'&&story.episode<12)action='lie';
+    const lieCue=stage.actions.findIndex(instruction=>instruction===id+':lie');
+    if(lieCue>=0&&time>=scene.moments[lieCue].start+3)action='lie';
+    const target=[0,3.35,1.23];
+    return {...source,...pos,heading:pos.moving?pos.heading:filmAngle(pos.heading,heading,filmPhase(time,pos.segmentStart,pos.segmentStart+.55)),
+      action,actionTime:pos.moving?time-pos.segmentStart:cue.id===id?beatAge:age,
+      ...(lieCue>=0?{lyingCue:scene.moments[lieCue].start}:{}),
+      visible:true,featured:true,speaking,performance:speaking?gateSeasonSpeech(subtitle,time):null,
+      lookAt:target,gear:{sword:0,shield:0},
+      injured:id==='woundedEnemy'&&story.episode<12,bandaged:id==='woundedEnemy'||id==='dech'&&story.episode>=9,
+      ...(cue.action==='carry'&&cue.id===id?{heldItem:'sack'}:{})};
+  });
+  for(let i=0;i<=beatIndex;i++){
+    const routes=GATE_SEASON_WALKS[story.episode+':'+shotIndex+':'+i];
+    if(!routes)continue;
+    const begin=scene.moments[i].start;
+    for(const [id,marks] of Object.entries(routes)){
+      const actor=cast.find(item=>item.id===id);if(!actor)continue;
+      const path=[[begin,actor.x,actor.y,actor.z],...marks.map(([at,x,y],index)=>
+        [begin+at,x,y,actor.z,...(index===marks.length-1?['stop']:[])]),[scene.end,...marks.at(-1).slice(1),actor.z]];
+      const position=filmPathSample(path,time,actor.heading);Object.assign(actor,position);
+      actor.action=position.moving?'walk':actor.speaking?'talk':'idle';
+      actor.actionTime=time-position.segmentStart;
+    }
+  }
+  const byId=new Map(cast.map(actor=>[actor.id,actor]));
+  const speaker=subtitle&&cast.find(actor=>actor.name===subtitle.speaker);
+  const performer=byId.get(cue.id)||cast[0];
+  const subject=speaker||performer;
+  for(const actor of cast){
+    const partner=actor===subject?cast.find(other=>other!==actor&&other.id===cue.id)||cast.find(other=>other!==actor):subject;
+    if(partner)actor.lookAt=[partner.x,partner.y,(partner.z||0)+1.70*partner.scale];
+  }
+  const objects=new Set(stage.objects);
+  for(const action of stage.actions){const prop=action.split(':')[2];if(prop)objects.add(prop);}
+  const portable=new Set(['bowl','meal','cloth','map','ledger','paddle','lantern','basket']);
+  const owners=new Map(),handoffs=new Map();
+  // A receiver goes to the giver before a hand-off. Never send a bowl or a
+  // paddle flying between unchanged blocking marks on opposite sides of a room.
+  for(let i=0;i<=beatIndex;i++){
+    const take=gateSeasonAction(scene,i);
+    if(!take.prop||!portable.has(take.prop)||!['hold','pass','place','paddle','work','inspect'].includes(take.action))continue;
+    const receiver=byId.get(take.id),previous=owners.get(take.prop);
+    const tableWork=objects.has('table')&&['map','ledger','meal'].includes(take.prop)&&['work','inspect','place'].includes(take.action);
+    if(previous&&previous!==receiver&&!tableWork&&!ferry&&receiver.action!=='lie'&&previous.action!=='lie'){
+      const dx=receiver.x-previous.x,dy=receiver.y-previous.y,span=Math.hypot(dx,dy);
+      if(span>1.04){
+        const goal=[previous.x+dx/span*.98,previous.y+dy/span*.98];
+        const at=scene.moments[i].start;
+        const route=[[at,receiver.x,receiver.y,receiver.z],[at+2.5,goal[0],goal[1],receiver.z,'stop'],[scene.end,goal[0],goal[1],receiver.z]];
+        const position=filmPathSample(route,time,receiver.heading);
+        Object.assign(receiver,position);
+        if(position.moving){receiver.action='walk';receiver.actionTime=time-at;}
+        else receiver.heading=Math.atan2(previous.y-receiver.y,previous.x-receiver.x);
+      }
+      if(i===beatIndex)handoffs.set(take.prop,{giver:previous,receiver,start:scene.moments[i].start});
+    }
+    owners.set(take.prop,receiver);
+  }
+  const props=[...objects].map(type=>{
+    const home=GATE_SEASON_PROP_HOME[type];
+    let [x,y,z]=home;
+    if(!objects.has('table')&&['bowl','meal','cloth','map','ledger'].includes(type)){x=-2.5;y=2.75;z=.505;}
+    if(ferry){
+      x=filmClamp(x,-1.25,1.25);y=filmClamp(y,1.0,5.8);z+=floor;
+      if(type==='stretcher'){x=0;y=3.5;z=floor;}
+      else if(type==='lantern'){x=-1.25;y=5.5;z=floor;}
+      else if(['bowl','meal','cloth','map','ledger'].includes(type)){x=-1.0;y=1.1;z=floor+.505;}
+    }
+    return {id:type,type,x,y,z,rotation:0,state:0,colour:type==='bowl'?'#567b66':undefined};
+  });
+  if(!objects.has('table')&&[...objects].some(type=>['bowl','meal','cloth','map','ledger'].includes(type)))
+    props.push({id:'prop-rest',type:'bench',x:ferry?-1.0:-2.5,y:ferry?1.1:2.75,z:ferry?floor:0,rotation:0});
+  const stretcher=props.find(prop=>prop.type==='stretcher');
+  for(const actor of cast)if(stretcher&&(actor.action==='lie'||Number.isFinite(actor.lyingCue)&&time>=actor.lyingCue)){
+    if(Number.isFinite(actor.lyingCue)){
+      const begin=actor.lyingCue;
+      const path=[[begin,actor.x,actor.y,actor.z],[begin+2,stretcher.x-.62,stretcher.y,stretcher.z],
+        [begin+3,stretcher.x,stretcher.y,stretcher.z,'stop'],[scene.end,stretcher.x,stretcher.y,stretcher.z]];
+      const pose=filmPathSample(path,time,actor.heading);Object.assign(actor,pose);
+      actor.action=time<begin+2?'walk':time<begin+3?'sit':'lie';
+      actor.actionTime=Math.max(0,time-begin-3);
+      if(time>=begin+2.8)actor.heading=filmAngle(0,-Math.PI/2,filmPhase(time,begin+2.8,begin+3.7));
+      if(time>=begin+3){actor.recline={angle:filmPhase(time,begin+3,begin+4.4)*Math.PI/2,height:.36+.28*actor.scale};}
+    }else{
+      actor.x=stretcher.x;actor.y=stretcher.y;actor.z=stretcher.z;
+      actor.heading=-Math.PI/2;actor.recline={angle:Math.PI/2,height:.36+.28*actor.scale};
+    }
+    actor.lookAt=null;actor.moving=actor.action==='walk';
+  }
+  if(stretcher){
+    const approached=new Set();
+    for(let i=0;i<=beatIndex;i++){
+      const instruction=gateSeasonAction(scene,i),helper=byId.get(instruction.id);
+      if(instruction.action!=='care'||!helper||helper.action==='lie'||approached.has(helper.id))continue;
+      const sign=approached.size%2?1:-1;approached.add(helper.id);
+      const facing=sign<0?0:Math.PI;
+      const begin=scene.moments[i].start,goal=[stretcher.x+sign*.76,stretcher.y+.30,floor];
+      const crosses=(helper.x-stretcher.x)*sign<0;
+      const arrival=crosses?6.4:2.8;
+      const corridor=helper.x<stretcher.x?stretcher.x-2.28:stretcher.x+2.28;
+      const route=[[begin,helper.x,helper.y,helper.z],
+        ...(crosses?[[begin+1,corridor,helper.y,floor],[begin+3,corridor,stretcher.y+2.0,floor],
+          [begin+5,goal[0],stretcher.y+2.0,floor]]:[]),
+        [begin+arrival,...goal,'stop'],[scene.end,...goal]];
+      const position=filmPathSample(route,time,helper.heading);Object.assign(helper,position);
+      helper.action=position.moving?'walk':cue.id===helper.id&&cue.action==='care'?'kneel':helper.speaking?'talk':'idle';
+      helper.actionTime=position.moving?time-begin:Math.max(0,time-begin-arrival);
+      helper.heading=position.moving?position.heading:filmAngle(position.heading,facing,filmPhase(time,begin+arrival,begin+arrival+.5));
+      helper.lookAt=[stretcher.x,stretcher.y+.6,stretcher.z+.60];
+      if(helper.action==='kneel')filmHand(helper,0,[stretcher.x+sign*.24,stretcher.y+.25,stretcher.z+.62],filmPhase(time,begin+arrival+.2,begin+arrival+1));
+    }
+  }
+  const movable=new Set(['bowl','meal','cloth','map','ledger','paddle','lantern','basket']);
+  for(const prop of props){
+    let owner=null,ownershipBeat=-1,handling=null;
+    // One physical object keeps its size through an adult/child handoff.
+    // Casting a smaller carrier never makes the bowl change size on camera.
+    const takes=scene.staging.actions.map((_,i)=>gateSeasonAction(scene,i))
+      .filter(take=>take.prop===prop.type&&movable.has(prop.type)&&['hold','pass','place','paddle','work','inspect'].includes(take.action));
+    const carriers=takes.map(take=>byId.get(take.id)).filter(Boolean);
+    const propScale=filmClamp(Math.min(1,...carriers.map(actor=>actor.scale||1)),.64,1.05);
+    prop.portable=takes.some(take=>!(objects.has('table')&&['map','ledger','meal'].includes(prop.type)&&['work','inspect','place'].includes(take.action)));
+    prop.scale=propScale;
+    for(let i=0;i<=beatIndex;i++){
+      const previous=gateSeasonAction(scene,i);
+      if(previous.prop===prop.type&&movable.has(prop.type)&&['hold','pass','place','paddle','work','inspect'].includes(previous.action)){
+        owner=byId.get(previous.id);ownershipBeat=i;handling=previous.action;
+      }
+    }
+    if(!owner)continue;
+    if(owner.action==='lie'){
+      prop.x=owner.x;prop.y=owner.y+.35;prop.z=owner.z+owner.recline.height+.23*owner.scale;
+      prop.state=1;prop.held=true;continue;
+    }
+    const handlingNow=ownershipBeat===beatIndex;
+    const acquisition=scene.moments[ownershipBeat].start;
+    const onTable=objects.has('table')&&['map','ledger','meal'].includes(prop.type)&&['work','inspect','place'].includes(handling);
+    let tableContact=0;
+    if(onTable&&handlingNow){
+      // Step up to the real table edge before reaching. This matters most
+      // for children: their arm bones cannot span an adult's blocking mark.
+      // Return to the conversation mark before the next cue, so a later
+      // explicit walking route is never overwritten by old table work.
+      const mark=[owner.x,owner.y,owner.z],scale=owner.scale||1;
+      const near=[filmClamp(mark[0],-.9,.9),filmClamp(mark[1],2.6,3.8)];
+      const dx=mark[0]-near[0],dy=mark[1]-near[1],distance=Math.hypot(dx,dy);
+      const standOff=.34*scale+.06;
+      const goal=distance>standOff?[near[0]+dx/distance*standOff,near[1]+dy/distance*standOff,mark[2]]:mark;
+      const first=stage.cast[0]===owner.id&&!ferry&&!['carpenter','woundedEnemy','elder','dech'].includes(owner.id)&&!stage.objects.includes('stretcher');
+      const begin=Math.max(acquisition,scene.start+(first?2.9:0));
+      const finish=scene.moments[ownershipBeat].end,arrival=begin+1.55,departure=finish-1.9;
+      tableContact=filmPhase(time,arrival+.10,arrival+.65)*(1-filmPhase(time,departure-.85,departure-.25));
+      if(time>=begin&&time<finish-.15&&distance>standOff+.01){
+        const route=[[begin,...mark],[arrival,...goal,'stop'],[departure,...goal],
+          [finish-.15,...mark,'stop'],[finish,...mark]];
+        const originalHeading=owner.heading,position=filmPathSample(route,time,originalHeading);
+        Object.assign(owner,position);
+        const facing=Math.atan2(near[1]-goal[1],near[0]-goal[0]);
+        const turn=filmPhase(time,begin,begin+.65)*(1-filmPhase(time,finish-.65,finish-.15));
+        owner.heading=filmAngle(originalHeading,facing,turn);
+        owner.backpedal=time>=departure;
+        if(position.moving){owner.action='walk';owner.actionTime=time-(time>=departure?departure:begin);}
+        else {owner.action=handling==='inspect'?'inspect':'work';owner.actionTime=Math.max(0,time-arrival);}
+      }
+    }
+    const paper=prop.type==='map',compact=prop.portable&&['map','ledger'].includes(prop.type);
+    const halfX=compact?.225*propScale:paper?.575:prop.type==='ledger'?.23:.18*(prop.portable?propScale:1);
+    const halfY=compact?.36*propScale:paper?.36:prop.type==='ledger'?.275:.18*(prop.portable?propScale:1);
+    const tablePoint=[filmClamp(owner.x,-.87+halfX,.87-halfX),filmClamp(owner.y,2.63+halfY,3.77-halfY),.812];
+    let point=onTable?tablePoint:gateSeasonPropPoint(owner,prop.type,time,handling);
+    const exchange=handoffs.get(prop.type);
+    const lift=exchange?filmPhase(time,acquisition+2.7,acquisition+4.1):1;
+    if(exchange){
+      const giverPoint=gateSeasonPropPoint(exchange.giver,prop.type,time,'hold');
+      point=filmVector(giverPoint,point,lift);
+      filmHand(exchange.giver,0,point,1-lift);
+    }
+    [prop.x,prop.y,prop.z]=point;prop.rotation=onTable?0:owner.heading;prop.state=lift;prop.held=!onTable;
+    if(prop.type==='paddle'){
+      const c=Math.cos(owner.heading),s=Math.sin(owner.heading);
+      if(handling==='paddle'&&owner.role!=='child'){
+        // Both hands stay on the upper shaft. On a ferry the blade travels
+        // outside the hull, rather than rowing through the passenger deck.
+        const top=filmActorMark(owner,.34,-.10,1.47);
+        const stroke=Math.sin((time-acquisition)*1.3),recovery=Math.max(0,Math.cos((time-acquisition)*1.3));
+        const bottom=ferry?[(owner.x<0?-1:1)*2.15,owner.y+.55*stroke,-.10+.22*recovery]:
+          filmActorMark(owner,.94+.16*stroke,.22,.04);
+        prop.endpoints=[top,bottom];
+        filmHand(owner,0,filmVector(top,bottom,.035),lift);
+        filmHand(owner,1,filmVector(top,bottom,.24),lift);
+      }else{
+        // Carry and pass an adult paddle horizontally, including children.
+        // Its length stays constant; only the distance between palms varies.
+        const axis=[-s,c,0],top=filmOffset(point,axis.map(v=>-.83*v)),bottom=filmOffset(point,axis.map(v=>.83*v));
+        prop.endpoints=[top,bottom];
+        filmHand(owner,0,filmOffset(point,axis.map(v=>-.23*(owner.scale||1)*v)),lift);
+        filmHand(owner,1,filmOffset(point,axis.map(v=>.23*(owner.scale||1)*v)),lift);
+      }
+    }else if(onTable){
+      const contact=[filmClamp(owner.x,point[0]-halfX+.055,point[0]+halfX-.055),
+        filmClamp(owner.y,point[1]-halfY+.055,point[1]+halfY-.055),point[2]+(prop.type==='meal'?.07:.025)];
+      filmHand(owner,0,contact,tableContact);
+      if(prop.type==='meal'){
+        const side=[-Math.sin(owner.heading)*.12,Math.cos(owner.heading)*.12,0];
+        filmHand(owner,1,filmOffset(contact,side),tableContact);
+      }
+    }else{
+      const side=(prop.type==='cloth'?.23:prop.type==='basket'?.25:prop.type==='bowl'?.20:prop.type==='meal'?.165:
+        ['map','ledger'].includes(prop.type)?.34:.08)*propScale;
+      const height=(prop.type==='basket'?.30:prop.type==='bowl'?.09:prop.type==='meal'?.05:
+        ['map','ledger'].includes(prop.type)?.025:.012)*propScale;
+      const normal=[-Math.sin(owner.heading)*side,Math.cos(owner.heading)*side,0];
+      const grip=filmOffset(point,[0,0,height]);
+      filmHand(owner,0,filmOffset(grip,normal.map(v=>-v)),lift);
+      if(['bowl','meal','cloth','basket','map','ledger'].includes(prop.type))filmHand(owner,1,filmOffset(grip,normal),lift);
+    }
+    if(handlingNow)owner.lookAt=point;
+  }
+  // The pointing ray aims at the authored object, not at an unrelated
+  // listener standing elsewhere in the room.
+  if(cue.action==='point'&&cue.prop){
+    const prop=props.find(item=>item.type===cue.prop);
+    if(prop)performer.lookAt=[prop.x,prop.y,prop.z+(prop.type==='sign'?1.15:prop.type==='bell'?1.3:.14)];
+  }
+  const tapBeat=stage.actions.findIndex(instruction=>instruction.endsWith(':tap'));
+  if(tapBeat>=0){
+    const tapActor=byId.get(gateSeasonAction(scene,tapBeat).id),begin=scene.moments[tapBeat].start;
+    let mark;
+    if(ferry)mark=[1.66,4.8,.555];
+    else{
+      const index=stage.cast.indexOf(tapActor.id),home=GATE_SEASON_MARKS[index];
+      const heading=Math.atan2(3.35-home[1],-home[0]);
+      const x=home[0]+Math.cos(heading)*.47,y=home[1]+Math.sin(heading)*.47;
+      props.push({id:'signal-post',type:'sign',variant:'knock-post',x,y,z:0,rotation:heading,state:0});
+      mark=[x-Math.cos(heading)*.045,y-Math.sin(heading)*.045,.65];
+    }
+    if(time>=begin&&time<scene.moments[tapBeat].end){
+      const strike=Math.max(...[7,7.55,10].map(offset=>filmEase(filmClamp(1-Math.abs(time-begin-offset)/.20,0,1))));
+      const dx=mark[0]-tapActor.x,dy=mark[1]-tapActor.y,distance=Math.hypot(dx,dy)||1;
+      const point=[mark[0]-dx/distance*.12*(1-strike),mark[1]-dy/distance*.12*(1-strike),mark[2]];
+      const weight=filmContactWeight(time,begin+4.2,begin+11.2,.45);
+      if(ferry){
+        const recover=begin+11.7,returning=filmPhase(time,recover,recover+1.2);
+        tapActor.action=time<recover?'kneel':tapActor.speaking?'talk':'idle';
+        tapActor.actionTime=time<(recover)?time-begin:time-recover;
+        tapActor.previousAction=time<recover?'idle':'kneel';tapActor.previousActionTime=time<recover?0:recover-begin;
+        tapActor.heading=filmAngle(tapActor.heading,0,filmPhase(time,begin,begin+1)*(1-returning));
+        tapActor.lookAt=filmVector(mark,tapActor.lookAt,returning);
+      }else{
+        tapActor.lookAt=mark;
+      }
+      filmHand(tapActor,0,point,weight);
+    }
+  }
+  if(cue.prop==='bell'&&cue.action==='work'&&beatAge>7.3){
+    const bell=props.find(prop=>prop.type==='bell');
+    performer.action='pull';performer.actionTime=beatAge-7.3;
+    performer.heading=filmAngle(performer.heading,Math.atan2(bell.y-performer.y,bell.x-performer.x),filmPhase(beatAge,7.3,8.2));
+    performer.lookAt=[bell.x,bell.y-.025,.90];
+    bell.state=filmEase(filmClamp(1-Math.abs(beatAge-10)/.36,0,1));
+    filmHand(performer,0,[bell.x,bell.y-.025,.90],filmContactWeight(time,beat.start+8.2,beat.start+12,.4));
+  }
+  // A visible seat accompanies a seated actor; no invisible chairs.
+  for(const actor of cast)if(actor.action==='sit')props.push({id:'seat-'+actor.id,type:'bench',
+    x:actor.x-.12*Math.cos(actor.heading),y:actor.y-.12*Math.sin(actor.heading),z:floor,rotation:actor.heading});
+  if(blockingOnly)return cast;
+  let cameraBeats=GATE_SEASON_CAMERA_CACHE.get(scene);
+  if(!cameraBeats){cameraBeats=new Map();GATE_SEASON_CAMERA_CACHE.set(scene,cameraBeats);}
+  if(!cameraBeats.has(beatIndex)){
+    const reference=beat.start+Math.min(8,(beat.end-beat.start)*.6);
+    cameraBeats.set(beatIndex,{cast:gateSeasonFrame(reference,story,{...board,time:reference,subtitle:beat.subtitle},true)});
+  }
+  const cameraPlan=cameraBeats.get(beatIndex),cameraCast=cameraPlan.cast;
+  const cameraSubject=cameraCast.find(actor=>actor.name===beat.subtitle?.speaker)||cameraCast.find(actor=>actor.id===cue.id)||cameraCast[0];
+  const listener=cameraCast.filter(actor=>actor!==cameraSubject).sort((a,b)=>
+    Math.hypot(a.x-cameraSubject.x,a.y-cameraSubject.y)-Math.hypot(b.x-cameraSubject.x,b.y-cameraSubject.y))[0];
+  const aim=actor=>actor.action==='lie'?[actor.x,actor.y+.35,actor.z+actor.recline.height+.12]:
+    [actor.x,actor.y,actor.z+1.32*actor.scale];
+  const principal=aim(cameraSubject),other=listener?aim(listener):principal;
+  const pair=Math.hypot(principal[0]-other[0],principal[1]-other[1])<3.1;
+  const target=pair?filmVector(principal,other,.40):principal;
+  target[2]=filmClamp(target[2],.92+floor,1.42+floor);
+  const side=shotIndex%2?-.85:.85,drift=.10*(phase-.5);
+  // Establish a location once, then hold a readable medium two-shot for
+  // each beat. Repeated broad zooms made faces too small and revealed set ends.
+  const gaze=cameraSubject.lookAt,turn=gaze?Math.atan2(gaze[1]-cameraSubject.y,gaze[0]-cameraSubject.x):cameraSubject.heading;
+  const facing=cameraSubject.heading+filmClamp(Math.atan2(Math.sin(turn-cameraSubject.heading),Math.cos(turn-cameraSubject.heading)),-.68,.68);
+  if(!cameraPlan.eye){
+    const candidates=[3.95,4.45].flatMap(distance=>[-.72,.72,-1.12,1.12,-.36,.36,0].map(offset=>{
+      const bearing=facing+offset,point=[target[0]+Math.cos(bearing)*distance,target[1]+Math.sin(bearing)*distance,Math.min(2.4,target[2]+.84)];
+      return {point,score:gateSeasonCameraScore(point,target,cameraCast,cameraSubject)+Math.abs(Math.abs(offset)-.72)*.4+(distance-3.95)*.8};
+    })).sort((a,b)=>a.score-b.score);
+    cameraPlan.eye=candidates[0].point;
+  }
+  let eye=cameraPlan.eye.slice();eye[0]+=drift;
+  let fov=50;
+  if(cue.action==='care'&&cameraSubject.id===cue.id){eye=[3.5,-.8,2.8];target[0]=0;target[1]=4.1;target[2]=1.1;fov=58;}
+  const walkingMarks=GATE_SEASON_WALKS[story.episode+':'+shotIndex+':'+beatIndex]?.[cameraSubject.id];
+  if(walkingMarks){
+    const home=GATE_SEASON_MARKS[stage.cast.indexOf(cameraSubject.id)],marks=[home,...walkingMarks.map(mark=>mark.slice(1))];
+    target[0]=(Math.min(...marks.map(mark=>mark[0]))+Math.max(...marks.map(mark=>mark[0])))/2;
+    target[1]=(Math.min(...marks.map(mark=>mark[1]))+Math.max(...marks.map(mark=>mark[1])))/2;target[2]=1.15;
+    eye=[target[0]+3,target[1]-6,2.8];fov=58;
+  }
+  if(age<2.7){eye=[2.9*side,-3.9,2.8];target[0]=0;target[1]=3.3;target[2]=1.1;fov=50;}
+  if(ferry){eye=[2.45,-1.9,2.85];target[0]=0;target[1]=3.4;target[2]=1.05;fov=51;}
+  const {board:unused,...base}=board;
+  return {...base,actors:cast,camera:{eye,target,fov,label:scene.location+' · '+scene.title,
+      foregroundCast:cast.map(actor=>actor.id)},setId:'gate-season-'+stage.set,gateOpen:1,
+    season:{episode:story.episode,sceneIndex:shotIndex,beatIndex,set:stage.set,phase,description:beat.description,
+      props,waterLevel:story.episode===6?.20:story.episode===12?-.20:0,night:story.episode===6},
+    mood:story.episode===6?'tension':story.episode>=11?'hope':'dawn',effects:[],
+    locationCard:age<3?{text:scene.location,age}:null,
+    title:time>=story.duration-4?story.title:null,objective:scene.summary};
+}
+
 function plannedEpisodeFrame(time,story) {
   const shots=story.scenes,index=filmIndexAt(shots,time),scene=shots[index];
   const beat=scene.moments[filmIndexAt(scene.moments,time)],line=beat.subtitle;
   const subtitle=line&&time>=line.start&&time<line.end?{...line}:null;
-  return filmBoardFrame(story,index,shots,index,time,beat.description,subtitle);
+  const board=filmBoardFrame(story,index,shots,index,time,beat.description,subtitle);
+  return scene.staging?gateSeasonFrame(time,story,board):board;
 }

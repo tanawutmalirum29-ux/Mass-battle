@@ -581,3 +581,58 @@ test('the queen finishes raising the hatch with her visible palm as she addresse
     raised=hatch.point[2];
   }
 });
+
+test('modern wardrobe keeps the same rig and contacts without inherited medieval equipment',()=>{
+  for(const costume of ['formal-suit','mourning-dress','hospital-gown','hospital-uniform','work-shirt','home-shawl']){
+    const actor={id:'contemporary-person',role:'civilian',costume,x:2,y:1,z:0,heading:.34,featured:true,
+      villager:{build:1,garment:costume.includes('dress')?'wrap':'vest',age:'adult',trade:'guest',
+        palette:{cloth:'#394a67',dark:'#263345',trim:'#bbc8cc',skin:'#d6a586',hair:'#28252b'}}};
+    for(const action of ['idle','walk','sit'])for(const detail of [0,1]){
+      const mesh=geometryRecorder(),colours=[];
+      for(const [method,index] of [['tri',3],['quad',4],['surfaceQuad',2],['cylinder',3]]){
+        const original=mesh[method];mesh[method]=function(...args){colours.push(args[index]);return original.apply(this,args);};
+      }
+      drawStoryActors(mesh,[{...actor,action,detail,moving:action==='walk',travel:.31,actionTime:1.7}],3);
+      assert.deepEqual(mesh.invalid,[],costume+' '+action+' detail '+detail);
+      assert.ok(mesh.triangles>100);
+      assert.ok(!colours.includes('#654639'),'the medieval belt/bracers/pouch must not appear on '+costume);
+    }
+  }
+});
+
+test('a cropped contemporary extra retains production wardrobe without needing a visible lead',()=>{
+  const extra={id:'office-extra',role:'civilian',x:0,y:0,z:0,heading:0,action:'idle',moving:false};
+  const lead={id:'lada',role:'civilian',x:5,y:5,facialGeometry:{width:.17}};
+  const framed=geometryRecorder(),explicit=geometryRecorder(),medieval=geometryRecorder();
+  drawStoryActors(framed,[extra],2,[lead,extra]);
+  drawStoryActors(explicit,[{...extra,wardrobe:'modern'}],2);
+  drawStoryActors(medieval,[extra],2);
+  assert.equal(framed.triangles,explicit.triangles);
+  assert.notEqual(framed.triangles,medieval.triangles);
+  assert.deepEqual(framed.invalid,[]);
+  assert.equal(extra.wardrobe,undefined,'rendering must not mutate authored actors');
+});
+
+test('a reclining patient keeps a horizontal whole-body rig and rotates facial normals with it',()=>{
+  const base={id:'stretcher-patient',role:'civilian',x:3,y:-2,z:.03,heading:.51,scale:1,action:'lie',featured:true,
+    recline:{angle:Math.PI/2,height:.83},moving:false};
+  const transform=context.storyReclineTransform(base);
+  const head=transform.point([3,-2,1.89]),foot=transform.point([3,-2,.13]);
+  assert.ok(Math.abs(head[2]-foot[2])<1e-9,'head and feet rest on the same horizontal axis');
+  assert.ok(Math.abs(Math.hypot(...head.map((v,i)=>v-foot[i]))-1.76)<1e-9,'reclining does not stretch the skeleton');
+  assert.ok((foot[0]-head[0])*Math.cos(base.heading)+(foot[1]-head[1])*Math.sin(base.heading)>1.7);
+  assert.ok(Math.abs(Math.hypot(...transform.normal([0,0,1]))-1)<1e-9);
+  for(const costume of [undefined,'hospital-gown']){
+    const mesh=geometryRecorder(),points=[];
+    for(const [method,size] of [['tri',3],['quad',4]]){
+      const original=mesh[method];mesh[method]=function(...args){points.push(...args.slice(0,size));return original.apply(this,args);};
+    }
+    const original=mesh.surfaceQuad;mesh.surfaceQuad=function(vertices,normals,colour){points.push(...vertices);return original.call(this,vertices,normals,colour);};
+    drawStoryActors(mesh,[{...base,costume}],7);
+    assert.deepEqual(mesh.invalid,[]);
+    const height=points.map(p=>p[2]);
+    assert.ok(Math.max(...height)-Math.min(...height)<.65,'no upright head, hat or standing shadow survives the rotation');
+    assert.ok(Math.min(...height)>.57,'clothing remains clear of the .55 m stretcher surface');
+    assert.deepEqual(storyActorPose(base,7),storyActorPose(base,7),'pausing the patient is deterministic');
+  }
+});

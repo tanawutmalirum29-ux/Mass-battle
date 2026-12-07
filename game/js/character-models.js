@@ -57,7 +57,8 @@ function makeFigureMesh(kind, detail=2) {
       if(h===rows.length-1)face(ring,material);
       prev=ring;
     }
-    if(kind===0&&detail>0&&material>=m.olive) softenPlanes(first,joint===j.head?.38:.55);
+    const organic=material===m.skin||material===m.moss||material===m.pale||material>=m.olive;
+    if(detail>0&&organic)softenPlanes(first,kind===0?(joint===j.head?.38:.55):.66);
   }
   function oval(x,y,z,rx,ry,rz,material,count=sides) {
     if(kind===0&&detail>0&&material>=m.olive) {
@@ -477,7 +478,8 @@ function makeFigureMesh(kind, detail=2) {
   }else{
     const faceSize=giant?1.19:1;
     const w=.35*faceSize;
-    loft([[-.07,.19,w*.69,.06],[.10,.33,w,.07],[.40,.35,w*1.08,.04],
+    loft([[-.07,.19,w*.69,.06],[.025,.275,w*.89,.07],[.10,.33,w,.07],
+      [.29,.356,w*1.07,.052],[.43,.342,w*1.06,.030],
       [.64,.28,w*.94],[.74,.20,w*.66,-.02]],flesh);
     if(!knight) {
       oval(.365,0,.28,.13,.102,.13,giant?m.pale:m.skin,6);
