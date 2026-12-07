@@ -224,3 +224,21 @@ test('the bridge reads as a 7.8 metre wagon lane without erasing the two walked 
   }
   assert.ok(shoulderUsed,'removing the shoulders would hide a used route');
 });
+
+test('stone dressing at the west recess leaves the shared animation and every route clear',()=>{
+  const {recess,winch}=vm.runInContext('({recess:STORY_WEST_RECESS,winch:FILM_WINCH})',context);
+  const {back,top}=recess;
+  assert.ok(back.x+back.width/2<winch.x-1.75,'stone is behind the shared hand mark');
+  assert.ok(top.x+top.width/2<winch.x&&top.z>2.60,'the eave is behind the handwheel and above actors');
+  const d=new api.StoryMesh();context.storyStageWestRecess(d);
+  assert.ok(d.data.length>0&&d.data.every(Number.isFinite));
+  for(let t=0;t<context.STORY_FILM.duration;t+=.32){
+    const f=api.filmFrameAt(t);
+    for(const a of f.actors){
+      if(a.visible===false)continue;
+      const gap=Math.hypot(Math.max(0,Math.abs(a.x-back.x)-back.width/2),
+        Math.max(0,Math.abs(a.y-back.y)-back.depth/2));
+      assert.ok(gap>.30,'a person must not enter the new masonry');
+    }
+  }
+});
