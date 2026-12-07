@@ -492,3 +492,35 @@ test('ration station inspection and troop movement keep knees and boots clear wh
     }
   }
 });
+
+
+test('EP01 v3 display poses and clothing are finite for all 67 cast members and 22 armed poses',()=>{
+  const defs=vm.runInContext('FILM_ACTORS',context);
+  assert.equal(defs.length,67);
+  const armed=new Set(['commander','enemyCommander','woundedEnemy','store-guard','district-west-5','district-east-5',...Array.from({length:8},(_,i)=>'guard-'+i),...Array.from({length:8},(_,i)=>'north-'+i)]);
+  let equipped=0;
+  for(const def of defs){
+    const actor={id:def.id,name:def.name,role:def.role,x:0,y:0,z:0,heading:0,scale:def.scale,color:def.color,villager:def.villager,featured:def.featured,action:'idle',actionTime:0,moving:false,performance:null,display:true,gear:{sword:0,shield:0}};
+    const poses=[actor];
+    if(armed.has(def.id)){equipped++;poses.push({...actor,action:'shield',actionTime:1,gear:{sword:1,shield:1}});}
+    for(const pose of poses){
+      const p=storyActorPose(pose,0);
+      assert.ok(p.feet.every(foot=>Math.abs(foot[2]-.10)<1e-8),def.id+' feet stay grounded');
+      for(const detail of [0,1]){
+        const mesh=geometryRecorder();drawStoryActors(mesh,[{...pose,detail}],0);
+        assert.ok(mesh.triangles>0,def.id);assert.deepEqual(mesh.invalid,[],def.id+' '+pose.action+' '+detail);
+      }
+    }
+  }
+  assert.equal(equipped,22);
+});
+
+test('display stance remains opt-in and never overrides walking or authored gestures',()=>{
+  const actor={id:'king',role:'king',action:'idle',x:0,y:0,heading:0,moving:false};
+  const idle=storyActorPose(actor,0),display=storyActorPose({...actor,display:true},0);
+  assert.notDeepEqual(idle.feet,display.feet);
+  assert.deepEqual(storyActorPose({...actor,display:false},0),idle);
+  for(const moving of [{...actor,action:'walk',moving:true,speed:1.1,travel:1},{...actor,action:'work'}]){
+    assert.deepEqual(storyActorPose({...moving,display:true},1),storyActorPose(moving,1));
+  }
+});
