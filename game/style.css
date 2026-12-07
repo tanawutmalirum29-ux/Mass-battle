@@ -525,3 +525,13 @@ body.choosing-mode #game { width:100%; height:100%; object-fit:cover; }
 #perfToggle{position:fixed;z-index:55;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));min-height:44px;padding:8px 13px;border:1px solid #7fb6b899;border-radius:9px;background:#10232de8;color:#e0faf5;font:600 13px system-ui;touch-action:manipulation}
 #perfPanel{position:fixed;z-index:56;top:calc(max(8px,env(safe-area-inset-top)) + 50px);left:max(8px,env(safe-area-inset-left));width:min(340px,calc(100vw - 20px));max-height:75vh;overflow:auto;padding:14px;box-sizing:border-box;background:#14252ff2;border:1px solid #67868b;border-radius:12px;color:#e7f3f2;font:13px/1.5 system-ui;overscroll-behavior:contain}
 #perfPanel[hidden]{display:none!important}#perfPanel output{display:block;white-space:pre-line;font-variant-numeric:tabular-nums}#perfPanel button,#perfPanel select{min-height:44px;margin:4px 3px 4px 0;padding:6px 10px;touch-action:manipulation}#perfPanel canvas{width:100%;max-height:180px;object-fit:contain;background:#081217}#perfPanel small{display:block;color:#b2c6c7}body.capture-clean #perfToggle,body.capture-clean #perfPanel,body.studio-hosted #perfToggle,body.studio-hosted #perfPanel,body.hide #perfToggle,body.hide #perfPanel{display:none!important}
+
+/* Bound live film diagnostics to the preview so they cannot cover transport. */
+body.story-mode:not(.choosing-mode) #perfToggle {
+  position:absolute; top:6px; left:max(6px,env(safe-area-inset-left)); padding-inline:9px;
+}
+body.story-mode:not(.choosing-mode) #perfPanel {
+  position:absolute; top:6px; left:calc(max(6px,env(safe-area-inset-left)) + 54px);
+  width:min(340px,calc(100% - max(6px,env(safe-area-inset-left)) - 62px));
+  max-height:calc(100% - 12px); padding:8px;
+}

@@ -93,7 +93,7 @@
       const button=document.createElement('button');button.id='perfToggle';button.type='button';button.textContent='FPS';button.setAttribute('aria-expanded','false');
       const panel=document.createElement('section');panel.id='perfPanel';panel.hidden=true;panel.setAttribute('aria-label','Performance diagnostics');
       panel.innerHTML='<strong>Performance · เครื่องนี้</strong><output id="perfOutput">เปิดการวัดขณะเล่น</output><small>Callback FPS ไม่เท่ากับภาพใหม่เสมอไป · heap อาจไม่มีบน Safari</small><button type="button" id="perfExport">ส่งออก FPS สด</button><hr><strong>ทดสอบทุกฉาก (หน้าแรก)</strong><select id="perfBackend" aria-label="Renderer"><option value="webgl">WebGL</option><option value="canvas">Canvas</option></select><button type="button" id="perfRun">เริ่มทดสอบ</button><button type="button" id="perfCancel" disabled>หยุด</button><button type="button" id="perfExportSweep" disabled>ส่งออก Benchmark</button><output id="perfProgress" aria-live="polite"></output><canvas id="perfPreview" hidden></canvas><small>วัดสามจุดเวลาต่อฉาก ไม่ใช่ FPS ต่อเนื่อง ไม่เปลี่ยนเวลาหนังหรือกองทัพ</small>';
-      document.body.append(button,panel);
+      document.getElementById('stage').append(button,panel);
       button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));if(panel.hidden&&state.busy)perf.stop();if(!state.busy)perf.enable(!panel.hidden);else if(panel.hidden)state.enabled=false;updatePanel();};
       document.getElementById('perfExport').onclick=()=>download(perf.liveReport());
       document.getElementById('perfExportSweep').onclick=()=>{if(state.report)download(state.report);};
