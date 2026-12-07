@@ -108,6 +108,7 @@ for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
     for(const [width,height] of [[320,568],[420,525],[420,420],[540,540],[568,320]]){
       await page.setViewportSize({width,height});
       await page.locator('#storyPanelToggle').tap();
+      assert.ok(await page.locator('#storyShotPosition').isVisible(),'keep the current scene number visible with settings open');
       const picture=page.getByRole('tab',{name:'ภาพและเสียง'});
       const ownsTabCentre=await picture.evaluate(node=>{
         const r=node.getBoundingClientRect();
@@ -120,6 +121,7 @@ for(const [name,type] of [['Chromium',chromium],['WebKit',webkit]]){
       await resolution.selectOption('1080x1350');
       assert.equal(await resolution.inputValue(),'1080x1350');
       await page.locator('#storyPanelToggle').tap();
+      assert.ok(await page.locator('.story-frame-review').isVisible(),'bring back frame review after closing settings');
       await page.evaluate(()=>{setResolution('1280x720');seekStoryFilm(62.4);});
       await page.locator('#storyForwardFive').tap();
       await page.locator('#storyBackFive').tap();
