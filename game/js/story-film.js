@@ -540,9 +540,11 @@ const FILM_SHOTS = [
     insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
   {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.2,-57.4,2.5],target:[-.79,-61.82,.81],endTarget:[-1.05,-61.7,.8],fov:41,endFov:42,
     insert:{start:29,end:35,eye:[-3.6,-57.7,2.4],endEye:[-3.3,-58.1,2.3],target:[-.9,-61.7,1.0],endTarget:[-.9,-61.7,.9],fov:54},label:'มะลินั่งริมเกวียน · สายก้มดูล้อที่จมร่อง'},
-  {start:35,end:40,location:'พระราชวัง',eye:[-4.5,28,2.8],endEye:[-4.6,27.9,2.75],target:[.5,26,1.35],fov:54,label:'รินรายงานหน้าท้องพระโรง'},
+  {start:35,end:40,location:'พระราชวัง',eye:[-2.83,25.67,1.91],endEye:[-2.53,25.60,1.79],target:[-.04,24.1,1.47],fov:43,
+    insert:{start:35,end:35.86,eye:[-4.5,28,2.8],target:[.5,26,1.35],fov:54},
+    finishOn:{start:38.17,end:39.05,eye:[-2.61,22.49,1.79],target:[-.08,24.0,1.47]},foregroundCast:['scout','king','commander'],label:'รินรายงานหน้าท้องพระโรง'},
   // Hold the speaker first, then let the reply and departure carry the cut.
-  {start:40,end:46,eye:[4,20,3.6],endEye:[3.2,21,3.2],target:[0,26.7,1.4],fov:43,
+  {start:40,end:46,eye:[-1.85,24.65,1.72],endEye:[-1.70,24.87,1.60],target:[.02,28.04,1.42],fov:42,
     insert:{start:42.15,end:46,eye:[-5.8,19.6,2.35],target:[-.85,23.65,1.28],fov:48},label:'การตัดสินใจของราชา'},
   {start:46,end:49.25,eye:[-20.25,16.75,1.89],target:[-21.98,19.78,1.39],fov:47,
     finishOn:{start:47.99,end:48.90,eye:[-19.1,11.55,2.96],target:[-18.67,19.05,1.27]},label:'ราชินีเปิดคลังอาหาร'},
