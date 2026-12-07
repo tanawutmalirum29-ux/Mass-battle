@@ -513,3 +513,26 @@ test('Still Alive episode five preserves the visible refusal and finishes all fi
   assert.ok(r.beat[0]>.99&&r.beat[1]===0&&r.beat[2]>.99&&r.beat[3]===0);
   for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.speech[i]),[r.lines[i].text,r.lines[i].speaker,true]);
 });
+
+test('Still Alive episode six shows memory first and separates it from the archive evidence',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[5]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const stages=s.scenes.map(scene=>f.sample(scene.start+.1).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const voice=lines.map(line=>{const fr=f.sample(line.start+.2);return [fr.subtitle.text,fr.actors.find(x=>x.speaking)?.name,fr.camera.eye.every(Number.isFinite)];});
+    const hold=f.sample(26.2).actors.map(a=>a.contacts?.find(Boolean)?.weight||0);
+    const release=f.sample(36).actors.map(a=>a.contacts?.find(Boolean)?.weight||0);
+    const bottle=t=>f.sample(t).props.find(p=>p.id==='greenhouse-bottle').point;
+    const notice=f.sample(60.1).props.map(x=>x.id);
+    const reply=f.sample(69).props.map(x=>x.id);
+    const archive=f.sample(46).props.map(x=>x.id);
+    return {stages,lines,voice,hold,release,x0:bottle(.5)[0],x1:bottle(4.5)[0],archive,notice,reply,duration:s.duration};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-greenhouse','drama-greenhouse','drama-perfume-archive','drama-private-hall']);
+  assert.equal(r.duration,71.5);assert.equal(r.lines.length,8);
+  assert.ok(r.x1-r.x0>.48&&r.hold.every(x=>x>.98)&&r.release.every(x=>x===0));
+  assert.deepEqual(Array.from(r.archive),['family-archive-folder']);
+  assert.deepEqual(Array.from(r.notice),['family-archive-folder']);
+  assert.deepEqual(Array.from(r.reply),['drama-device']);
+  for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.voice[i]),[r.lines[i].text,r.lines[i].speaker,true]);
+});
