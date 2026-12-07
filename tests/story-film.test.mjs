@@ -490,3 +490,39 @@ test('bowl strikes and the distant answer have a gap in authored dialogue',()=>{
   assert.equal(film.sample(322.05).subtitle.speaker,'child');
   assert.equal(film.sample(336).finished,true);
 });
+
+test('the parked wagons clear the market cross-lane and keep the ration crew out of the wagon',()=>{
+  const f=new CinematicStory();
+  const footprint=(cart,u,v)=>{
+    const c=Math.cos(cart.rotation),s=Math.sin(cart.rotation);
+    return [cart.x+u*c-v*s,cart.y+u*s+v*c];
+  };
+  const parts=[[-1.91,1.78,1.54],[1.60,3.26,.70]];
+  const distance=(p,cart)=>{
+    const dx=p.x-cart.x,dy=p.y-cart.y,c=Math.cos(cart.rotation),s=Math.sin(cart.rotation);
+    const along=dx*c+dy*s,side=-dx*s+dy*c;
+    return Math.min(...parts.map(([a,b,w])=>Math.hypot(Math.max(a-along,0,along-b),Math.max(0,Math.abs(side)-w))));
+  };
+  for(const time of [252,260,269,274,280,299.95]){
+    const frame=f.sample(time);
+    assert.equal(frame.cart.x,-9);assert.equal(frame.cart.y,-21);
+    for(const [a,b,w]of parts)for(const u of [a,b])for(const v of [-w,w]){
+      assert.ok(footprint(frame.cart,u,v)[1]<-16.4,'family wagon stays south of the market cross-lane');
+      if(time>=274)assert.ok(footprint(frame.supplyCart,u,v)[0]>4.25,'supply wagon clears the central avenue');
+    }
+  }
+  const atWork=f.sample(270),engineer=actor(atWork,'engineer');
+  assert.equal(engineer.action,'work');assert.ok(distance(engineer,atWork.cart)>.33);
+  assert.ok(Math.hypot(engineer.lookAt[0]-atWork.cart.x,engineer.lookAt[1]-atWork.cart.y)<2);
+  for(let i=0;i<181;i++){
+    const frame=f.sample(263+i*.1);
+    for(const id of ['store-guard','porter-1','porter-2','queen','medic','woundedEnemy','mother','child']){
+      const a=actor(frame,id);
+      assert.ok(distance(a,frame.supplyCart)>.52,id+' stays clear of the moving supply wagon at '+frame.time);
+    }
+  }
+  for(let i=0;i<201;i++){
+    const frame=f.sample(252+i*.1);
+    for(const id of ['mother','child'])assert.ok(distance(actor(frame,id),frame.cart)>1.2);
+  }
+});

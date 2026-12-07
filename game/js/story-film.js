@@ -161,6 +161,10 @@ function filmDelivery(line,time,listening=false) {
 // Streets y=12/y=-14 and the central x=0 road avoid the modeled buildings.
 // Bridge and gate crossings always stay inside the ten-metre gate opening.
 // Both people cover exactly the same ground from the first assisted step to the ward.
+// Park both wagons clear of the late walking route. The first mark is
+// shared by the wagon and Tham's repair blocking, not just a prop position.
+const FILM_FAMILY_PARK={x:-9,y:-21,engineer:[-8.4,-18.8],wheel:[-8.27,-19.50,.59]};
+const FILM_SUPPLY_BAY={start:263,end:274,x:6.8,y:-10};
 const FILM_TO_WARD=[[188.8,-1.1,-27],[195,-1.4,-21],[201,1.45,-13.4],[207,2.75,-7.65],[215,12.1,-3.0],[221,18,2],[224,18,5.5],[225,18,6,0,'stop']];
 const FILM_FROM_WARD=[[238,18,6],[241,17,2.3],[247,9.6,-2],[249,7.9,-4.2],[250.4,7.9,-4.2],
   [261,2,-16],[267,2,-20,0,'stop'],[FILM_DURATION,2,-20]];
@@ -170,7 +174,7 @@ const FILM_PATHS = Object.freeze({
   queen:[[0,3,25],[18,3,25],[24,.9,17.4],[26,.9,15],[39,-18.6,15],[43.5,-21.5,19.15],[45,-21.66,19.75,0,'stop'],[49.7,-21.66,19.75],[54,-19.5,11.8],[56,-18.1,9.1],[60,-10.4,9.1],[64,1.8,12],[66,6.4,11.25],[67.15,7.65,12,0,'stop'],[70.15,7.65,12],[75.5,18.8,12],[79,19.4,6,0,'stop'],[237.35,19.4,6],...filmBeside(FILM_FROM_WARD,1.4)],
   commander:[[0,-3,26],[44,-3,26],[49,.8,18],[70,.8,-14],[91,2,-24],[119,2,-24],[126,2,-43],[134,4.2,-66],[136,0,-65.2],[143.6,0,-65.2],[146,0,-64.84],[148,-2.8,-64.2],[166,-2.8,-40],[179,0,-27.2],[185,.8,-24.75],[192,.75,-24.65],[202,-1.5,-23],[224,-1.5,-23],[246,4,-24,0,'stop'],[FILM_DURATION,4,-24]],
   scout:[[0,0,-23],[14,0,-22],[30,0,17.8],[33,0,22.2],[35.4,0,24,0,'stop'],[44,0,24],[48,-1.2,18],[72,-1.2,-10],[94,-1.2,-24],[109,-1.2,-24],[112.7,-1.2,-29.6,0,'stop'],[115.4,-1.2,-29.6],[126,.3,-59.6],[129.5,1.24,-60.94,0,'stop'],[132,1.24,-60.94],[136.5,1.91,-60.45,0,'stop'],[140,1.91,-60.45],[144.6,1.8,-60,0,'stop'],[146,1.8,-60],[155,1.8,-48.6],[158,2.37,-45.1],[161,1.8,-41.5],[168,1.8,-31],[180,1.8,-19],[183,2.5,-22],[188,-3,-24],[191,-3,-24],[195,-3,-22],[200,-4.48,-22],[204,-4.51,-23.73],[235,-4.51,-23.73],[244,-3.1,-21],[251,-3.1,-21],[258,-3.1,-25,0,'stop'],[FILM_DURATION,-3.1,-25]],
-  engineer:[[0,-4.43,-24.45],[24,-4.43,-24.45],[30,-5.4,-22],[105,-5.4,-22],[107.4,-4.61,-23.23,0,'stop'],[114.25,-4.61,-23.23],[117,-5.4,-22,0,'stop'],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.45,-24.47],[230,-4.45,-24.47],[232.5,-3.62,-24.23],[240,-3.62,-16],[250,-9,-16],[300,-9,-16]],
+  engineer:[[0,-4.43,-24.45],[24,-4.43,-24.45],[30,-5.4,-22],[105,-5.4,-22],[107.4,-4.61,-23.23,0,'stop'],[114.25,-4.61,-23.23],[117,-5.4,-22,0,'stop'],[195,-5.4,-22],[199,-3.6,-24.8],[211,-3.6,-24.8],[214,-4.45,-24.47],[230,-4.45,-24.47],[232.5,-3.62,-24.23],[240,-3.62,-16],[250,-9,-16],[252,...FILM_FAMILY_PARK.engineer,0,'stop'],[FILM_DURATION,...FILM_FAMILY_PARK.engineer]],
   medic:[[0,21,6],[54,21,6],[58,23.34,7.64,0,'stop'],[65,23.34,7.64],[68,21,7.8,0,'stop'],[206,21,7.8],[210,17,7.8],[215,17,6],[237.35,17,6],...filmBeside(FILM_FROM_WARD,-.7)],
   enemyCommander:[[0,0,-83],[96,0,-83],[139,0,-76],[146,0,-76],[173,0,-47],[244,0,-47],[253,-.5,-42,0,'stop'],[FILM_DURATION,-.5,-42]],
   mother:[[0,-1.98,-61.95],[131,-1.98,-61.95],[134.6,-1.84,-61.87,0,'stop'],[143.6,-1.84,-61.87],[146,-1.84,-61.50],[158,-1.9,-47.5],[170,-1.9,-32.5],[182,-1.9,-16.5],[188,-1.9,-9],[198,-16,-9],[202,-16,-14],[253,-16,-14],[259,-22,-14],[263.5,-22,-10.1],[266,-23.1,-9],[272,-23.9,-6.25,0,'stop'],[FILM_DURATION,-23.9,-6.25]],
@@ -185,7 +189,7 @@ const FILM_ACTIONS = Object.freeze({
   queen:[{start:44.5,end:48.6,action:'inspect',lookAt:[-22.05,20.03,1.26]},{start:48.6,end:53,action:'point',lookAt:'store-guard'},{start:66,end:70,action:'point',lookAt:'ward-runner'},{start:94,end:110,action:'kneel'},{start:220,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:264,action:'walk',lookAt:'woundedEnemy'},{start:264,end:FILM_DURATION,action:'idle',lookAt:'woundedEnemy'}],
   commander:[{start:35,end:42.1,action:'idle',lookAt:'king'},{start:42.1,end:43.5,action:'bow',lookAt:'king'},{start:43.5,end:48,action:'point',lookAt:[0,17,1.6]},{start:99,end:107,action:'point',lookAt:[0,-30,1]},{start:135,end:146,action:'work',lookAt:[0,-63,1]},{start:146,end:179,action:'shield',lookAt:[0,-85,1]},{start:179,end:196,action:'shield',lookAt:'woundedEnemy'},{start:202,end:224,action:'shield',lookAt:[0,-33,1]},{start:247,end:FILM_DURATION,action:'shield',lookAt:[0,-28,3]}],
   scout:[{start:35,end:38.3,action:'idle',lookAt:'king'},{start:38.3,end:40,action:'point',lookAt:[-1.3,-61.85,1.1]},{start:112.7,end:115.4,action:'inspect',lookAt:[1,-62,1]},{start:115.4,end:120,action:'point',lookAt:[0,-63,1]},{start:130,end:139,action:'kneel',lookAt:'child'},{start:146,end:180,action:'walk',handWith:'child',handSide:0,lookAt:'child'},{start:181,end:188,action:'wave',lookAt:'engineer'},{start:204,end:224.5,action:'pull',lookAt:[-4.8,-23.93,1.31]},{start:259,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
-  engineer:[{start:0,end:24,action:'work'},{start:107.35,end:114.22,action:'talk',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.8,-24.3,1.31]},{start:252,end:278,action:'work',lookAt:[-9,-14,.5]},{start:279,end:300,action:'work',lookAt:[-9,-14,.5]}],
+  engineer:[{start:0,end:24,action:'work'},{start:107.35,end:114.22,action:'talk',lookAt:'commander'},{start:195,end:212,action:'work',lookAt:[-4.3,-25.3,.8]},{start:212,end:226,action:'pull',lookAt:[-4.8,-24.3,1.31]},{start:252,end:278,action:'work',lookAt:FILM_FAMILY_PARK.wheel},{start:279,end:300,action:'work',lookAt:FILM_FAMILY_PARK.wheel}],
   medic:[{start:46,end:58,action:'work'},{start:58,end:63.8,action:'work',lookAt:[23.8,7.4,.8]},{start:63.8,end:66,action:'point',lookAt:'ward-orderly'},{start:65,end:71,action:'idle',lookAt:'queen'},{start:215,end:237,action:'kneel',lookAt:'woundedEnemy'},{start:238,end:269,action:'walk',handWith:'woundedEnemy',handSide:1,lookAt:'woundedEnemy'},{start:269,end:278,action:'kneel',lookAt:'woundedEnemy'}],
   enemyCommander:[{start:70,end:78,action:'idle',lookAt:[-3.6,-86.25,.3]},{start:78,end:84,action:'talk',lookAt:'woundedEnemy'},{start:83,end:89,action:'point',lookAt:[.53,-83.4,1]},{start:88,end:96,action:'talk',lookAt:[0,-28,3]},{start:254,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
   mother:[{start:8,end:24.6,action:'idle',lookAt:'child'},{start:24.6,end:29,action:'inspect',lookAt:[-1.32,-61.85,.42]},{start:29,end:35,action:'idle',lookAt:'child'},{start:120,end:135,action:'inspect',lookAt:[-1.37,-61.85,.41]},{start:135,end:146,action:'work',lookAt:[-1.20,-61.65,.9]},{start:146,end:182,action:'walk'},{start:192,end:209,action:'kneel',lookAt:'child'},{start:279,end:320,action:'kneel',lookAt:'child'},{start:320,end:324.2,action:'idle',lookAt:[0,-28,3]},{start:324.2,end:332,action:'idle',lookAt:'child'},{start:332,end:FILM_DURATION,action:'idle',lookAt:[0,-28,3]}],
@@ -193,7 +197,7 @@ const FILM_ACTIONS = Object.freeze({
   woundedEnemy:[{start:70,end:75,action:'inspect',lookAt:[-3.6,-86.25,.3]},{start:75,end:82,action:'talk',lookAt:'enemyCommander'},{start:184,end:186.8,action:'walk'},{start:186.8,end:187.3,action:'kneel',lookAt:'guard-1'},{start:187.3,end:188.8,action:'kneel',lookAt:'guard-1',...filmRescueHold('guard-1',0)},{start:188.8,end:225.5,action:'walk',...filmRescueHold('guard-1',0)},{start:225.5,end:237,action:'kneel',lookAt:'medic'},{start:238,end:269,action:'walk',handWith:'medic',handSide:0},{start:269,end:FILM_DURATION,action:'idle',lookAt:'medic'}]
 });
 
-const FILM_CART_PATH = [[0,...FILM_CART_STOP],[143.6,...FILM_CART_STOP],[146,0,-62.65],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[195,-9,-14],[300,-9,-14]];
+const FILM_CART_PATH = [[0,...FILM_CART_STOP],[143.6,...FILM_CART_STOP],[146,0,-62.65],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[193,-6,-20],[196,FILM_FAMILY_PARK.x,FILM_FAMILY_PARK.y,0,'stop'],[FILM_DURATION,FILM_FAMILY_PARK.x,FILM_FAMILY_PARK.y]];
 const FILM_SUPPLY_PATH = [[0,-17,18],[245,-17,18],[248,-17,12],[255,0,12],[274,0,-16,0,'stop'],[FILM_DURATION,0,-16]];
 
 function filmPathSample(path,time,defaultHeading=Math.PI/2) {
@@ -220,6 +224,14 @@ function filmPathSample(path,time,defaultHeading=Math.PI/2) {
   }
   const last=path[path.length-1];
   return {x:last[1],y:last[2],z:last[3]||0,heading,travel:distance,speed:0,moving:false,segmentStart:last[0]};
+}
+
+function filmSupplyWagonAt(time) {
+  const {start,end,x,y}=FILM_SUPPLY_BAY;
+  if(time<start)return filmPathSample(FILM_SUPPLY_PATH,time);
+  const turn=filmPathSample(FILM_SUPPLY_PATH,start);
+  const rest=filmPathSample([[start,turn.x,turn.y],[end,x,y,0,'stop'],[FILM_DURATION,x,y]],time,turn.heading);
+  return {...rest,travel:turn.travel+rest.travel};
 }
 
 function filmFormationAt(def,time) {
@@ -352,7 +364,14 @@ function filmActorDefinitions() {
     // fixed when it pauses, so porters cannot walk into the cart or one another.
     const distance=[5.2,6.9,3.5][i];
     const convoy=FILM_SUPPLY_PATH.filter(p=>p[0]>=245&&p[0]<=255).map(p=>[p[0],p[1]+ox,p[2]+oy]);
-    convoy.push([260,0,12-28*5/19+distance],[274,0,-16+distance,0,'stop'],[FILM_DURATION,0,-16+distance]);
+    const rearStart=[260,0,12-28*5/19+distance],rearEnd=[274,0,-16+distance,0,'stop'];
+    const parkCrew=[[3.00,-10.62],[2.86,-8.45],[3.07,-12.78]][i];
+    const approachBay=Array.from({length:8},(_,step)=>{
+      const t=260+step;
+      const mark=filmPathSample([rearStart,rearEnd],t);
+      return [t,mark.x,mark.y];
+    });
+    convoy.push(...approachBay,[274,...parkCrew,0,'stop'],[FILM_DURATION,...parkCrew]);
     const approach=i===0?[[243.25,-20.6,15]]:[];
     if(i===0){
       // On the later convoy the guard takes the lane north of both worktops.
@@ -744,7 +763,7 @@ function filmFrameAt(value) {
     eye=filmVector(insert.eye,insert.endEye||insert.eye,q);target=filmVector(insert.target,insert.endTarget||insert.target,q);
   }
   const winch=filmWinchAt(time),gateOpen=winch.open;
-  const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmPathSample(FILM_SUPPLY_PATH,time);
+  const wagon=filmPathSample(FILM_CART_PATH,time),supplies=filmSupplyWagonAt(time);
   const effects=FILM_EFFECT_CUES.flatMap((cue,i)=>time>=cue.at&&time<cue.at+cue.duration?[{id:'film-fx-'+i,type:cue.type,x:cue.x,y:cue.y,z:cue.z,age:time-cue.at,duration:cue.duration,intensity:cue.intensity,seed:i+1}]:[]);
   const cart={x:wagon.x,y:wagon.y,z:wagon.z,rotation:wagon.heading,travel:wagon.travel,broken:time<146,
     sink:filmWheelSink(time),loaded:true,visible:true};
