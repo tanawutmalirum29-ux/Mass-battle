@@ -1377,6 +1377,7 @@ function createStoryStage() {
         if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamicMesh,frame);drawDramaEvidenceLedger(dynamicMesh,frame);}
         if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamicMesh,frame);
+        if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
@@ -1421,6 +1422,9 @@ function storyDramaSetBuilder(id){
   if(id==='drama-lodging')return buildDramaLodging;
   if(id==='drama-riverside-workshop')return buildDramaWorkshop;
   if(id==='drama-records-hall')return buildDramaRecordsHall;
+  if(id==='drama-perfume-hall')return buildDramaPerfumeHall;
+  if(id==='drama-office-parking')return buildDramaOfficeParking;
+  if(id==='drama-dressing-room')return buildDramaDressingRoom;
   return null;
 }
 let storySoftwareCache=null;
@@ -1471,6 +1475,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait&&frame.setId==='drama-inheritance-office'){drawDramaBriefingFolder(dynamic,frame);drawDramaEvidenceLedger(dynamic,frame);}
   if(!frame.portrait&&frame.setId==='drama-bangkok-cafe')drawDramaCafeReport(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-lodging')drawDramaLodgingPhoto(dynamic,frame);
+  if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {

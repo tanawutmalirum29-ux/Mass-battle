@@ -495,3 +495,21 @@ test('the evidence briefing keeps the appointment paper distinct and the respons
   assert.equal(out.stage,'drama-inheritance-office');assert.deepEqual(Array.from(out.papers),['evidence-ledger','appointment-paper']);
   assert.deepEqual(Array.from(out.speaker),['ผู้จัดการมรดก','ลดา']);assert.deepEqual(Array.from(out.visible),Array.from(out.speaker));
 });
+
+test('Still Alive episode five preserves the visible refusal and finishes all five stages',()=>{
+  const r=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[4]),f=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const stages=s.scenes.map(scene=>f.sample(scene.start+.1).setId);
+    const lines=s.scenes.flatMap(scene=>scene.moments.filter(x=>x.subtitle).map(x=>x.subtitle));
+    const speech=lines.map(line=>{const fr=f.sample(line.start+.2);return [fr.subtitle.text,fr.actors.find(x=>x.speaking)?.name,fr.camera.eye.every(Number.isFinite)];});
+    const hand=t=>f.sample(t).actors.find(x=>x.id==='teera').contacts[0].weight;
+    const box=t=>f.sample(t).props.find(p=>p.id==='dressing-keepsake').open;
+    return {stages,speech,lines,beat:[hand(23.1),hand(31.2),box(74.6),box(78)],duration:s.duration,
+      last:f.sample(s.duration-.001).shot.number,city:f.sample(21).actors.filter(x=>x.id.startsWith('parking-')).length};
+  })()`,context);
+  assert.deepEqual(Array.from(r.stages),['drama-dressing-room','drama-office-parking','drama-perfume-hall','drama-lodging','drama-dressing-room']);
+  assert.equal(r.lines.length,10);assert.equal(r.duration,86.75);assert.equal(r.last,5);assert.equal(r.city,2);
+  assert.match(r.lines[3].text,/ผมเลือกคุณ เรื่องอื่นค่อยคุยกันนะ/);
+  assert.ok(r.beat[0]>.99&&r.beat[1]===0&&r.beat[2]>.99&&r.beat[3]===0);
+  for(let i=0;i<r.lines.length;i++)assert.deepEqual(Array.from(r.speech[i]),[r.lines[i].text,r.lines[i].speaker,true]);
+});
