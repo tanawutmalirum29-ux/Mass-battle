@@ -417,7 +417,11 @@ test('shots eight and nine complete the sack handoff and visible rice pour befor
   const handoff=film.sample(59.4),guard=actor(handoff,'store-guard'),cook=actor(handoff,'market-cook');
   assert.equal(film.sample(53.5).shotIndex,7);
   assert.equal(handoff.shotIndex,8);
-  assert.ok(guard.contacts.every(hand=>hand.weight>.9)&&cook.contacts[1].weight>.9,'both people support the same sack during the transfer');
+  assert.ok(guard.contacts.every(hand=>hand.weight>.9)&&cook.contacts.every(hand=>hand.weight>.9),
+    'four hands support the same sack during the overlap');
+  assert.equal(cook.action,'inspect','the cook stops working the pot to receive the sack');
+  assert.ok(actor(film.sample(60),'porter-1').y>14.15,'the next bag waits outside the kitchen mark until the cut');
+  assert.ok(!actor(film.sample(59.62),'store-guard').contacts?.some(Boolean),'the cook has taken ownership before the ladle lifts');
   const scooping=film.sample(59.7);
   assert.equal(prop(scooping,'store-guard-cargo').open,1);
   const pouring=film.sample(60.43),ladle=prop(pouring,'kitchen-ladle');
@@ -472,7 +476,7 @@ test('handed props, the drum and the completed dressing survive nonsequential ta
 
 test('both porters move real reserve sacks to separate storage slots and retrieve them for the convoy',()=>{
   const film=new CinematicStory(),find=(t,id)=>film.sample(t).props.find(p=>p.id===id+'-cargo');
-  for(const [id,source,delivered,slot]of [['porter-1',50.8,63.2,-12.55],['porter-2',53,65.4,-10.85]]){
+  for(const [id,source,delivered,slot]of [['porter-1',50.8,65.2,-12.55],['porter-2',53,65.4,-10.85]]){
     const origin=find(source,id),stored=find(delivered,id),person=actor(film.sample(delivered),id);
     assert.ok(Math.hypot(origin.point[0]-stored.point[0],origin.point[1]-stored.point[1])>6,
       'a reserve delivery must not be a short return to the pickup mark');
