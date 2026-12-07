@@ -28,6 +28,39 @@ test('audio is routed into capture mix and stopped on pause or seek',()=>{
   track.tick(story,lines[0].start,false,1,ctx,mix);assert.equal(stops,1);
 });
 
+test('repeated voice seeks reuse PCM buffers while preserving cue offsets',()=>{
+  const p=pack();p.lines[0].pcm=Buffer.alloc(24000*4).toString('base64');
+  const track=new Track();track.pack=parse(p,story);let buffers=0;
+  const offsets=[];
+  const ctx={state:'running',currentTime:0,createBuffer:(_,n)=>{buffers++;return {getChannelData:()=>new Float32Array(n)};},
+    createGain:()=>({gain:{},connect(){},disconnect(){}}),
+    createBufferSource:()=>({playbackRate:{},connect(){},disconnect(){},start:(_,offset)=>offsets.push(offset),stop(){}})};
+  track.tick(story,lines[0].start,true,1,ctx,{});track.stop();
+  track.tick(story,lines[0].start+.5,true,1,ctx,{});
+  assert.equal(buffers,1);assert.deepEqual(offsets,[0,.5]);
+  track.clear();track.pack=parse(p,story);track.tick(story,lines[0].start,true,1,ctx,{});
+  assert.equal(buffers,2,'new packs cannot reuse stale PCM');
+});
+
+test('moment-based scripts keep their own dialogue when rendered as a film',()=>{
+  const checks=vm.runInContext('PLANNED_EPISODES.map(story=>storyVoiceLines({...story,storyboard:false}).length===storyVoiceLines(story).length)',context);
+  assert.ok(checks.every(Boolean));
+  const track=new Track();assert.match(track.status(story),/ยังไม่มีเสียงพากย์/);
+  track.pack=parse(pack(),story);assert.match(track.status(story),/บางประโยคยังไม่มีเสียง/);
+});
+
+test('an asynchronous import cannot replace a soundtrack after playback or the episode changes',async()=>{
+  const track=new Track(),original=parse(pack(),story);track.pack=original;
+  let release;const file={size:100,text:()=>new Promise(resolve=>{release=resolve;})};
+  let paused=true;
+  const loading=track.load(file,story,()=>paused);
+  paused=false;release(JSON.stringify(pack()));
+  assert.equal(await loading,false);assert.equal(track.pack,original);
+  paused=true;
+  const accepted=await track.load({size:100,text:async()=>JSON.stringify(pack())},story,()=>paused);
+  assert.equal(accepted,true);assert.notEqual(track.pack,original);
+});
+
 test('director script covers every real line and all twelve episodes; stable cast and explicit emotional beats',()=>{
   const result=vm.runInContext('[STORY_FILM,...PLANNED_EPISODES].map(s=>({script:storyVoiceScript(s),count:storyVoiceLines(s).length}))',context);
   assert.equal(result.length,12);
@@ -124,7 +157,7 @@ test('the two drama twins share a base voice but not their delivery, and playbac
   const denial=pilot.lines.find(c=>c.actor==='ธีรวัฒน์');
   assert.equal(denial.delivery,'firm');assert.match(denial.direction,/สุภาพ/);
   const whisper=pilot.lines.find(c=>c.text.includes('พี่ขึ้นมาจากน้ำ'));
-  assert.equal(whisper.delivery,'tender');assert.match(whisper.direction,/กระซิบ/);
+  assert.equal(whisper.delivery,'wonder');assert.match(whisper.direction,/เสียงต่ำ/);
   const archive=cues.find(c=>c.name==='เสียงในคลิป (ธีรวัฒน์)');
   assert.equal(archive.actor,'ธีรวัฒน์');assert.equal(archive.channel,'archive');
   const clip=cues.find(c=>c.name==='เสียงมาลา (จากคลิป)');

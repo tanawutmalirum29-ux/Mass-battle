@@ -15,12 +15,22 @@ const storyPlayer = {
   score:true, camera:'scripted', actor:'queen', tab:0, panelOpen:false, referenceMode:false, shotDebug:true,
   cues:[], scoreNodes:new Set(), scoreBeat:-1, lastAudioTime:0,
   lastPaint:NaN, lastUpdate:-Infinity, fps:60, rendered:0, elapsed:0,
-  fallback:false, forcePaint:true, lastSubtitle:'', lastScene:-1
+  fallback:false, forcePaint:true, lastSubtitle:'', lastScene:-1, footContacts:new Map(), footSet:null
 };
 const storyTimeLabel = time => {
   const seconds=Math.max(0,Math.floor(Number(time)||0));
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 };
+const storyPreciseTime = time => storyTimeLabel(time)+'.'+String(Math.floor((Math.max(0,time)+1e-7)*1000)%1000).padStart(3,'0');
+function stepStoryFrame(direction) {
+  if(!canJumpStoryPlayback())return;
+  const [minimum,maximum]=storyJumpBounds(),time=storyPlayer.film.time;
+  const frame=direction<0?Math.ceil(time*30-1e-7)-1:Math.floor(time*30+1e-7)+1;
+  seekStoryFilm(Math.max(minimum,Math.min(maximum,frame/30)));
+}
+function storyNextEpisode() {
+  return seriesForStory(storyPlayer.story)?.episodes.find(entry=>entry.story.episode===storyPlayer.story.episode+1);
+}
 const storyActorsForDirection = () => [...storyPlayer.story.cast,...(storyPlayer.story.supportingCast || [])];
 const storyCast = id => storyPlayer.story.cast.find(actor=>actor.id===id) || storyPlayer.story.supportingCast?.find(actor=>actor.id===id);
 const isGearCue = action => action==='stow' || action==='ready';
@@ -53,6 +63,7 @@ function resetStoryFilm() {
   film.seek(storyVideo.active?storyVideoFirstTime():storyPlayer.referenceMode?film.shots[film.shotIndex].start:0);
   storyPlayer.lastScene=-1;storyPlayer.lastPaint=NaN;storyPlayer.forcePaint=true;
   storyPlayer.lastAudioTime=film.time;storyPlayer.scoreBeat=-1;
+  storyPlayer.footContacts.clear();
   storyVoice.stop();stopStoryScore();battleAudio.reset(seed);
   setCaptureClean(false);
   brush=gesture=null;pointers.clear();keys.clear();
@@ -69,6 +80,7 @@ function seekStoryFilm(value,preserveTake=false,keepPlaying=false) {
   started=running||storyPlayer.film.time>0;
   storyVoice.stop();stopStoryScore();battleAudio.reset(seed);
   storyPlayer.scoreBeat=-1;storyPlayer.lastAudioTime=storyPlayer.film.time;
+  storyPlayer.footContacts.clear();
   storyPlayer.forcePaint=true;
   updateStoryControls();renderStoryFilm();
   if(running)updateStoryAudio();
@@ -514,20 +526,44 @@ const STORY_SOUND_CUES=[
 function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
+  const set=frame.setId||'city',premiere=storyPlayer.story.id===STORY_FILM.id;
+  const place=set.replace(/^(?:gate-season-|drama-)/,'');
+  const [viewX,viewY]=frame.camera?.target||[0,0];
+  const cityRoom=premiere&&(Math.abs(viewX)<9.8&&viewY>18.5&&viewY<34||viewX>14.9&&viewX<29.1&&viewY>3.35&&viewY<10.1);
+  const byWater=/river|bank|boat|dock|ferry/.test(place),outdoors=!cityRoom&&(byWater||/road|parking|garden|market|gate|square|courtyard|city/.test(place));
+  const hush=/funeral|temple-empty/.test(set)||premiere&&frame.time>=307&&frame.time<323;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
-    story:true,hush:(frame.setId==='drama-funeral'||frame.setId==='drama-temple-road'||frame.setId==='drama-office'||frame.setId==='drama-river-bank'||frame.setId==='drama-emergency'||frame.setId==='drama-family-house'||frame.setId==='drama-pickup-cabin'||frame.setId==='drama-inheritance-office'||frame.setId==='drama-office-hall'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-lodging'||frame.setId==='drama-riverside-workshop'||frame.setId==='drama-records-hall'||frame.setId==='drama-greenhouse'||frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-lift-hall'||frame.setId==='drama-staff-lounge'||frame.setId==='drama-temple-empty'||frame.setId==='drama-morning-bank'||frame.setId==='drama-rear-garden'||frame.setId==='drama-flower-shop'||frame.setId==='drama-perfume-hall'||frame.setId==='drama-office-parking'||frame.setId==='drama-dressing-room')||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+    story:true,hush,ambience:byWater?'river':outdoors?'street':'room',running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
   storyVoice.tick(storyPlayer.story,storyPlayer.film.time,running&&!document.hidden,speed,battleAudio.context,battleAudio.mix);
-  if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
+  if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;storyPlayer.footContacts.clear();return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;
   const t=storyPlayer.film.time,beat=Math.floor(t/2.4);
-  if(storyPlayer.score&&!frame.setId&&beat!==storyPlayer.scoreBeat&&(frame.board||frame.time<307||frame.time>323)) {
+  if(storyPlayer.score&&beat!==storyPlayer.scoreBeat&&!hush) {
     storyPlayer.scoreBeat=beat;
-    const tense=!frame.board&&frame.sceneIndex>=4&&frame.sceneIndex<=8;
-    const notes=tense?[146.83,155.56,146.83,130.81]:[196,246.94,293.66,220,261.63,246.94];
-    const n=notes[beat%notes.length];storyTone(n,2.25,.012);storyTone(n*1.5,2.1,.006,.12);
+    const tense=premiere&&frame.sceneIndex>=4&&frame.sceneIndex<=8;
+    const notes=frame.mood==='solemn'?[130.81,146.83,164.81,146.83]:tense?[146.83,155.56,146.83,130.81]:[196,246.94,293.66,220,261.63,246.94];
+    const n=notes[beat%notes.length],level=frame.subtitle?.006:.012;
+    storyTone(n,2.25,level);storyTone(n*1.5,2.1,level*.5,.12);
   }
   const before=storyPlayer.lastAudioTime;
-  for(const cue of (frame.board||frame.setId?[]:STORY_SOUND_CUES)) {
+  if(storyPlayer.footSet!==set||t-before>.3*Math.max(1,speed)||t<before)storyPlayer.footContacts.clear();
+  storyPlayer.footSet=set;
+  if(!hush){
+    for(const actor of frame.actors){
+      if(actor.visible===false||!actor.moving)continue;
+      const distance=Math.hypot(actor.x-frame.camera.eye[0],actor.y-frame.camera.eye[1]);
+      if(distance>18)continue;
+      // Later episodes derive their gait from travelled distance; use the
+      // same posed soles as the picture when no authored foot track exists.
+      const feet=actor.footwork?.feet||storyActorPose(actor,t).feet;
+      feet.forEach((foot,side)=>{
+        const key=actor.id+':'+side,planted=foot[2]<=.115,previous=storyPlayer.footContacts.get(key);
+        if(planted&&previous===false)battleAudio.footstep(.032/(1+distance*.25),Math.max(-.7,Math.min(.7,(actor.x-frame.camera.target[0])*.08)),!outdoors);
+        storyPlayer.footContacts.set(key,planted);
+      });
+    }
+  }
+  for(const cue of (premiere?STORY_SOUND_CUES:(storyPlayer.story.soundCues||[]))) {
     if(before<cue.at&&t>=cue.at){
       if(cue.type==='bell'){storyTone(523.25,2,.04);storyTone(783.99,1.9,.016);}
       else if(cue.type==='bowl'||cue.type==='answer'){
@@ -579,7 +615,9 @@ function setupStoryWorkspace() {
   ui.innerHTML=`
     <header id="storyTop"><button class="story-brand" type="button" id="storyHome" aria-label="กลับหน้าแรก Mass Battle"><span>‹ หน้าแรก</span></button>
       <div class="story-now"><strong id="playingTitle"></strong><span id="storyStatus"></span></div>
+      <button id="storyNextEpisode" type="button" class="primary" hidden>ตอนถัดไป ›</button>
       <button id="storyClean" type="button" title="ซ่อนเมนูเพื่อดูภาพเต็ม">ดูเต็มภาพ</button></header>
+    <p id="storyAccessibleCaption" class="sr-only" aria-live="polite" aria-atomic="true"></p>
     <section id="storyPanel" aria-label="เลือกฉากและกำกับเนื้อเรื่อง" hidden>
       <div class="story-tabs" role="tablist" aria-label="รายละเอียดภาพยนตร์">
         <button type="button" role="tab" id="storyTab0" aria-controls="storyPage0">เนื้อเรื่อง</button>
@@ -611,9 +649,10 @@ function setupStoryWorkspace() {
           <button type="button" id="storyCaptions">บทสนทนา: เปิด</button>
           <label class="story-reference"><input type="checkbox" id="storyShotDebug" checked>ป้ายดีบักตอนเลือกฉากอัด</label>
           <button type="button" id="storyMusic">ดนตรี: เปิด</button>
+          <label class="story-volume">เสียงทั้งหมด <output id="storyVolumeValue">100%</output><input id="storyVolume" type="range" min="0" max="100" step="5" value="100" aria-label="ระดับเสียงทั้งหมด"></label>
           <label class="story-reference"><input type="checkbox" id="storyReference">ดูเฉพาะฉากนี้ (ไม่บันทึก)</label>
           <button type="button" id="storyFull">เต็มจอ</button>
-        </div><p class="story-help">บทสนทนาและเสียงพากย์จะติดไปกับคลิป · บน SimVerse ใช้เมนูพากย์ AI ในแผงควบคุมเกม · หากเล่นเว็บเดี่ยว นำเข้าชุดเสียง .json ได้</p>
+        </div><p class="story-help">บทสนทนาและเสียงที่เปิดไว้จะติดไปกับคลิป · เสียงพากย์จะเล่นเมื่อมีชุดเสียงของตอนนี้ · บน SimVerse ใช้เมนูพากย์ AI หรือเว็บเดี่ยวนำเข้าไฟล์ .json</p>
         <label>นำเข้าชุดเสียง AI ของตอนนี้<input id="storyVoiceImport" type="file" accept=".json,application/json"></label><div class="story-direction-grid"><button id="storyVoiceToggle" type="button">เสียงพากย์: เปิด</button><button id="storyVoiceClear" type="button">ล้างชุดเสียง</button></div><p id="storyVoiceState" class="story-help" role="status"></p><p id="storyAudioState" class="story-help"></p><p id="storyRenderState" class="story-help"></p>
       </div>
       <p id="storyNotice" role="status" aria-live="polite"></p>
@@ -627,6 +666,7 @@ function setupStoryWorkspace() {
         <output id="storyVideoStatus" aria-live="polite"></output>
         <output id="storySnapshotStatus" aria-live="polite"></output>
         <div class="story-shot-details" tabindex="0" aria-label="ตัวละคร การกระทำ และสิ่งที่อยู่ในกล้อง"><p id="storyShotCast"></p><p id="storyShotActivity"></p><p id="storyShotContext"></p></div>
+        <div class="story-frame-review" aria-label="ตรวจภาพทีละเฟรม"><span>ตรวจภาพ · 30 เฟรม/วินาที</span><button type="button" id="storyFramePrevious" aria-label="ถอยหนึ่งเฟรม" title="ถอยหนึ่งเฟรม (ปุ่ม ,)">‹ เฟรม</button><output id="storyFrameTime">0:00.000</output><button type="button" id="storyFrameNext" aria-label="เดินหน้าหนึ่งเฟรม" title="เดินหน้าหนึ่งเฟรม (ปุ่ม .)">เฟรม ›</button></div>
       </section>
       <div class="story-playback">
       <div class="story-transport"><button type="button" class="primary" id="storyPlay">เริ่มเรื่อง</button><button type="button" id="storyRestart">เริ่มใหม่</button><button type="button" id="storyPanelToggle" aria-expanded="false" aria-controls="storyPanel">เลือกฉาก</button>
@@ -651,12 +691,14 @@ function setupStoryWorkspace() {
   document.body.append(ui);
   const film=storyPlayer.story;
   $('storyHome').onclick=()=>selectWorkspace('home');
+  $('storyNextEpisode').onclick=()=>{const next=storyNextEpisode();if(next)selectWorkspace(next.story.id);};
   $('playingTitle').textContent=$('synopsisTitle').textContent=episodeLabel(film);
   $('storyLibrary').onclick=()=>selectWorkspace(seriesForStory(film).id);
   if(film.storyboard){
-    $('storyTab1').hidden=$('storyTab2').hidden=true;
+    $('storyTab1').hidden=!film.illustratedShots;
+    $('storyTab2').hidden=true;
     $('storyCamera').parentElement.hidden=true;
-    $('storyShotMonitor').querySelector('.story-shot-note').textContent=film.illustratedShots?'เริ่มจากฉาก 3D · ฉากถัดไปเป็นบทฉากดำ':'บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
+    $('storyShotMonitor').querySelector('.story-shot-note').textContent=film.illustratedShots>=storyPlayer.film.shots.length?'ภาพยนตร์ครบทุกฉาก · เลือกตรวจได้ทีละเฟรม':film.illustratedShots?'มีฉากภาพยนตร์และบทฉาก':'บทฉากดำ · คำบรรยายสถานที่และเหตุการณ์ติดคลิป';
   }
   $('filmLength').textContent=`${film.illustratedShots?(film.illustratedShots>=storyPlayer.film.shots.length?'ภาพยนตร์ 3D ครบทุกฉาก':'3D '+film.illustratedShots+' ฉาก + บทฉากดำ'):film.storyboard?'บทฉากดำ':'ภาพยนตร์'} · ${storyPlayer.film.shots.length} ฉาก · ${storyTimeLabel(film.duration)} นาที`;
   $('filmSynopsis').textContent=film.synopsis || film.subtitle;
@@ -666,7 +708,7 @@ function setupStoryWorkspace() {
     $('storyTab'+i).onkeydown=event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
       event.preventDefault();
-      const tabs=film.storyboard?[0,3]:[0,1,2,3],step=event.key==='ArrowRight'?1:-1;
+      const tabs=[0,1,2,3].filter(tab=>!$('storyTab'+tab).hidden),step=event.key==='ArrowRight'?1:-1;
       const index=event.key==='Home'?tabs[0]:event.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(i)+step+tabs.length)%tabs.length];
       setStoryTab(index);$('storyTab'+index).focus();
     };
@@ -683,7 +725,10 @@ function setupStoryWorkspace() {
     const avatar=storyElement('canvas','story-portrait');avatar.width=240;avatar.height=255;avatar.setAttribute('aria-hidden','true');
     const description=storyElement('span','cast-description');description.append(storyElement('strong',null,actor.name),storyElement('small',null,actor.description||actor.role));
     card.append(avatar,description,storyElement('span','cast-action',''));
-    card.onclick=()=>{$('storyActor').value=storyPlayer.actor=actor.id;storyPlayer.forcePaint=true;setStoryTab(2);updateStoryControls();};$('storyCast').append(card);
+    card.onclick=()=>{
+      if(film.storyboard){storyToast(actor.name+' · '+(actor.description||actor.role));return;}
+      $('storyActor').value=storyPlayer.actor=actor.id;storyPlayer.forcePaint=true;setStoryTab(2);updateStoryControls();
+    };$('storyCast').append(card);
   });
   for(const action of STORY_EDIT_ACTIONS)$('storyAction').add(new Option(STORY_ACTION_LABELS[action],action));
   $('storyActor').value=storyPlayer.actor;
@@ -701,21 +746,23 @@ function setupStoryWorkspace() {
   $('storySeek').oninput=event=>seekStoryTimeline(Number(event.target.value));
   $('storyBackFive').onclick=()=>jumpStoryPlayback(-5);
   $('storyForwardFive').onclick=()=>jumpStoryPlayback(5);
+  $('storyFramePrevious').onclick=()=>stepStoryFrame(-1);
+  $('storyFrameNext').onclick=()=>stepStoryFrame(1);
   $('storySpeed').onchange=event=>{speed=Number(event.target.value);updateStoryControls();};
   $('storyCamera').onchange=event=>{storyPlayer.camera=event.target.value;storyPlayer.forcePaint=true;renderStoryFilm();updateStoryControls();};
   $('storyResolution').onchange=event=>setResolution(event.target.value);
   $('storyQuality').onchange=event=>{quality=event.target.value;low=quality==='low';storyPlayer.forcePaint=true;};
   $('storyCaptions').onclick=()=>{storyPlayer.captions=!storyPlayer.captions;storyPlayer.forcePaint=true;updateStoryControls();};
   $('storyMusic').onclick=()=>{storyPlayer.score=!storyPlayer.score;storyPlayer.scoreBeat=-1;if(!storyPlayer.score)stopStoryScore();updateStoryControls();};
+  $('storyVolume').oninput=event=>{battleAudio.setVolume(Number(event.target.value)/100);updateStoryControls();};
   $('storyVoiceImport').onchange=async event=>{
     const input=event.target,file=input.files?.[0];if(!file)return;
     try{
       if(running||storyVideo.local||recordingPrepared)throw Error('กรุณาพักการฉายก่อนนำเข้าเสียง');
       const selected=storyPlayer.story;
-      if(await storyVoice.load(file,selected)){
-        if(storyPlayer.story!==selected){storyVoice.clear();return;}
+      if(await storyVoice.load(file,selected,()=>storyPlayer.story===selected&&!running&&!recordingPrepared&&!storyVideo.local&&!storyVideo.active)){
         storyToast('นำเข้าชุดเสียง AI แล้ว');updateStoryControls();
-      }
+      }else if(storyPlayer.story===selected)storyToast('ยังไม่เปลี่ยนชุดเสียง · พักภาพยนตร์แล้วนำเข้าอีกครั้ง');
     }catch(error){storyToast(error.message||'นำเข้าชุดเสียงไม่ได้');}
     finally{input.value='';}
   };
@@ -743,6 +790,7 @@ function saveStoryCues() {
   catch{storyToast('คิวใช้ได้ในรอบนี้ แต่เบราว์เซอร์ไม่อนุญาตให้เก็บไว้หลังปิดหน้า');}
 }
 function addStoryCue() {
+  if(storyVideo.local||recordingPrepared||storyVideo.active){storyToast('หยุดบันทึกก่อนเปลี่ยนท่าทาง');return;}
   if(running){setPaused(true);}
   const time=storyPlayer.film.time,scene=storyPlayer.story.scenes[storyPlayer.film.sceneIndex];
   const duration=Math.min(Number($('storyActionDuration').value),scene.end-time);
@@ -775,14 +823,25 @@ function setStoryTab(index) {
   if(index===1)drawStoryPortraits();
 }
 function drawStoryPortraits() {
-  if(storyPlayer.story.storyboard||!storyPlayer.stage)return;
+  if(!storyPlayer.stage)return;
   const saved=storyPlayer.frame;
   for(const card of $('storyCast').children) {
     const portraitCanvas=card.querySelector('canvas');if(portraitCanvas.dataset.drawn)continue;
-    const cast=storyCast(card.dataset.actor),model=FILM_CAST_BY_ID.get(cast.id),scale=model.scale;
+    const cast=storyCast(card.dataset.actor);
+    let source=saved,model=source?.actors.find(actor=>actor.id===cast.id);
+    if(!model||model.visible===false){
+      for(const shot of storyPlayer.film.shots){
+        const sample=storyPlayer.film.sample((shot.start+shot.end)/2);
+        const candidate=sample.actors.find(actor=>actor.id===cast.id&&actor.visible!==false);
+        if(candidate){model=candidate;source=sample;break;}
+      }
+    }
+    model=model||FILM_CAST_BY_ID.get(cast.id)||cast;
+    const scale=model.scale||1;
     const {width,height}=portraitCanvas;
-    const frame={time:0,portrait:true,
-      actors:[{...cast,villager:model.villager,featured:model.featured,x:0,y:0,z:0,heading:-.88,action:'idle',actionTime:0,scale}],
+    const frame={time:0,portrait:true,setId:source?.setId,
+      actors:[{...model,...cast,x:0,y:0,z:0,heading:-.88,action:'idle',previousAction:'idle',actionTime:0,scale,moving:false,speed:0,visible:true,
+        footwork:null,lookAt:null,contacts:null,support:null,handTarget:null,handWith:null,handhold:null,heldItem:null,performance:null,speaking:false,recline:null}],
       camera:{eye:[1.80*scale,-1.10*scale,1.86*scale],target:[0,0,1.71*scale],fov:34}};
     if(storyPlayer.stage.render(frame,width,height,'high')) {
       portraitCanvas.getContext('2d').drawImage(storyPlayer.stage.canvas,0,0,width,height);portraitCanvas.dataset.drawn='true';
@@ -804,6 +863,11 @@ function updateStoryControls() {
   $('storyShotDebug').checked=storyPlayer.shotDebug;
   $('storyShotDebug').disabled=!!storyVideo.local||storyVideo.active||recordingPrepared;
   $('storyStatus').textContent=storyFilmStatus();$('storyTime').textContent=storyTimeLabel(film.time);
+  $('storyNextEpisode').hidden=!film.finished||!storyNextEpisode();
+  $('storyFrameTime').textContent=storyPreciseTime(film.time);
+  const caption=storyPlayer.captions&&frame.subtitle?((storyCast(frame.subtitle.speaker)?.name||frame.subtitle.speaker)+' · '+frame.subtitle.text):'';
+  if(caption!==storyPlayer.lastSubtitle){storyPlayer.lastSubtitle=caption;$('storyAccessibleCaption').textContent=caption;}
+  if(typeof saveFilmProgress==='function')saveFilmProgress();
   const end=storyPlayer.referenceMode?monitor.shot.end:film.duration;
   $('storySeek').min=String(storyPlayer.referenceMode?monitor.shot.start:0);
   $('storySeek').max=String(end);$('storySeek').step=storyPlayer.referenceMode?'0.01':'0.1';
@@ -812,6 +876,8 @@ function updateStoryControls() {
   const lockJump=!canJumpStoryPlayback();
   $('storyBackFive').disabled=lockJump||film.time<=jumpMin;
   $('storyForwardFive').disabled=lockJump||film.time>=jumpMax;
+  $('storyFramePrevious').disabled=lockJump||film.time<=jumpMin;
+  $('storyFrameNext').disabled=lockJump||film.time>=jumpMax;
   $('storySeek').value=String(film.time);$('storySeek').setAttribute('aria-valuetext',storyTimeLabel(film.time)+' '+monitor.position+' '+monitor.shot.label);
   $('storyShotMonitor').dataset.shot=String(monitor.shot.index);
   $('storyShotPosition').textContent=monitor.position;
@@ -828,10 +894,16 @@ function updateStoryControls() {
   $('storySpeed').value=String(speed);$('storyResolution').value=$('resolution').value;
   $('storyCaptions').textContent='บทสนทนา: '+(storyPlayer.captions?'เปิด':'ปิด');$('storyCaptions').setAttribute('aria-pressed',String(storyPlayer.captions));
   $('storyMusic').textContent='ดนตรี: '+(storyPlayer.score?'เปิด':'ปิด');$('storyMusic').setAttribute('aria-pressed',String(storyPlayer.score));
+  $('storyVolume').value=String(Math.round(battleAudio.volume*100));
+  $('storyVolumeValue').textContent=battleAudio.volume===0?'ปิดเสียง':Math.round(battleAudio.volume*100)+'%';
   $('storyObjective').textContent='เป้าหมายฉากนี้ · '+(scene.objective||frame.objective||'');
   $('storyVoiceState').textContent=storyVoice.status(storyPlayer.story);
-  $('storyVoiceToggle').textContent='เสียงพากย์: '+(storyVoice.enabled?'เปิด':'ปิด');
-  $('storyVoiceToggle').setAttribute('aria-pressed',String(storyVoice.enabled));
+  const voiceReady=storyVoice.pack?.episodeId===storyPlayer.story.id,voiceLocked=!!storyVideo.local||recordingPrepared||storyVideo.active;
+  $('storyVoiceToggle').textContent=voiceReady?'เสียงพากย์: '+(storyVoice.enabled?'เปิด':'ปิด'):'ยังไม่มีเสียงพากย์';
+  $('storyVoiceToggle').setAttribute('aria-pressed',String(voiceReady&&storyVoice.enabled));
+  $('storyVoiceToggle').disabled=$('storyVoiceClear').disabled=!voiceReady||voiceLocked;
+  $('storyVoiceImport').disabled=running||voiceLocked;
+  $('storyVolume').disabled=voiceLocked;
   $('storyAudioState').textContent=battleAudio.status();
   $('storyRenderState').textContent=frame.board?'ฉากดำพร้อมคำบรรยาย':(storyPlayer.fallback?'ภาพสำรอง':'ภาพสามมิติ')+' · '+Math.round(storyPlayer.fps)+' FPS · '+frame.camera.label;
   for(const button of $('storyChapters').children){const active=Number(button.dataset.scene)===monitor.shot.index;button.classList.toggle('active',active);button.setAttribute('aria-current',active?'step':'false');}
@@ -875,6 +947,8 @@ function buildStorySceneControls() {
     action('restart','เริ่มเรื่องใหม่',()=>{storyVideoEndTake();resetStoryFilm();}),
     action('storyBackFive','ย้อน 5 วินาที',()=>jumpStoryPlayback(-5)),
     action('storyForwardFive','ข้าม 5 วินาที',()=>jumpStoryPlayback(5)),
+    action('storyFramePrevious','ถอยหนึ่งเฟรม (30 fps)',()=>stepStoryFrame(-1)),
+    action('storyFrameNext','เดินหน้าหนึ่งเฟรม (30 fps)',()=>stepStoryFrame(1)),
     {id:'storyTime',group,label:'เวลาในเรื่อง (วินาที)',kind:'number',min:range.start,max:range.end,step:storyPlayer.referenceMode?.01:.5,read:()=>storyPlayer.film.time,apply:seekStoryTimeline},
     select('speed','ความเร็ว',[{value:'0.5',label:'0.5×'},{value:'1',label:'1×'},{value:'2',label:'2×'}],()=>String(speed),v=>{speed=Number(v);},group),
     status('storyGoal','เป้าหมายฉาก',()=>storyPlayer.film.sample().objective),
@@ -890,14 +964,26 @@ function buildStorySceneControls() {
     {id:'storyShotDebug',group:visuals,label:'ป้ายดีบักตอนเลือกฉากอัด',kind:'boolean',read:()=>storyPlayer.shotDebug,apply:setStoryShotDebug,lockDuringRecording:true},
     toggle('storyCaptions','แสดงบทสนทนา',()=>storyPlayer.captions,v=>{storyPlayer.captions=v;}),
     toggle('storyMusic','ดนตรีบรรยากาศ',()=>storyPlayer.score,v=>{storyPlayer.score=v;storyPlayer.scoreBeat=-1;if(!v)stopStoryScore();}),
+    {id:'storyVolume',group:visuals,label:'ระดับเสียงทั้งหมด (%)',kind:'number',min:0,max:100,step:5,read:()=>Math.round(battleAudio.volume*100),apply:v=>{if(!Number.isFinite(v)||v<0||v>100)throw Error('เลือกระดับเสียง 0–100');battleAudio.setVolume(v/100);updateStoryControls();},lockDuringRecording:true},
     toggle('cleanView','ซ่อนเมนู',()=>captureClean,setCaptureClean),
     status('storyVoiceEpisode','ตอนสำหรับพากย์ AI',()=>storyPlayer.story.id,visuals),
     status('storyVoiceState','ชุดเสียงพากย์',()=>storyVoice.status(storyPlayer.story),visuals),
-    toggle('storyVoiceEnabled','เปิดเสียงพากย์ AI',()=>storyVoice.enabled,v=>{storyVoice.enabled=v;storyVoice.stop();}),
+    toggle('storyVoiceEnabled','เปิดเสียงพากย์ AI',()=>storyVoice.enabled&&storyVoice.pack?.episodeId===storyPlayer.story.id,v=>{
+      if(storyVoice.pack?.episodeId!==storyPlayer.story.id){storyToast('นำเข้าชุดเสียงของตอนนี้ก่อนเปิดเสียงพากย์');return;}
+      storyVoice.enabled=v;storyVoice.stop();
+    }),
     status('audioStatus','สถานะเสียง',audioStatus,visuals),
     status('storyNotice','ข้อความ',()=>$('storyNotice').textContent||'พร้อม',visuals)
-  ] .filter(item=>!storyPlayer.story.storyboard||item.group!==direction).map(item=>['chapter','shotPrevious','shotReplay','shotNext','storyReference','storyTime','storyBackFive','storyForwardFive','restart','speed','storyCamera','resolution'].includes(item.id)?{...item,lockDuringRecording:true}:item);
+  ] .filter(item=>!storyPlayer.story.storyboard||item.group!==direction).map(item=>['chapter','shotPrevious','shotReplay','shotNext','storyReference','storyTime','storyBackFive','storyForwardFive','storyFramePrevious','storyFrameNext','storyVoiceEnabled','restart','speed','storyCamera','resolution'].includes(item.id)?{...item,lockDuringRecording:true}:item);
 }
+
+window.addEventListener('keydown',event=>{
+  if(!filmMode||menuPage||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.repeat||
+    /INPUT|SELECT|TEXTAREA/.test(event.target?.tagName)||event.target?.isContentEditable||$('storyVideoDialog')?.open)return;
+  if(event.key===','||event.key==='.'){
+    event.preventDefault();stepStoryFrame(event.key===','?-1:1);
+  }
+});
 
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){storyVoice.stop();stopStoryScore();}

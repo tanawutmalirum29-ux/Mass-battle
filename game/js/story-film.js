@@ -202,6 +202,7 @@ const FILM_ACTIONS = Object.freeze({
 
 const FILM_CART_PATH = [[0,...FILM_CART_STOP],[143.6,...FILM_CART_STOP],[146,0,-62.65],[158,0,-49],[170,0,-34],[182,0,-18],[188,0,-18],[193,-6,-20],[196,FILM_FAMILY_PARK.x,FILM_FAMILY_PARK.y,0,'stop'],[FILM_DURATION,FILM_FAMILY_PARK.x,FILM_FAMILY_PARK.y]];
 const FILM_SUPPLY_PATH = [[0,-17,18],[245,-17,18],[248,-17,12],[255,0,12],[274,0,-16,0,'stop'],[FILM_DURATION,0,-16]];
+const FILM_FACING_EVENTS=new WeakMap();
 
 function filmPathSample(path,time,defaultHeading=Math.PI/2) {
   let distance=0, cycles=0, heading=defaultHeading;
@@ -698,24 +699,39 @@ function filmTargetAt(target,time) {
 }
 
 function filmFacingGoal(pos,pose,lookAt) {
-  if(!lookAt||(pos.moving&&pose.action!=='shield'))return pos.heading;
+  if(!lookAt||(pos.moving&&pose.action!=='shield'&&!pose.clip?.turn))return pos.heading;
   const dx=lookAt[0]-pos.x,dy=lookAt[1]-pos.y;
   if(Math.hypot(dx,dy)<=.1)return pos.heading;
   return Math.atan2(dy,dx);
 }
 
 function filmFacing(def,time,pos,pose,lookAt) {
-  const goal=filmFacingGoal(pos,pose,lookAt),start=Math.max(pos.segmentStart,pose.start);
-  if(pos.moving&&pose.clip?.turn&&lookAt){
-    const facing=Math.atan2(lookAt[1]-pos.y,lookAt[0]-pos.x);
-    const before=pose.clip.start-.000001,prior=filmPathSample(def.path,before,def.heading);
-    return filmAngle(prior.heading,facing,filmPhase(time,pose.clip.start,pose.clip.start+pose.clip.turn));
+  const goal=filmFacingGoal(pos,pose,lookAt);
+  let events=FILM_FACING_EVENTS.get(def);
+  if(!events){
+    // An overlapping clip becomes active when the preceding clip ends, which
+    // can be later than its authored start. Path stops also change whether a
+    // character faces a partner or the walking direction.
+    events=[...new Set([...def.path.map(point=>point[0]),...def.actions.flatMap(clip=>[clip.start,clip.end])])].sort((a,b)=>a-b);
+    FILM_FACING_EVENTS.set(def,events);
   }
-  const weight=filmClamp((time-start)/(pose.clip?.turn||.38),0,1);
-  if(!start||weight===1)return goal;
+  let low=0,high=events.length;
+  while(low<high){const mid=(low+high)>>1;if(events[mid]<=time)low=mid+1;else high=mid;}
+  const start=low?events[low-1]:0;
+  const duration=pose.clip?.turn||.38,weight=filmClamp((time-start)/duration,0,1);
+  if(start<=0||weight===1)return goal;
   const before=start-.000001,prior=filmPathSample(def.path,before,def.heading),action=filmActionAt(def,before,prior);
-  const previous=filmFacingGoal(prior,action,filmTargetAt(action.clip?.lookAt,before));
-  return filmAngle(previous,goal,filmEase(weight));
+  // Continue the actual previous blend, not its eventual goal. Short marks
+  // and adjacent pickup cues otherwise caused a one-frame body reversal.
+  const previous=filmFacing(def,before,prior,action,filmTargetAt(action.clip?.lookAt,before));
+  // Lock the turn's winding to the settled heading. Re-selecting the shortest
+  // arc each frame flips direction when a moving goal crosses the opposite
+  // side of the body during the blend.
+  const settle=start+duration,next=filmPathSample(def.path,settle,def.heading),nextPose=filmActionAt(def,settle,next);
+  const reference=filmFacingGoal(next,nextPose,filmTargetAt(nextPose.clip?.lookAt,settle));
+  const delta=Math.atan2(Math.sin(reference-previous),Math.cos(reference-previous))+
+    Math.atan2(Math.sin(goal-reference),Math.cos(goal-reference));
+  return previous+delta*filmEase(weight);
 }
 
 function filmFrameAt(value) {

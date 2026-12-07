@@ -1,0 +1,403 @@
+{
+  "scope": "Timeline data at every sampled frame; Canvas contact sheets and browser validation are separate.",
+  "fps": 60,
+  "episodes": 24,
+  "shots": 135,
+  "frames": 294354,
+  "actorTransforms": 2537217,
+  "results": [
+    {
+      "film": "gate-of-dawn",
+      "title": "ชามใบบิ่น",
+      "duration": 336,
+      "shots": 36,
+      "samples": 20161,
+      "actorSamples": 1350787,
+      "dialogueSamples": 14752,
+      "cast": 67,
+      "sets": [
+        "city"
+      ],
+      "largestFrameStep": 0.10622222222221644
+    },
+    {
+      "film": "gate-of-dawn-2",
+      "title": "เสียงจากโรงย้อม",
+      "duration": 320,
+      "shots": 4,
+      "samples": 19201,
+      "actorSamples": 100746,
+      "dialogueSamples": 5340,
+      "cast": 9,
+      "sets": [
+        "gate-season-market",
+        "gate-season-dyehouse",
+        "gate-season-workshop"
+      ],
+      "largestFrameStep": 0.028959178648865026
+    },
+    {
+      "film": "gate-of-dawn-3",
+      "title": "แผนที่กลับด้าน",
+      "duration": 320,
+      "shots": 4,
+      "samples": 19201,
+      "actorSamples": 91325,
+      "dialogueSamples": 3720,
+      "cast": 8,
+      "sets": [
+        "gate-season-workshop",
+        "gate-season-riverbank",
+        "gate-season-granary"
+      ],
+      "largestFrameStep": 0.024277979508062462
+    },
+    {
+      "film": "gate-of-dawn-4",
+      "title": "ราคาของข้าวหนึ่งถุง",
+      "duration": 314,
+      "shots": 4,
+      "samples": 18841,
+      "actorSamples": 84785,
+      "dialogueSamples": 3840,
+      "cast": 10,
+      "sets": [
+        "gate-season-granary",
+        "gate-season-market",
+        "gate-season-gate",
+        "gate-season-riverbank"
+      ],
+      "largestFrameStep": 0.03347546878805498
+    },
+    {
+      "film": "gate-of-dawn-5",
+      "title": "ระยะของไม้พาย",
+      "duration": 321,
+      "shots": 4,
+      "samples": 19261,
+      "actorSamples": 91564,
+      "dialogueSamples": 3600,
+      "cast": 11,
+      "sets": [
+        "gate-season-riverbank",
+        "gate-season-gate"
+      ],
+      "largestFrameStep": 0.040235260770972836
+    },
+    {
+      "film": "gate-of-dawn-6",
+      "title": "คืนที่น้ำไม่ลง",
+      "duration": 333,
+      "shots": 4,
+      "samples": 19981,
+      "actorSamples": 75903,
+      "dialogueSamples": 4080,
+      "cast": 10,
+      "sets": [
+        "gate-season-dyehouse",
+        "gate-season-granary",
+        "gate-season-market"
+      ],
+      "largestFrameStep": 0.03326873385012741
+    },
+    {
+      "film": "gate-of-dawn-7",
+      "title": "ตราบนดินเปียก",
+      "duration": 321,
+      "shots": 4,
+      "samples": 19261,
+      "actorSamples": 81844,
+      "dialogueSamples": 3900,
+      "cast": 11,
+      "sets": [
+        "gate-season-market",
+        "gate-season-gate",
+        "gate-season-ward",
+        "gate-season-mill"
+      ],
+      "largestFrameStep": 0.025319421118485348
+    },
+    {
+      "film": "gate-of-dawn-8",
+      "title": "ตลาดที่ย้ายได้",
+      "duration": 322,
+      "shots": 4,
+      "samples": 19321,
+      "actorSamples": 96485,
+      "dialogueSamples": 4140,
+      "cast": 13,
+      "sets": [
+        "gate-season-mill"
+      ],
+      "largestFrameStep": 0.025319421118464146
+    },
+    {
+      "film": "gate-of-dawn-9",
+      "title": "บัญชีคนละหน้า",
+      "duration": 318,
+      "shots": 4,
+      "samples": 19081,
+      "actorSamples": 86105,
+      "dialogueSamples": 3960,
+      "cast": 12,
+      "sets": [
+        "gate-season-mill",
+        "gate-season-riverbank",
+        "gate-season-gate"
+      ],
+      "largestFrameStep": 0.040235260770972836
+    },
+    {
+      "film": "gate-of-dawn-10",
+      "title": "เรือเที่ยวเปล่า",
+      "duration": 336,
+      "shots": 4,
+      "samples": 20161,
+      "actorSamples": 99308,
+      "dialogueSamples": 3720,
+      "cast": 10,
+      "sets": [
+        "gate-season-ferry",
+        "gate-season-riverbank"
+      ],
+      "largestFrameStep": 0.040235260770939085
+    },
+    {
+      "film": "gate-of-dawn-11",
+      "title": "ก่อนระฆังเช้า",
+      "duration": 338,
+      "shots": 4,
+      "samples": 20281,
+      "actorSamples": 96545,
+      "dialogueSamples": 3720,
+      "cast": 15,
+      "sets": [
+        "gate-season-mill",
+        "gate-season-gate"
+      ],
+      "largestFrameStep": 0.03545679012342484
+    },
+    {
+      "film": "gate-of-dawn-12",
+      "title": "ที่นั่งข้างชาม",
+      "duration": 328,
+      "shots": 4,
+      "samples": 19681,
+      "actorSamples": 113105,
+      "dialogueSamples": 3720,
+      "cast": 16,
+      "sets": [
+        "gate-season-riverbank",
+        "gate-season-market"
+      ],
+      "largestFrameStep": 0.02008969626976547
+    },
+    {
+      "film": "still-alive-ep01",
+      "title": "งานศพของน้อง",
+      "duration": 97,
+      "shots": 5,
+      "samples": 5821,
+      "actorSamples": 38432,
+      "dialogueSamples": 2904,
+      "cast": 10,
+      "sets": [
+        "drama-funeral",
+        "drama-temple-road",
+        "drama-office"
+      ],
+      "largestFrameStep": 0.05083761871778292
+    },
+    {
+      "film": "still-alive-ep02",
+      "title": "คืนที่น้ำพาลดากลับมา",
+      "duration": 67.75,
+      "shots": 4,
+      "samples": 4066,
+      "actorSamples": 9077,
+      "dialogueSamples": 2391,
+      "cast": 6,
+      "sets": [
+        "drama-river-bank",
+        "drama-emergency",
+        "drama-family-house",
+        "drama-pickup-cabin"
+      ],
+      "largestFrameStep": 0.054961172067433575
+    },
+    {
+      "film": "still-alive-ep03",
+      "title": "สิทธิ์ของลูกคนโต",
+      "duration": 76.75,
+      "shots": 4,
+      "samples": 4606,
+      "actorSamples": 12767,
+      "dialogueSamples": 2757,
+      "cast": 8,
+      "sets": [
+        "drama-inheritance-office",
+        "drama-office-hall",
+        "drama-bangkok-cafe",
+        "drama-lodging"
+      ],
+      "largestFrameStep": 0.023788365236672385
+    },
+    {
+      "film": "still-alive-ep04",
+      "title": "คนที่เห็นผู้รอดชีวิต",
+      "duration": 61,
+      "shots": 3,
+      "samples": 3661,
+      "actorSamples": 7322,
+      "dialogueSamples": 2184,
+      "cast": 5,
+      "sets": [
+        "drama-riverside-workshop",
+        "drama-records-hall",
+        "drama-inheritance-office"
+      ],
+      "largestFrameStep": 0.020717248227476226
+    },
+    {
+      "film": "still-alive-ep05",
+      "title": "คนที่ธีรเลือก",
+      "duration": 86.75,
+      "shots": 5,
+      "samples": 5206,
+      "actorSamples": 14417,
+      "dialogueSamples": 3045,
+      "cast": 7,
+      "sets": [
+        "drama-dressing-room",
+        "drama-office-parking",
+        "drama-perfume-hall",
+        "drama-lodging"
+      ],
+      "largestFrameStep": 0.04281623042393964
+    },
+    {
+      "film": "still-alive-ep06",
+      "title": "แม่จำได้ทีละนิด",
+      "duration": 73.5,
+      "shots": 4,
+      "samples": 4411,
+      "actorSamples": 9122,
+      "dialogueSamples": 2562,
+      "cast": 5,
+      "sets": [
+        "drama-greenhouse",
+        "drama-perfume-archive",
+        "drama-private-hall"
+      ],
+      "largestFrameStep": 0.03582037458887427
+    },
+    {
+      "film": "still-alive-ep07",
+      "title": "ประชุมก่อนกำหนด",
+      "duration": 77.5,
+      "shots": 4,
+      "samples": 4651,
+      "actorSamples": 10697,
+      "dialogueSamples": 2562,
+      "cast": 6,
+      "sets": [
+        "drama-inheritance-office",
+        "drama-office-hall",
+        "drama-perfume-archive",
+        "drama-company-stairs"
+      ],
+      "largestFrameStep": 0.024679106493820213
+    },
+    {
+      "film": "still-alive-ep08",
+      "title": "คลิปที่ตัดไม่หมด",
+      "duration": 93,
+      "shots": 5,
+      "samples": 5581,
+      "actorSamples": 11162,
+      "dialogueSamples": 3000,
+      "cast": 7,
+      "sets": [
+        "drama-bangkok-cafe",
+        "drama-funeral",
+        "drama-flower-shop",
+        "drama-perfume-archive",
+        "drama-office",
+        "drama-family-house"
+      ],
+      "largestFrameStep": 0.044476853746369775
+    },
+    {
+      "film": "still-alive-ep09",
+      "title": "เธอมีสิทธิ์รอความจริง",
+      "duration": 84.25,
+      "shots": 5,
+      "samples": 5056,
+      "actorSamples": 12527,
+      "dialogueSamples": 2715,
+      "cast": 7,
+      "sets": [
+        "drama-inheritance-office",
+        "drama-perfume-archive",
+        "drama-lift-hall",
+        "drama-office-parking",
+        "drama-greenhouse"
+      ],
+      "largestFrameStep": 0.036892989401622396
+    },
+    {
+      "film": "still-alive-ep10",
+      "title": "รักกันหรือใช้กัน",
+      "duration": 68.25,
+      "shots": 4,
+      "samples": 4096,
+      "actorSamples": 8192,
+      "dialogueSamples": 2427,
+      "cast": 4,
+      "sets": [
+        "drama-dressing-room",
+        "drama-rear-garden",
+        "drama-perfume-archive",
+        "drama-office-hall"
+      ],
+      "largestFrameStep": 0.01876943361648759
+    },
+    {
+      "film": "still-alive-ep11",
+      "title": "ใช้ชื่อของตัวเอง",
+      "duration": 88.5,
+      "shots": 5,
+      "samples": 5311,
+      "actorSamples": 13428,
+      "dialogueSamples": 2970,
+      "cast": 10,
+      "sets": [
+        "drama-inheritance-office",
+        "drama-office-hall",
+        "drama-family-house",
+        "drama-staff-lounge"
+      ],
+      "largestFrameStep": 0.030633938255571085
+    },
+    {
+      "film": "still-alive-ep12",
+      "title": "ฉันยังไม่ตาย",
+      "duration": 124.25,
+      "shots": 7,
+      "samples": 7456,
+      "actorSamples": 21572,
+      "dialogueSamples": 4131,
+      "cast": 13,
+      "sets": [
+        "drama-inheritance-office",
+        "drama-office-hall",
+        "drama-perfume-archive",
+        "drama-morning-bank",
+        "drama-staff-lounge",
+        "drama-temple-empty"
+      ],
+      "largestFrameStep": 0.03602855554362683
+    }
+  ],
+  "issues": []
+}

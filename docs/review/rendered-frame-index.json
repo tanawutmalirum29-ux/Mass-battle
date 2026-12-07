@@ -1,0 +1,1358 @@
+{
+  "scope": "Actual software Canvas renderer; one sampled frame per cut, with corrected phone and name-tag shots. This is separate from 60 fps timeline data checks.",
+  "episodes": 24,
+  "cuts": 135,
+  "rendered": 135,
+  "frames": [
+    {
+      "film": "gate-of-dawn",
+      "shot": 1,
+      "time": 2.6,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 2,
+      "time": 9.16,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 3,
+      "time": 18.2,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 4,
+      "time": 29.240000000000002,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 5,
+      "time": 37.6,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 6,
+      "time": 43.12,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 7,
+      "time": 47.69,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 8,
+      "time": 51.72,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 9,
+      "time": 57.64,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 10,
+      "time": 63.6,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 11,
+      "time": 68.08,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 12,
+      "time": 73.64,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 13,
+      "time": 80.12,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 14,
+      "time": 86.12,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 15,
+      "time": 92.64,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 16,
+      "time": 102.76,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 17,
+      "time": 114.72,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 18,
+      "time": 126.76,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 19,
+      "time": 139.76,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 20,
+      "time": 153.28,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 21,
+      "time": 167.28,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 22,
+      "time": 180.76,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 23,
+      "time": 194.8,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 24,
+      "time": 208.24,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 25,
+      "time": 221.28,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 26,
+      "time": 233.2,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 27,
+      "time": 245.28,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 28,
+      "time": 257.2,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 29,
+      "time": 267.2,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 30,
+      "time": 276.68,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 31,
+      "time": 285.68,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 32,
+      "time": 295.2,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 33,
+      "time": 306.24,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 34,
+      "time": 315.12,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 35,
+      "time": 320.08,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn",
+      "shot": 36,
+      "time": 329.28,
+      "rendered": true,
+      "set": "city",
+      "actors": 67,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-10",
+      "shot": 1,
+      "time": 48.88,
+      "rendered": true,
+      "set": "gate-season-ferry",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-10",
+      "shot": 2,
+      "time": 135.6,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-10",
+      "shot": 3,
+      "time": 216.12,
+      "rendered": true,
+      "set": "gate-season-ferry",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-10",
+      "shot": 4,
+      "time": 297.12,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 8,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-11",
+      "shot": 1,
+      "time": 42.120000000000005,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-11",
+      "shot": 2,
+      "time": 122.6,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-11",
+      "shot": 3,
+      "time": 203.12,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-11",
+      "shot": 4,
+      "time": 291.92,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-12",
+      "shot": 1,
+      "time": 42.120000000000005,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-12",
+      "shot": 2,
+      "time": 123.64,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-12",
+      "shot": 3,
+      "time": 205.64,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-12",
+      "shot": 4,
+      "time": 288.16,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-2",
+      "shot": 1,
+      "time": 41.08,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-2",
+      "shot": 2,
+      "time": 121.64,
+      "rendered": true,
+      "set": "gate-season-dyehouse",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-2",
+      "shot": 3,
+      "time": 202.6,
+      "rendered": true,
+      "set": "gate-season-dyehouse",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-2",
+      "shot": 4,
+      "time": 282.08,
+      "rendered": true,
+      "set": "gate-season-workshop",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-3",
+      "shot": 1,
+      "time": 40.56,
+      "rendered": true,
+      "set": "gate-season-workshop",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-3",
+      "shot": 2,
+      "time": 120.64,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-3",
+      "shot": 3,
+      "time": 201.07999999999998,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-3",
+      "shot": 4,
+      "time": 281.12,
+      "rendered": true,
+      "set": "gate-season-granary",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-4",
+      "shot": 1,
+      "time": 39.52,
+      "rendered": true,
+      "set": "gate-season-granary",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-4",
+      "shot": 2,
+      "time": 116.03999999999999,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-4",
+      "shot": 3,
+      "time": 195.12,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-4",
+      "shot": 4,
+      "time": 275.6,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-5",
+      "shot": 1,
+      "time": 41.6,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-5",
+      "shot": 2,
+      "time": 122.12,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-5",
+      "shot": 3,
+      "time": 202.07999999999998,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-5",
+      "shot": 4,
+      "time": 282.12,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-6",
+      "shot": 1,
+      "time": 41.6,
+      "rendered": true,
+      "set": "gate-season-dyehouse",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-6",
+      "shot": 2,
+      "time": 121.6,
+      "rendered": true,
+      "set": "gate-season-granary",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-6",
+      "shot": 3,
+      "time": 208.36,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-6",
+      "shot": 4,
+      "time": 294.6,
+      "rendered": true,
+      "set": "gate-season-granary",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-7",
+      "shot": 1,
+      "time": 41.08,
+      "rendered": true,
+      "set": "gate-season-market",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-7",
+      "shot": 2,
+      "time": 120.6,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-7",
+      "shot": 3,
+      "time": 201.12,
+      "rendered": true,
+      "set": "gate-season-ward",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-7",
+      "shot": 4,
+      "time": 282.12,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-8",
+      "shot": 1,
+      "time": 41.6,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-8",
+      "shot": 2,
+      "time": 121.6,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-8",
+      "shot": 3,
+      "time": 202.64,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-8",
+      "shot": 4,
+      "time": 283.6,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-9",
+      "shot": 1,
+      "time": 39.52,
+      "rendered": true,
+      "set": "gate-season-mill",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-9",
+      "shot": 2,
+      "time": 118.12,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 6,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-9",
+      "shot": 3,
+      "time": 198.6,
+      "rendered": true,
+      "set": "gate-season-gate",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "gate-of-dawn-9",
+      "shot": 4,
+      "time": 279.12,
+      "rendered": true,
+      "set": "gate-season-riverbank",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep01",
+      "shot": 1,
+      "time": 16.38,
+      "rendered": true,
+      "set": "drama-funeral",
+      "actors": 9,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep01",
+      "shot": 2,
+      "time": 38.91,
+      "rendered": true,
+      "set": "drama-funeral",
+      "actors": 9,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep01",
+      "shot": 3,
+      "time": 53.81,
+      "rendered": true,
+      "set": "drama-funeral",
+      "actors": 9,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep01",
+      "shot": 4,
+      "time": 70.48,
+      "rendered": true,
+      "set": "drama-temple-road",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep01",
+      "shot": 5,
+      "time": 88.36,
+      "rendered": true,
+      "set": "drama-office",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep02",
+      "shot": 1,
+      "time": 7.41,
+      "rendered": true,
+      "set": "drama-river-bank",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep02",
+      "shot": 2,
+      "time": 23.740000000000002,
+      "rendered": true,
+      "set": "drama-emergency",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep02",
+      "shot": 3,
+      "time": 40.69,
+      "rendered": true,
+      "set": "drama-family-house",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep02",
+      "shot": 4,
+      "time": 58.39,
+      "rendered": true,
+      "set": "drama-pickup-cabin",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep03",
+      "shot": 1,
+      "time": 11.05,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep03",
+      "shot": 2,
+      "time": 30.61,
+      "rendered": true,
+      "set": "drama-office-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep03",
+      "shot": 3,
+      "time": 49.13,
+      "rendered": true,
+      "set": "drama-bangkok-cafe",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep03",
+      "shot": 4,
+      "time": 67.87,
+      "rendered": true,
+      "set": "drama-lodging",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep04",
+      "shot": 1,
+      "time": 9.88,
+      "rendered": true,
+      "set": "drama-riverside-workshop",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep04",
+      "shot": 2,
+      "time": 29.66,
+      "rendered": true,
+      "set": "drama-records-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep04",
+      "shot": 3,
+      "time": 50.68,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep05",
+      "shot": 1,
+      "time": 10.27,
+      "rendered": true,
+      "set": "drama-dressing-room",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep05",
+      "shot": 2,
+      "time": 27.68,
+      "rendered": true,
+      "set": "drama-office-parking",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep05",
+      "shot": 3,
+      "time": 45.92,
+      "rendered": true,
+      "set": "drama-perfume-hall",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep05",
+      "shot": 4,
+      "time": 64.58,
+      "rendered": true,
+      "set": "drama-lodging",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep05",
+      "shot": 5,
+      "time": 79.91,
+      "rendered": true,
+      "set": "drama-dressing-room",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep06",
+      "shot": 1,
+      "time": 11.440000000000001,
+      "rendered": true,
+      "set": "drama-greenhouse",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep06",
+      "shot": 2,
+      "time": 31.36,
+      "rendered": true,
+      "set": "drama-greenhouse",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep06",
+      "shot": 3,
+      "time": 50.92,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep06",
+      "shot": 4,
+      "time": 67.5,
+      "rendered": true,
+      "set": "drama-private-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep07",
+      "shot": 1,
+      "time": 12.09,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep07",
+      "shot": 2,
+      "time": 33.26,
+      "rendered": true,
+      "set": "drama-office-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep07",
+      "shot": 3,
+      "time": 52.769999999999996,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep07",
+      "shot": 4,
+      "time": 70.18,
+      "rendered": true,
+      "set": "drama-company-stairs",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep08",
+      "shot": 1,
+      "time": 9.1,
+      "rendered": true,
+      "set": "drama-funeral",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep08",
+      "shot": 2,
+      "time": 29.72,
+      "rendered": true,
+      "set": "drama-flower-shop",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep08",
+      "shot": 3,
+      "time": 50.36,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep08",
+      "shot": 4,
+      "time": 67.71000000000001,
+      "rendered": true,
+      "set": "drama-office",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep08",
+      "shot": 5,
+      "time": 84.72,
+      "rendered": true,
+      "set": "drama-family-house",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep09",
+      "shot": 1,
+      "time": 10.14,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep09",
+      "shot": 2,
+      "time": 30.29,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep09",
+      "shot": 3,
+      "time": 47.01,
+      "rendered": true,
+      "set": "drama-lift-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep09",
+      "shot": 4,
+      "time": 61.18,
+      "rendered": true,
+      "set": "drama-office-parking",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep09",
+      "shot": 5,
+      "time": 76.69,
+      "rendered": true,
+      "set": "drama-greenhouse",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep10",
+      "shot": 1,
+      "time": 8.84,
+      "rendered": true,
+      "set": "drama-dressing-room",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep10",
+      "shot": 2,
+      "time": 25.71,
+      "rendered": true,
+      "set": "drama-rear-garden",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep10",
+      "shot": 3,
+      "time": 44.93,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep10",
+      "shot": 4,
+      "time": 62.01,
+      "rendered": true,
+      "set": "drama-office-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep11",
+      "shot": 1,
+      "time": 11.700000000000001,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep11",
+      "shot": 2,
+      "time": 31.6,
+      "rendered": true,
+      "set": "drama-office-hall",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep11",
+      "shot": 3,
+      "time": 50.14,
+      "rendered": true,
+      "set": "drama-family-house",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep11",
+      "shot": 4,
+      "time": 68.73,
+      "rendered": true,
+      "set": "drama-staff-lounge",
+      "actors": 4,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep11",
+      "shot": 5,
+      "time": 83.1,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 1,
+      "time": 12.870000000000001,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 2,
+      "time": 35.15,
+      "rendered": true,
+      "set": "drama-inheritance-office",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 3,
+      "time": 52.68,
+      "rendered": true,
+      "set": "drama-office-hall",
+      "actors": 3,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 4,
+      "time": 69.36,
+      "rendered": true,
+      "set": "drama-perfume-archive",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 5,
+      "time": 86.45,
+      "rendered": true,
+      "set": "drama-morning-bank",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 6,
+      "time": 103.09,
+      "rendered": true,
+      "set": "drama-staff-lounge",
+      "actors": 5,
+      "width": 480,
+      "height": 270
+    },
+    {
+      "film": "still-alive-ep12",
+      "shot": 7,
+      "time": 118.01,
+      "rendered": true,
+      "set": "drama-temple-empty",
+      "actors": 2,
+      "width": 480,
+      "height": 270
+    }
+  ]
+}

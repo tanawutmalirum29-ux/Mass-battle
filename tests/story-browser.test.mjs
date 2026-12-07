@@ -504,18 +504,24 @@ test('the shelf never paints over the bowl during either tapping shot in Canvas'
 
 test('the Canvas axle insert shows silt water between the wheel and raised mud banks',{timeout:35000},async t=>{
   const page=await open(t,{noGL:true,viewport:{width:360,height:640}});
-  const result=await page.evaluate(()=>{
-    seekStoryFilm(28.24);
+  const report=await page.evaluate(()=>{
     const out=document.createElement('canvas');out.width=360;out.height=640;
     const g=out.getContext('2d');
-    drawStorySoftware(g,storyPlayer.frame,360,640);
     const sample=(x,y)=>Array.from(g.getImageData(x,y,1,1).data);
-    return {shot:storyPlayer.frame.shot.number,water:[sample(48,407),sample(87,375),sample(131,378)],bank:sample(110,356)};
+    // Cover the insert rather than only its midpoint, then seek back.
+    return [27.6,27.9,28.24,28.55,28.8,28.24].map(time=>{
+      seekStoryFilm(time);
+      drawStorySoftware(g,storyPlayer.frame,360,640);
+      return {time,shot:storyPlayer.frame.shot.number,water:[sample(48,407),sample(87,375),sample(131,378)],bank:sample(110,356)};
+    });
   });
-  assert.equal(result.shot,4);
-  for(const [r,g,b] of result.water)
-    assert.ok(g>r+8&&b>r+6,'the continuous wet surface must not show an overdrawn mud wedge');
-  assert.ok(result.bank[0]>result.bank[2]+30,'the nearby raised bank remains warm mud');
+  for(const result of report){
+    assert.equal(result.shot,4);
+    for(const [r,g,b] of result.water)
+      assert.ok(g>r+8&&b>r+6,`the continuous wet surface must not show an overdrawn mud wedge or lose its cool tint at ${result.time}s: rgb(${r},${g},${b})`);
+    assert.ok(result.bank[0]>result.bank[2]+30,`the nearby raised bank remains warm mud at ${result.time}s`);
+  }
+  assert.deepEqual(report[2],report[5],'seeking back to the same frame preserves the wet surface and bank');
 });
 
 test('mode changes keep the army, playback times, draft counts and recording surface', {timeout:35000}, async t=>{
@@ -586,13 +592,13 @@ test('Thai titles center on the canvas and caption lines fit inside their own pa
   assert.ok(reports.every(r=>r.centered&&r.marketClear&&r.inside&&r.aligned));
 });
 
-test('offline mobile build plays the market in both renderers and records later episodes as text on black', {timeout:70000}, async t=>{
-  // Package exactly this checkout, including when only the browser suite runs.
+// The full season now paints real meshes on every seek. Give each renderer
+// its own failure report and bounded budget instead of sharing one deadline.
+for(const noGL of [false,true])test('offline mobile build plays every episode with physical scenes · '+(noGL?'Canvas':'WebGL'), {timeout:180000}, async t=>{
   const {execFileSync}=await import('node:child_process');
   execFileSync(process.execPath,[join(root,'scripts/build.mjs')]);
   const {version}=JSON.parse(await readFile(join(root,'simverse.game.json'),'utf8'));
   const html=await readFile(join(root,'dist','Mass-Battle-SimVerse-v'+version+'.html'));
-  for(const noGL of [false,true]){
     const context=await browser.newContext({viewport:{width:390,height:844},offline:true});
     t.after(()=>context.close());
     const page=await context.newPage(),errors=[],requests=[];
@@ -602,67 +608,47 @@ test('offline mobile build plays the market in both renderers and records later 
       const get=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};
     });
-    // Only the initial document is supplied from disk. All network access is offline.
     const documentURL=base+'/offline.html';
     await page.route(documentURL,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:html}));
     await page.goto(documentURL);await chooseFilm(page);await page.evaluate(()=>document.fonts.ready);
     const result=await page.evaluate(()=>{
-      setResolution('1080x1920');seekStoryFilm(6.1);
+      setResolution('720x1280');seekStoryFilm(6.1);
       const mode=storyPlayer.fallback,pixel=ctx.getImageData(canvas.width*.5,canvas.height*.45,1,1).data;
       seekStoryFilm(309);
       const gesture=storyPlayer.frame.actors.find(a=>a.id==='child').action;
-      const episodeCount=$('filmChoices').children.length;
-      $('storyLibrary').click();$('filmChoices').querySelector('[data-film="gate-of-dawn-2"]').click();
-      const art=storyPlayer.stage.render,boardIDs=[],dramaIDs=[],illustratedIDs=[],outOfFrame=[];
-      let paints=0,copied='',expected='';
-      // The hybrid episode may draw its illustrated opener on selection;
-      // none of the textual cards themselves should invoke the 3D stage.
-      storyPlayer.stage.render=function(...args){if(args[0]?.board)paints++;return art.apply(this,args);};
-      try{
-        // Traverse storyboard entries across both series without assuming library order.
-        for(const entry of filmLibrary.filter(({story})=>story.storyboard)){
-          selectWorkspace(entry.story.id);
-          const control=buildStorySceneControls().find(c=>c.id==='chapter');
-          if(control.max!==entry.shots.length||$('storySeek').max!==String(entry.story.duration))throw Error('wrong episode controls');
-          control.apply(entry.shots.length);seekStoryFilm(entry.story.duration-.1);
-          const frame=storyPlayer.frame;
-          if(frame.shot.remaining>.11||!$('storyTab1').hidden)throw Error('wrong ending');
-          if(entry.story.illustratedShots===entry.shots.length){
-            if(frame.board||!frame.setId||!frame.camera)throw Error('fully illustrated final shot must render in 3D');
-            if($('filmLength').textContent.includes('บทฉากดำ'))throw Error('fully illustrated runtime wrongly labels the episode as a storyboard');
-            illustratedIDs.push(entry.story.id);continue;
-          }
-          if(!frame.board?.description)throw Error('wrong end card');
-          const corner=ctx.getImageData(5,5,1,1).data;if(corner[0]+corner[1]+corner[2]!==0)throw Error('expected black');
-          (entry.story.series===STORY_FILM.series?boardIDs:dramaIDs).push(entry.story.id);
-        }
-        selectWorkspace('gate-of-dawn-2');seekStoryFilm(5);
-        storyPlayer.captions=false;
-        expected=storyPlayer.frame.board.description.replace(/\s/g,'');
-        const fill=ctx.fillText;
-        try{
-          ctx.fillText=function(line,x,y,maxWidth){
-            copied+=line.replace(/\s/g,'');
-            if(x<0||x>canvas.width||y<0||y>=canvas.height||maxWidth>canvas.width)outOfFrame.push(line);
-            return fill.call(this,line,x,y,maxWidth);
-          };
-          for(const resolution of ['1280x720','1080x1920','1080x1080']){setResolution(resolution);renderStoryFilm();}
-        }finally{ctx.fillText=fill;}
-      }finally{storyPlayer.stage.render=art;}
+      const episodeCount=$('filmChoices').children.length,illustratedIDs=[];
+      // Every later episode now renders authored sets; cast inspection is
+      // available while unsupported direction editing stays hidden.
+      setResolution('1280x720');
+      for(const entry of filmLibrary.filter(({story})=>story.storyboard)){
+        selectWorkspace(entry.story.id);
+        const control=buildStorySceneControls().find(c=>c.id==='chapter');
+        if(control.max!==entry.shots.length||$('storySeek').max!==String(entry.story.duration))throw Error('wrong episode controls');
+        control.apply(entry.shots.length);
+        if(storyPlayer.film.shotIndex!==entry.shots.length-1)throw Error('final chapter control did not seek');
+        seekStoryFilm(entry.story.duration-.1);
+        const frame=storyPlayer.frame;
+        if(frame.shot.remaining>.11||$('storyTab1').hidden||!$('storyTab2').hidden)throw Error('wrong final-shot controls');
+        if(frame.board||!frame.setId||!frame.camera||!frame.actors.length)throw Error('illustrated final shot is missing');
+        if($('filmLength').textContent.includes('บทฉากดำ'))throw Error('incorrect storyboard label');
+        illustratedIDs.push(entry.story.id);
+      }
+      selectWorkspace('gate-of-dawn-2');seekStoryFilm(5);storyPlayer.captions=false;
+      const formats=[];
+      for(const resolution of ['1280x720','720x1280','1080x1080']){
+        setResolution(resolution);renderStoryFilm();
+        const frame=storyPlayer.frame,p=ctx.getImageData(canvas.width*.5,canvas.height*.45,1,1).data;
+        formats.push({resolution,rendered:!frame.board&&!!frame.camera&&p[0]+p[1]+p[2]>20});
+      }
       selectWorkspace('gate-of-dawn');
-      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,boardIDs,dramaIDs,illustratedIDs,paints,
-        captured:copied.includes(expected),outOfFrame,resumed:storyPlayer.film.time};
+      return {mode,painted:pixel[0]+pixel[1]+pixel[2]>20,gesture,episodeCount,illustratedIDs,formats,resumed:storyPlayer.film.time};
     });
     assert.equal(result.mode,noGL);assert.equal(result.painted,true);assert.equal(result.gesture,'tap');
     assert.equal(result.episodeCount,12);
-    assert.deepEqual(result.boardIDs,Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)));
-    assert.deepEqual(result.illustratedIDs,['still-alive-ep01','still-alive-ep02','still-alive-ep03','still-alive-ep04','still-alive-ep05','still-alive-ep06','still-alive-ep07','still-alive-ep08','still-alive-ep09','still-alive-ep10','still-alive-ep11','still-alive-ep12']);
-    assert.deepEqual(result.dramaIDs,[]);
-    assert.equal(result.paints,0,'no 3D stage is invoked for the text-only episodes');
-    assert.equal(result.captured,true,'scene descriptions stay on the export canvas when dialogue is off');
-    assert.deepEqual(result.outOfFrame,[]);assert.equal(result.resumed,309);
+    assert.deepEqual(result.illustratedIDs,[...Array.from({length:11},(_,i)=>'gate-of-dawn-'+(i+2)),...Array.from({length:12},(_,i)=>'still-alive-ep'+String(i+1).padStart(2,'0'))]);
+    assert.ok(result.formats.every(format=>format.rendered),'landscape, portrait and square retain an actual scene when subtitles are hidden');
+    assert.equal(result.resumed,309);
     assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-  }
 });
 
 
@@ -842,8 +828,7 @@ test('direct shot number and next-take range stay independent without opening an
   assert.deepEqual(await page.evaluate(()=>({shot:storyPlayer.film.shotIndex,active:storyVideo.active})),{shot:1,active:true});
 });
 
-test('Still Alive opens a real memorial scene in both renderers before returning to its storyboard', {timeout:35000},async t=>{
-  for(const noGL of [false,true]){
+for(const noGL of [false,true])test('Still Alive keeps physical scenes throughout its twelve episodes · '+(noGL?'Canvas':'WebGL'), {timeout:noGL?180000:60000},async t=>{
     const page=await open(t,{sdk:true,noGL,viewport:{width:390,height:844}});
     const report=await page.evaluate(()=>{
       selectWorkspace('still-alive-ep01');setResolution('720x1280');seekStoryFilm(2.5);
@@ -930,7 +915,6 @@ test('Still Alive opens a real memorial scene in both renderers before returning
     assert.deepEqual(report.tail,{board:false,shot:4});
     assert.deepEqual(report.estate,{stage:'drama-inheritance-office',board:false,talker:'ผู้จัดการมรดก',next:'drama-office-hall',afterHall:'drama-bangkok-cafe',lodging:'drama-lodging'});assert.ok(report.city>10);
     await page.close();
-  }
 });
 
 test('five-second cinema controls preserve play or pause, clamp at the edges and lock during capture',{timeout:30000},async t=>{

@@ -404,3 +404,83 @@ body.choosing-mode #game { width:100%; height:100%; object-fit:cover; }
 .story-video-row label{flex:1;min-width:0;overflow-wrap:anywhere}
 .story-video-view{flex:none;padding:3px 8px;min-height:34px}
 @media(max-height:520px){.story-shot-jump input,.story-video-inline input{min-height:26px;padding-block:2px}.story-shot-jump{font-size:10px}.story-video-inline span{display:none}.story-shot-details{max-height:22px}}
+
+/* One readable cinema shell, with every review tool outside the filmed image. */
+:root{--cinema-accent:#e9c98e;--cinema-soft:#d2e5e3;--cinema-line:#d6c39b30}
+#launcher{background:linear-gradient(100deg,#09171df5 4%,#10252be8 42%,#1831399c 76%,#12242c8c)}
+.menu-content{width:min(100%,680px);padding-top:max(32px,env(safe-area-inset-top));padding-bottom:max(32px,env(safe-area-inset-bottom))}
+.menu-eyebrow{margin:0 0 14px;color:#cdb68b;font-size:11px;font-weight:650;letter-spacing:.12em;line-height:1.8}
+#menuTitle{line-height:1.27;margin-bottom:18px;text-wrap:balance}
+.menu-description{max-width:52ch;margin:0 0 28px;color:#c3d4d4;font-size:15px;line-height:1.9;text-wrap:pretty}
+.menu-choices button{border-radius:15px;border-color:#bfa77d4f;background:linear-gradient(130deg,#1b343bea,#10252aee);box-shadow:0 8px 28px #0002;overflow:hidden}
+.menu-choices button:focus-visible{outline-offset:4px}
+.menu-choices button:hover{background:linear-gradient(130deg,#2c4649,#18353d);border-color:#d5b984}
+.menu-choices strong{line-height:1.65}
+.menu-card-description{margin:7px 0 0;color:#afc5c7;font-weight:400;font-size:12px;line-height:1.8;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.menu-back{min-height:44px;padding:8px 0;font-size:14px}
+.series-library .menu-content,.episode-library .menu-content{width:min(100%,1160px);padding:clamp(22px,4vw,60px);margin:auto}
+.series-library #menuTitle{font-size:clamp(34px,5vw,60px)}
+#seriesChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.series-card{min-height:220px!important;align-content:end;padding-top:68px!important}
+.series-card::before{content:'';position:absolute;top:22px;left:22px;width:38px;height:30px;border:1px solid #e5c99388;border-radius:8px;box-shadow:9px -6px 0 -2px #15313c,9px -6px 0 -1px #d8bd8d55}
+.series-card[data-series=series-still-alive]{background:linear-gradient(135deg,#3b2d3cee,#201e2cee)}
+#filmChoices{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#filmChoices button{padding:17px 32px 20px 18px;min-height:148px;align-content:start}
+#filmChoices strong{font-size:17px;font-weight:650;line-height:1.65}
+#filmChoices button>span{font-size:11px;line-height:1.8}
+#filmChoices button:first-child{border-color:#ad99735e}
+#filmChoices .menu-resume{margin-top:8px;color:#efd497;font-weight:650}
+.menu-progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:#6a8b8a3b}
+.menu-progress::after{content:'';display:block;width:var(--watched,0%);height:100%;background:#dfbf7f}
+#storyTop{background:linear-gradient(110deg,#14292f,#111f2a);padding-top:max(10px,env(safe-area-inset-top));border-color:var(--cinema-line)}
+#storyClean{min-height:44px;border-radius:24px;padding-inline:18px}
+#storyNextEpisode{min-height:44px;white-space:nowrap}
+#storyPanel{background:linear-gradient(135deg,#152930,#14212a)}
+.story-tabs button{min-height:44px;border-radius:11px}
+.story-tabs button.active{background:#e4c58b;color:#172c32;border-color:transparent}
+.story-chapter{border-radius:12px;min-height:70px;background:#0c2028b8}
+.story-chapter.active{border-color:#dfc18a;background:linear-gradient(120deg,#31433f,#203941)}
+.chapter-copy strong{font-size:13px;line-height:1.7}
+.story-synopsis p,.story-help{font-size:13px;line-height:1.85}
+.story-cast-card{border-radius:14px}
+.story-portrait{height:160px}
+.cast-description strong{font-size:14px}.cast-description small{font-size:11px;line-height:1.8}
+.story-frame-review{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px;color:#9db7bc;font-size:10px}
+.story-frame-review>span{margin-right:auto}
+.story-frame-review button{min-height:32px;padding:4px 10px;font-size:11px;background:#182f39}
+.story-frame-review output{min-width:76px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:#e4d2ae}
+.story-volume{grid-template-columns:1fr auto}.story-volume input{grid-column:1/-1;min-height:36px;padding:0;accent-color:#e9c98e}
+.story-volume output{color:#e9c98e}
+#storyControls{background:linear-gradient(0deg,#101f29,#142831)}
+#storyShotLabel{line-height:1.7}
+#storyVoiceState{padding:10px 12px;border:1px solid var(--cinema-line);border-radius:10px;background:#102029}
+#storyVoiceImport{display:block;width:100%;margin:8px 0 12px;min-height:44px;font-size:12px}
+#storyVoiceImport::file-selector-button{border:0;border-radius:6px;background:#dec18b;color:#162b32;padding:7px 10px;margin-right:10px;font:inherit}
+#storyVideoDialog{border-radius:18px;border-color:#b69f7466;box-shadow:0 22px 90px #0007}
+.story-video-head button{min-width:44px;min-height:44px}
+.story-video-item{border-radius:9px;min-height:44px;line-height:1.7}
+@media(max-width:850px){#filmChoices{grid-template-columns:repeat(2,minmax(0,1fr))}.series-card{min-height:205px!important}.story-portrait{height:145px}}
+@media(max-width:540px){
+  #launcher{align-items:center;background:linear-gradient(0deg,#0b1922f5 8%,#10242bec 60%,#12282aa8)}
+  .menu-content,.series-library .menu-content,.episode-library .menu-content{padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+  .menu-eyebrow{font-size:10px;margin-bottom:10px}.menu-description{font-size:13px;line-height:1.85;margin-bottom:22px}
+  #seriesChoices,#filmChoices{grid-template-columns:1fr;gap:12px}
+  .series-card{min-height:170px!important}#filmChoices button{min-height:134px}
+  #storyTop{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));gap:8px}
+  .story-brand>span{font-size:16px}.story-brand{min-width:64px}
+  #storyClean{padding:7px 11px}#storyNextEpisode{font-size:10px;padding:6px}
+  .story-frame-review{gap:6px}.story-frame-review>span{font-size:9px}.story-frame-review button{min-height:36px;padding-inline:8px}
+  .story-frame-review output{min-width:66px;font-size:11px}.story-portrait{height:140px}
+  .story-chapter{min-height:65px}.chapter-copy strong{font-size:12px}
+  #storyPanel{max-height:min(43%,calc(100dvh - 370px))}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .story-frame-review{padding-top:3px;gap:5px}.story-frame-review>span{display:none}.story-frame-review button{min-height:28px;padding:2px 7px}
+  #storyClean,#storyNextEpisode{min-height:32px}.story-tabs button{min-height:34px}.menu-content{padding-block:24px}
+}
+@media(max-height:380px) and (orientation:landscape){
+  .story-video-inline{display:none}
+  .story-export-actions{gap:3px}
+  #storyShotMonitor .story-frame-review{padding-top:2px}
+}
+@media(prefers-reduced-motion:reduce){.menu-choices button,.story-chapter{transition:none}}

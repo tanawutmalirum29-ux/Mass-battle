@@ -9,7 +9,7 @@ for(const file of ['story-gait','story-props','story-film','story-season','story
 const {STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS}=
   vm.runInContext('({STORY_FILM,CinematicStory,PLANNED_EPISODES,plannedEpisodeFrame,planEpisode,FILM_SHOTS})',context);
 
-test('every episode has an unbroken screenplay of at least five minutes; only the premiere is illustrated',()=>{
+test('all twelve Gate episodes have an unbroken screenplay and illustrated locations',()=>{
   const season=[STORY_FILM,...PLANNED_EPISODES];
   assert.equal(season.length,12);
   assert.equal(new Set(season.map(e=>e.id)).size,12);
@@ -33,11 +33,12 @@ test('every episode has an unbroken screenplay of at least five minutes; only th
         assert.ok(beat.end>at);
         const frame=film.seek(at);
         assert.equal(frame.shotIndex,index);
-        assert.equal(frame.board.location,scene.location);
-        assert.equal(frame.board.description,beat.description);
+        assert.equal(frame.season.description,beat.description);
+        assert.equal(frame.setId,'gate-season-'+scene.staging.set);
         assert.ok(beat.description.length>16);
         assert.ok(!descriptions.has(beat.description),'no repeated filler card');descriptions.add(beat.description);
-        assert.equal(frame.actors.length,0);assert.equal(frame.camera,undefined);
+        assert.ok(frame.actors.length>0);assert.ok(frame.camera.eye.every(Number.isFinite));
+        assert.equal(frame.board,undefined);
         if(beat.subtitle){
           dialogues++;
           const line=beat.subtitle;
@@ -51,7 +52,7 @@ test('every episode has an unbroken screenplay of at least five minutes; only th
       }
       assert.equal(at,scene.end);
     }
-    assert.ok(dialogues>0,'each planning reel has exchanges as well as staging');
+    assert.ok(dialogues>0,'each illustrated episode has exchanges as well as staging');
     assert.equal(film.seek(299.99).finished,false);
     assert.equal(film.seek(Infinity).time,0);
     film.seek(at-.5);film.step(5);assert.equal(film.time,at);assert.equal(film.finished,true);
@@ -328,7 +329,7 @@ test('Somjai clears the bed, draws the privacy curtain and stays distinct from L
   }
 });
 
-test('the family confrontation poses one question and two evasions without moving adjacent audio cues',()=>{
+test('the family confrontation keeps the unverified death in its question and moves adjacent audio cues together',()=>{
   const data=vm.runInContext(`(()=>{
     const story=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1]),s=story.scenes[2],film=new CinematicStory(story,story.scenes,dramaFuneralFrame);
     const lines=s.moments.map(m=>m.subtitle).filter(Boolean);
@@ -342,8 +343,8 @@ test('the family confrontation poses one question and two evasions without movin
       story.scenes[3].moments[1].subtitle.start],cutoff:s.end,last:final.camera.label,
       held:final.actors.filter(a=>a.speaking).length,next:film.sample(s.end).setId==='drama-pickup-cabin'};
   })()`,context);
-  assert.deepEqual(Array.from(data.anchors),[0,14.25,32.5,46.75]);
-  assert.deepEqual(Array.from(data.neighbours),[20.57,54.07]);
+  assert.deepEqual(Array.from(data.anchors),[0,14.25,32.5,48.25]);
+  assert.deepEqual(Array.from(data.neighbours),[20.57,55.57]);
   assert.match(data.lines[0].text,/ใครบอก/);assert.match(data.lines[1].text,/พักก่อน/);
   assert.match(data.lines[2].text,/ดีใจ/);
   assert.deepEqual(Array.from(data.lines,l=>l.speaker),['คุณนภา','ธีรวัฒน์','มาลา']);
@@ -367,7 +368,7 @@ test('Mala finishes the public reassurance before her private reaction gives her
   assert.equal(out.settle[2],undefined);
 });
 
-test('the pickup keeps the original closing cues, seated performers and both hands at the wheel',()=>{
+test('the pickup follows the revised closing cues with seated performers and both hands at the wheel',()=>{
   const data=vm.runInContext(`(()=>{
     const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[1]),c=s.scenes[3];
     const film=new CinematicStory(s,s.scenes,dramaFuneralFrame),mesh=new StoryMesh();buildDramaPickupCabin(mesh);
@@ -385,8 +386,8 @@ test('the pickup keeps the original closing cues, seated performers and both han
     return {rows,finite:mesh.data.every(Number.isFinite),triangles:mesh.data.length/27,len:c.end,
       cues:c.moments.map(b=>b.subtitle?.start).filter(Boolean),mirror:film.sample(c.start+2.2).camera.label};
   })()`,context);
-  assert.equal(data.len,66.25);
-  assert.deepEqual(Array.from(data.cues),[54.07,61.07]);
+  assert.equal(data.len,67.75);
+  assert.deepEqual(Array.from(data.cues),[55.57,62.57]);
   assert.equal(data.mirror,'ไฟบนถนนไหลผ่านกระจกข้าง');
   assert.ok(data.finite&&data.triangles<5500);
   for(const f of data.rows){
@@ -529,7 +530,7 @@ test('Still Alive episode six shows memory first and separates it from the archi
     return {stages,lines,voice,hold,release,x0:bottle(.5)[0],x1:bottle(4.5)[0],archive,notice,reply,duration:s.duration};
   })()`,context);
   assert.deepEqual(Array.from(r.stages),['drama-greenhouse','drama-greenhouse','drama-perfume-archive','drama-private-hall']);
-  assert.equal(r.duration,71.5);assert.equal(r.lines.length,8);
+  assert.equal(r.duration,73.5);assert.equal(r.lines.length,8);
   assert.ok(r.x1-r.x0>.48&&r.hold.every(x=>x>.98)&&r.release.every(x=>x===0));
   assert.deepEqual(Array.from(r.archive),['family-archive-folder']);
   assert.deepEqual(Array.from(r.notice),['family-archive-folder']);
@@ -569,7 +570,7 @@ test('Still Alive episode eight frames the public excerpt and the private review
       room:room.setId,archiveSteps:privateReplay.props.map(x=>[x.id,x.flat]),last:final.shot.number};
   })()`,context);
   assert.deepEqual(Array.from(r.stages),['drama-bangkok-cafe','drama-flower-shop','drama-perfume-archive','drama-office','drama-family-house']);
-  assert.equal(r.duration,88.75);assert.equal(r.firstPart,54.75);assert.equal(r.lines.length,10);assert.equal(r.last,5);
+  assert.equal(r.duration,93);assert.equal(r.firstPart,59);assert.equal(r.lines.length,10);assert.equal(r.last,5);
   assert.equal(r.clip,'drama-funeral');assert.equal(r.room,'drama-bangkok-cafe');
   assert.deepEqual(Array.from(r.archiveSteps,p=>Array.from(p)),[['drama-device',true]]);
   assert.deepEqual(Array.from(r.voice,q=>q.talker),['teera','ploen','flower-vendor','lada',undefined,'registrar','mala','teera','napha','lada']);
@@ -589,7 +590,7 @@ test('Still Alive episode nine keeps the witness record separate and returns bot
       gap:Math.hypot(apology.actors[0].x-apology.actors[1].x,apology.actors[0].y-apology.actors[1].y)};
   })()`,context);
   assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-perfume-archive','drama-lift-hall','drama-office-parking','drama-greenhouse']);
-  assert.equal(r.duration,82.25);assert.equal(r.lines.length,10);assert.equal(r.last,5);
+  assert.equal(r.duration,84.25);assert.equal(r.lines.length,10);assert.equal(r.last,5);
   assert.deepEqual(Array.from(r.docs),['family-archive-folder','appointment-paper']);assert.equal(r.witness,2);
   assert.deepEqual(Array.from(r.photos),['รูปมาลา','รูปลดา']);assert.ok(r.gap>1.5);
   assert.deepEqual(Array.from(r.voice,q=>q.id),['registrar','mala','somjai','serm','teera','lada','mala','teera','napha','lada']);
@@ -634,7 +635,7 @@ test('Still Alive episode eleven uses two separate names and keeps responsibilit
   assert.ok(r.props.every(x=>x[1]<.95),'both name tags rest on the table');
   assert.match(r.lines[0].text,/คดีที่ริมน้ำจะดำเนินต่อ/);
   assert.doesNotMatch(r.lines[0].text,/อุบัติเหตุ/);
-  assert.equal(r.lines[0].start,7.32);assert.equal(r.lines[0].end,17.22);
+  assert.equal(r.lines[0].start,8.32);assert.equal(r.lines[0].end,18.22);
   assert.match(r.lines[3].text,/ไม่ได้ลบมัน/);
   assert.deepEqual(Array.from(r.sample,q=>q[1]),['registrar','board-chair','teera','lada','napha','mala','ploen','lada','board-secretary','mala']);
   for(let i=0;i<r.lines.length;i++){assert.equal(r.sample[i][0],r.lines[i].text);assert.ok(r.sample[i][2]);}
@@ -653,7 +654,7 @@ test('all 55 Still Alive scenes are illustrated and the finale keeps both family
       count:DRAMA_PREVIEW_EPISODES.reduce((x,e)=>x+dramaFuneralEpisode(e).illustratedShots,0),duration:s.duration};
   })()`,context);
   assert.deepEqual(Array.from(r.stages),['drama-inheritance-office','drama-inheritance-office','drama-office-hall','drama-perfume-archive','drama-morning-bank','drama-staff-lounge','drama-temple-empty']);
-  assert.equal(r.count,55);assert.equal(r.duration,121);assert.equal(r.shot,7);assert.equal(r.lines.length,14);
+  assert.equal(r.count,55);assert.equal(r.duration,124.25);assert.equal(r.shot,7);assert.equal(r.lines.length,14);
   assert.ok(r.gap>2&&r.staff===3);
   assert.deepEqual(Array.from(r.props),['drama-empty-ribbon']);
   assert.match(r.lines.at(-1).text,/พวกเรายังไม่ตาย/);

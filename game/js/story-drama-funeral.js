@@ -24,6 +24,29 @@ const DRAMA_FACIAL_GEOMETRY=Object.freeze({
 const DRAMA_LADA_PATH=[[0,0,-3.8,0],[4.45,0,-3.8,0],[7.85,.04,.02,.027],[10.25,.08,1.65,.027],[14.15,.32,4.20,.027,'stop'],[60,.32,4.20,.027]];
 const DRAMA_FUNERAL_MARKS={photo:[-1.8,8.22,2.25],urn:[-1.05,8.65,1.37],door:[0,0,1.6]};
 const dramaPalette=(cloth,dark,trim,skin='#d6a586',hair='#27232b')=>({cloth,dark,trim,skin,hair});
+// A conversation heading survives the exact frame where a walking bout
+// starts or stops. Remember the whole bout across intermediate path corners,
+// rather than restarting a turn at every waypoint. This is stateless so a
+// reverse seek produces exactly the same body orientation.
+function dramaPathSample(path,time,defaultHeading=Math.PI/2){
+  const smoothPath=path.map(point=>point[5]===undefined?[point[0],point[1],point[2],point[3],point[4],.55]:point);
+  const pose=filmPathSample(smoothPath,time,defaultHeading);
+  let index=0;
+  while(index<path.length-2&&time>=path[index+1][0])index++;
+  const moves=i=>i>=0&&Math.hypot(path[i+1][1]-path[i][1],path[i+1][2]-path[i][2])>.001;
+  if(pose.moving){
+    let first=index;
+    while(first>0&&moves(first-1))first--;
+    return {...pose,motionStart:path[first][0],motionStop:null};
+  }
+  let last=index-1;
+  while(last>=0&&!moves(last))last--;
+  return {...pose,motionStart:null,motionStop:last>=0?path[last+1][0]:null};
+}
+function dramaFacing(pose,restHeading,time,duration=.85){
+  if(pose.moving)return filmAngle(restHeading,pose.heading,filmPhase(time,pose.motionStart??pose.segmentStart,(pose.motionStart??pose.segmentStart)+duration));
+  return Number.isFinite(pose.motionStop)?filmAngle(pose.heading,restHeading,filmPhase(time,pose.motionStop,pose.motionStop+duration)):restHeading;
+}
 const DRAMA_FORMAL=[
   {face:0,garment:'wrap',hat:'braid',build:.92,age:'adult',trade:'guest',palette:dramaPalette('#93a7a9','#526972','#b9c5be')},
   {face:1,garment:'vest',build:1.04,age:'adult',trade:'guest',palette:dramaPalette('#33373e','#232632','#a8a6a4','#c79475')},
@@ -73,7 +96,7 @@ function dramaTempleBlocking(t,story){
       [u+5.70,1.54,5.30,.013,'stop'],[v+.17,1.54,5.30,.013],
       [v+4.85,1.88,6.60,.013,'stop'],[end,1.88,6.60,.013]]
   ];
-  return paths.map((path,i)=>filmPathSample(path,t,i===0?Math.PI/2:-Math.PI/2));
+  return paths.map((path,i)=>dramaPathSample(path,t,i===0?Math.PI/2:-Math.PI/2));
 }
 function dramaTempleExchangeCamera(t,scene,index){
   const words=scene.moments.flatMap(beat=>beat.subtitle?[beat.subtitle]:[]);
@@ -139,18 +162,21 @@ function dramaFuneralFrame(t,story){
   const floor=.013;
   const continuing=shotIndex>0,sceneStart=board.scene.start;
   const source=continuing?dramaTempleBlocking(t,story):null;
-  const p=source?.[0]||filmPathSample(DRAMA_LADA_PATH,t,Math.PI/2);
+  const p=source?.[0]||dramaPathSample(DRAMA_LADA_PATH,t,Math.PI/2);
   const atTalk=(actor,pos,target,form,i)=>{
     const speaking=subtitle?.speaker===actor.name,turn=Math.atan2(target[1]-pos.y,target[0]-pos.x);
     const settle=continuing?filmPhase(t,pos.segmentStart,pos.segmentStart+.6):
       filmPhase(t,i===0?12.6:10.5,i===0?14.23:15.2);
     const prior=continuing&&pos.segmentStart<=story.scenes[1].start?dramaHeadMark(i===0?{x:.63,y:7.2}:{x:.32,y:4.2}):null;
     const previous=prior?Math.atan2(prior[1]-pos.y,prior[0]-pos.x):pos.heading;
-    const heading=pos.moving?pos.heading:filmAngle(previous,turn,settle);
+    // Lada takes short backward steps while watching the two conspirators.
+    // Facing the path tangent made her snap almost 180 degrees at each step.
+    const backing=continuing&&i===0;
+    const heading=backing?turn:continuing?dramaFacing(pos,turn,t):pos.moving?pos.heading:filmAngle(previous,turn,settle);
     const performance=continuing?dramaTemplePerformance(t,subtitle,actor,shotIndex):speaking?undefined:null;
     const draw={...actor,...pos,heading,scale:i===1?1.04:.98,villager:form,featured:true,facialGeometry:DRAMA_FACIAL_GEOMETRY[actor.id],
       action:pos.moving?'walk':speaking?'talk':'idle',costume:i===0?'hospital-gown':i===1?'formal-suit':'mourning-dress',actionTime:speaking?t-subtitle.start:pos.moving?t-pos.segmentStart:t,
-      speaking,performance,lookAt:target,visible:i!==0||t>=3.38};
+      speaking,performance,lookAt:target,backpedal:backing&&pos.moving,visible:i!==0||t>=3.38};
     return draw;
   };
   const stand=(x,y,heading)=>({x,y,z:floor,heading,moving:false,speed:0,travel:0,gaitCycles:0,stride:.85,segmentStart:0});
@@ -204,18 +230,17 @@ function dramaTempleRoadFrame(t,board){
   const {scene,subtitle}=board,u=scene.start;
   const words=scene.moments.flatMap(beat=>beat.subtitle?[beat.subtitle]:[]);
   const [warning,answer]=words.map(c=>c.start);
-  const lada=filmPathSample([[u,-.61,-3.77,.004],[u+1.40,-1.69,-5.24,.004,'stop'],
+  const lada=dramaPathSample([[u,-.61,-3.77,.004],[u+1.40,-1.69,-5.24,.004,'stop'],
     [u+2.06,-1.69,-5.24,.004],[u+2.65,-1.25,-5.06,.004],
     [u+4.5,1.56,-5.43,.004,'stop'],[scene.end,1.56,-5.43,.004]],t,-Math.PI/2);
-  const teera=filmPathSample([[u,-2.72,-6.02,.004],[u+.8,-2.72,-6.02,.004],
+  const teera=dramaPathSample([[u,-2.72,-6.02,.004],[u+.8,-2.72,-6.02,.004],
     [u+1.97,-2.68,-5.81,.004,'stop'],[scene.end,-2.68,-5.81,.004]],t,0);
-  const serm=filmPathSample([[u,2.39,-6.79,.004],[u+1.3,2.39,-6.79,.004],
+  const serm=dramaPathSample([[u,2.39,-6.79,.004],[u+1.3,2.39,-6.79,.004],
     [u+3.92,2.30,-6.21,.004,'stop'],[scene.end,2.30,-6.21,.004]],t,2.4);
   const look=filmVector(dramaHeadMark(teera,1.69),dramaHeadMark(serm,1.61),filmPhase(t,u+1.77,u+3.04));
   const actor=(i,pos,target,form)=>{
     const cast=DRAMA_FUNERAL_CAST[i],speaking=subtitle?.speaker===cast.name;
-    const heading=pos.moving?pos.heading:filmAngle(pos.heading,Math.atan2(target[1]-pos.y,target[0]-pos.x),
-      filmPhase(t,pos.segmentStart,pos.segmentStart+.44));
+    const heading=dramaFacing(pos,Math.atan2(target[1]-pos.y,target[0]-pos.x),t);
     let performance=null;
     if(speaking){
       const age=t-subtitle.start,span=subtitle.end-subtitle.start;
@@ -250,7 +275,7 @@ function dramaOfficeFrame(t,board){
   const {scene,subtitle}=board,u=scene.start;
   const [first,reply]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const fileEnd=[-.13,1.03,.901],clothEnd=[.61,1.76,.904];
-  const p=filmPathSample([[u,-1.67,-.46,.0],[u+1.64,-.23,.48,.0,'stop'],[scene.end,-.23,.48,.0]],t,Math.PI/2);
+  const p=dramaPathSample([[u,-1.67,-.46,.0],[u+1.64,-.23,.48,.0,'stop'],[scene.end,-.23,.48,.0]],t,Math.PI/2);
   const q={x:.59,y:2.31,z:0,speed:0,moving:false,heading:-Math.PI/2,segmentStart:u};
   const put=filmPhase(t,u+1.65,u+3.51),remove=filmPhase(t,u+2.1,u+4.30);
   const file=filmVector([p.x+.26,p.y+.38,.997],fileEnd,put);
@@ -263,7 +288,7 @@ function dramaOfficeFrame(t,board){
     const listen=dramaHeadMark(op,i===1?1.53:1.71),lookAt=t<first.start-.36?filmVector(i===1?file:ribbon,listen,filmPhase(t,u+4.25,first.start-.34)):listen;
     const angle=Math.atan2(op.y-pos.y,op.x-pos.x);
     const performance=speaking?{...dramaTemplePerformance(t,subtitle,cast,1),tone:'firm'}:null;
-    return {...cast,...pos,lookAt,heading:pos.moving?pos.heading:angle,scale,performance,speaking,visible:true,featured:true,
+    return {...cast,...pos,lookAt,heading:dramaFacing(pos,angle,t),scale,performance,speaking,visible:true,featured:true,
       villager:form,facialGeometry:DRAMA_FACIAL_GEOMETRY[cast.id],costume:i===1?'formal-suit':'mourning-dress',
       action:pos.moving?'walk':speaking?'talk':'idle',actionTime:speaking?t-subtitle.start:pos.moving?t-pos.segmentStart:t,
       contacts:i===1?[contact,null]:[null,contact]};
@@ -324,7 +349,7 @@ const DRAMA_NURSE_FACE={width:.182,height:1.018,jaw:.98,chin:1.08,chinForward:.0
 function dramaEmergencyFrame(t,board){
   const {scene,subtitle}=board,u=scene.start,[first,reply]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const a={x:.81,y:1.58,z:.076,heading:0,moving:false,segmentStart:u};
-  const b=filmPathSample([[u,-1.64,3.31,.003],[u+.40,-1.64,3.31,.003],
+  const b=dramaPathSample([[u,-1.64,3.31,.003],[u+.40,-1.64,3.31,.003],
     [u+3.58,1.81,3.31,.003],[u+4.18,2.02,2.64,.003],[u+5.32,1.89,1.62,.003,'stop'],
     [scene.end,1.89,1.62,.003]],t,0);
   const open=t<u+3.58?Math.min(1,Math.max(0,(b.x+1.64)/3.45)):1;
@@ -342,7 +367,7 @@ function dramaEmergencyFrame(t,board){
     const pulling=filmPhase(t,u+.14,u+.36)*(1-filmPhase(t,u+3.51,u+3.91));
     const contact=nurse&&t<u+4.05?{point:handle,weight:pulling}:{
       point:[touch[0]+(nurse?.027:-.029),touch[1],touch[2]-(nurse?0:.028)],weight:hold};
-    return {...cast,...pos,heading:pos.moving?pos.heading:nurse?filmAngle(pos.heading,angle,filmPhase(t,u+5.27,u+5.68)):angle,
+    return {...cast,...pos,heading:dramaFacing(pos,angle,t),
       scale:nurse?1.00:.98,lookAt:head,visible:true,featured:true,villager:form,costume:nurse?'hospital-uniform':'hospital-gown',
       facialGeometry:nurse?DRAMA_NURSE_FACE:DRAMA_FACIAL_GEOMETRY[cast.id],speaking,
       performance:speaking?{tone:emphasis,weight:w,mouth,round:mouth*.21,accent:w*.17}:null,
@@ -373,9 +398,9 @@ function dramaFamilyHouseFrame(t,board){
   // She chooses not to close the gap. The pause belongs to her, not to an
   // unexplained walk away from the camera.
   const retreat={x:-.75,y:1.69,z:.004,heading:.34,moving:false,segmentStart:u};
-  const son=filmPathSample([[u,.77,.60,.004],[deflect.start-.28,.77,.60,.004],
+  const son=dramaPathSample([[u,.77,.60,.004],[deflect.start-.28,.77,.60,.004],
     [deflect.start+.72,.61,1.00,.004,'stop'],[scene.end,.61,1.00,.004]],t,2.4);
-  const twin=filmPathSample([[u,-3.02,4.26,.004],[u+1.35,-2.32,2.94,.004],[u+3.20,.67,2.27,.004,'stop'],
+  const twin=dramaPathSample([[u,-3.02,4.26,.004],[u+1.35,-2.32,2.94,.004],[u+3.20,.67,2.27,.004,'stop'],
     [reverse.start+.75,.67,2.27,.004],[reverse.start+2.54,.39,2.02,.004,'stop'],[scene.end,.39,2.02,.004]],t,-Math.PI/2);
   const motherLooksAt=filmVector(dramaHeadMark(twin,1.55),dramaHeadMark(son,1.68),.52*filmPhase(t,deflect.start,deflect.start+.55)*(1-filmPhase(t,reverse.start-.28,reverse.start+.52)));
   const mk=(who,pos,look,form,face,scale)=>{
@@ -384,8 +409,7 @@ function dramaFamilyHouseFrame(t,board){
     const beat=Math.sin(Math.PI*age*(who.id==='mala'?2.25:2.73))**2;
     const lookAt=who.id==='napha'&&t>reverse.end-.21?filmVector(look,[twin.x,twin.y,1.09],
       filmPhase(t,reverse.end-.21,scene.end)):look;
-    const heading=pos.moving?pos.heading:filmAngle(pos.heading,Math.atan2(look[1]-pos.y,look[0]-pos.x),
-      filmPhase(t,pos.segmentStart,pos.segmentStart+.49));
+    const heading=dramaFacing(pos,Math.atan2(look[1]-pos.y,look[0]-pos.x),t);
     return {...who,...pos,heading,lookAt,scale,villager:form,facialGeometry:face,featured:true,visible:true,speaking,
       action:pos.moving?'walk':speaking?'talk':'idle',actionTime:speaking?age:pos.moving?t-pos.segmentStart:t,
       costume:who.id==='napha'?'home-shawl':who.id==='teera'?'formal-suit':'mourning-dress',
@@ -494,9 +518,9 @@ function dramaBriefingFrame(t,board){
 
 function dramaOfficeHallFrame(t,board){
   const {scene,subtitle}=board,u=scene.start,[promise,warning]=scene.moments.map(m=>m.subtitle).filter(Boolean);
-  const a=filmPathSample([[u,-1.62,-.82,.004],[u+.55,-1.62,-.82,.004],[u+4.0,-.56,1.13,.004,'stop'],
+  const a=dramaPathSample([[u,-1.62,-.82,.004],[u+.55,-1.62,-.82,.004],[u+4.0,-.56,1.13,.004,'stop'],
     [scene.end,-.56,1.13,.004]],t,0);
-  const b=filmPathSample([[u,1.51,-1.34,.004],[u+1.48,1.34,-.51,.004],[u+4.00,.54,1.11,.004,'stop'],
+  const b=dramaPathSample([[u,1.51,-1.34,.004],[u+1.48,1.34,-.51,.004],[u+4.00,.54,1.11,.004,'stop'],
     [warning.start+1.05,.54,1.11,.004],[warning.start+2.91,1.02,1.19,.004,'stop'],[scene.end,1.02,1.19,.004]],t,Math.PI);
   const touch=filmPhase(t,u+4.22,u+5.17)*(1-filmPhase(t,warning.start-.70,warning.start+.26));
   const hands=[-.012,1.355,1.04-.045*filmPhase(t,promise.start,promise.end)];
@@ -510,7 +534,7 @@ function dramaOfficeHallFrame(t,board){
     const look=dramaHeadMark(other,i===2?1.68:1.57);
     const lookAt=i===1?filmVector(look,c,cautious*.78):filmVector([hands[0],hands[1],1.08],look,filmPhase(t,u+4.6,promise.start+.1));
     const angle=Math.atan2(other.y-p.y,other.x-p.x);
-    const heading=p.moving?p.heading:filmAngle(p.heading,angle,filmPhase(t,p.segmentStart,p.segmentStart+.28));
+    const heading=dramaFacing(p,angle,t);
     const grip={point:[hands[0]+(i===2?-.025:.026),hands[1],hands[2]-(i===2?.022:0)],weight:touch};
     return {...who,...p,heading,lookAt,scale,villager:form,facialGeometry:DRAMA_FACIAL_GEOMETRY[who.id],
       featured:true,visible:true,speaking,costume:i===2?'business-dress':'formal-suit',contacts:i===2?[null,grip]:[grip,null],
@@ -619,7 +643,7 @@ function dramaLodgingFrame(t,board){
 function dramaWorkshopFrame(t,board){
   const {scene,subtitle}=board,[recall,request]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const marks=DRAMA_WORKSHOP_MARKS,l=marks.log;
-  const p=filmPathSample([[0,-1.82,-.32,.004],[.77,-1.82,-.32,.004],[3.61,...marks.ploen,'stop'],[scene.end,...marks.ploen]],t,0);
+  const p=dramaPathSample([[0,-1.82,-.32,.004],[.77,-1.82,-.32,.004],[3.61,...marks.ploen,'stop'],[scene.end,...marks.ploen]],t,0);
   const s={x:marks.serm[0],y:marks.serm[1],z:marks.serm[2],heading:Math.PI-.08,moving:false,segmentStart:0};
   const move=filmPhase(t,2.68,5.35),ledger=[l[0]+.13-.21*move,l[1],l[2]];
   const hold=filmPhase(t,1.95,2.49)*(1-filmPhase(t,7.05,7.62)),lookS=filmVector(ledger,dramaHeadMark(p,1.58),filmPhase(t,6.27,recall.start+.28));
@@ -630,7 +654,7 @@ function dramaWorkshopFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.24)*(1-filmPhase(age,span-.22,span)):0;
     const mouth=w*.45*Math.sin(Math.PI*age*2.48)**2,serm=who.id==='serm';
-    return {...who,...p,heading:p.moving?p.heading:serm?Math.PI-.08:.093,featured:true,visible:true,
+    return {...who,...p,heading:dramaFacing(p,serm?Math.PI-.08:.093,t),featured:true,visible:true,
       speaking,lookAt,villager:form,facialGeometry:face,scale:serm?1.01:.98,action:p.moving?'walk':speaking?'talk':'idle',
       actionTime:p.moving?t-p.segmentStart:speaking?age:t,costume:serm?'work-shirt':'day-business',
       contacts:serm?[{point:[ledger[0]+.238,ledger[1]+.125,ledger[2]+.055],weight:hold},null]:null,
@@ -650,9 +674,9 @@ function dramaWorkshopFrame(t,board){
 
 function dramaRecordsFrame(t,board){
   const u=board.scene.start,{scene,subtitle}=board,[warning,answer]=scene.moments.map(m=>m.subtitle).filter(Boolean);
-  const p=filmPathSample([[u,-1.86,-1.51,.004],[u+1.2,-1.76,-.72,.004],[u+5.11,-.93,1.35,.004,'stop'],
+  const p=dramaPathSample([[u,-1.86,-1.51,.004],[u+1.2,-1.76,-.72,.004],[u+5.11,-.93,1.35,.004,'stop'],
     [scene.end,-.93,1.35,.004]],t,.63);
-  const n=filmPathSample([[u,1.79,4.09,.004],[u+1.31,1.79,4.09,.004],[u+5.19,.80,2.03,.004,'stop'],
+  const n=dramaPathSample([[u,1.79,4.09,.004],[u+1.31,1.79,4.09,.004],[u+5.19,.80,2.03,.004,'stop'],
     [scene.end,.80,2.03,.004]],t,-1.9);
   const room=[.85,9.64,1.62],lookP=filmVector(room,dramaHeadMark(n,1.60),filmPhase(t,u+3.9,warning.start+.38));
   const lookN=filmVector(room,dramaHeadMark(p,1.54),filmPhase(t,u+3.25,warning.start+.16));
@@ -660,7 +684,7 @@ function dramaRecordsFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.19)*(1-filmPhase(age,span-.22,span)):0,mouth=w*.49*Math.sin(Math.PI*age*2.47)**2;
     const angle=Math.atan2(target.y-a.y,target.x-a.x);
-    const heading=a.moving?a.heading:filmAngle(a.heading,angle,filmPhase(t,a.segmentStart,a.segmentStart+.47));
+    const heading=dramaFacing(a,angle,t);
     return {...who,...a,heading,featured:true,visible:true,speaking,lookAt,villager:form,facialGeometry:face,scale:nurse?1.00:.98,
       action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:speaking?age:t,
       costume:nurse?'hospital-uniform':'day-clothes',
@@ -715,7 +739,7 @@ function dramaDressingFrame(t,board){
   const {scene,subtitle}=board,[question,answer]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const marks=DRAMA_DRESSING_MARKS;
   const p={x:marks.mala[0],y:marks.mala[1],z:marks.mala[2],heading:Math.PI/2,moving:false,segmentStart:0};
-  const d=filmPathSample([[0,1.89,-2.85,.004],[.67,1.79,-2.38,.004],[4.17,.88,.72,.004,'stop'],
+  const d=dramaPathSample([[0,1.89,-2.85,.004],[.67,1.79,-2.38,.004],[4.17,.88,.72,.004,'stop'],
     [scene.end,.88,.72,.004]],t,2.7);
   const paper=marks.paper, hesitation=filmPhase(t,.89,1.57)*(1-filmPhase(t,4.01,4.72));
   const lookP=filmVector(paper,dramaHeadMark(d,1.69),filmPhase(t,4.07,question.start+.80)*.94);
@@ -725,7 +749,7 @@ function dramaDressingFrame(t,board){
     const age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.20,span)):0;
     const mouth=w*.47*Math.sin(Math.PI*age*(mala?2.35:2.52))**2;
-    return {...who,...a,heading:mala?a.heading:a.moving?a.heading:2.67,speaking,lookAt,villager:form,
+    return {...who,...a,heading:mala?a.heading:dramaFacing(a,2.67,t),speaking,lookAt,villager:form,
       featured:true,visible:true,facialGeometry:DRAMA_FACIAL_GEOMETRY[who.id],scale:mala?.98:1.04,
       costume:mala?'business-dress':'formal-suit',action:mala?'sit':a.moving?'walk':speaking?'talk':'idle',actionTime:t,
       contacts:mala?[{point:[paper[0]-.278,paper[1]-.035,.899+.011*Math.sin(t*5)],weight:hesitation},null]:null,
@@ -749,7 +773,7 @@ function dramaParkingFrame(t,board){
   const {scene,subtitle}=board,u=scene.start,[ask,deflect]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const at=(x,y,heading)=>({x,y,z:.004,heading,moving:false,segmentStart:u});
   const m=at(.14,2.04,.43),d=at(1.02,2.41,-2.71);
-  const p=filmPathSample([[u,-6.13,6.8,.118],[u+1.4,-6.13,6.8,.118],[u+4.4,-5.95,2.94,.118,'stop'],[scene.end,-5.95,2.94,.118]],t,-1.45);
+  const p=dramaPathSample([[u,-6.13,6.8,.118],[u+1.4,-6.13,6.8,.118],[u+4.4,-5.95,2.94,.118,'stop'],[scene.end,-5.95,2.94,.118]],t,-1.45);
   const contact=filmPhase(t,u+2.08,u+3.18)*(1-filmPhase(t,deflect.start-.4,deflect.start+.34));
   const hand=[.545,2.26,1.07], exit=[-6.55,7.12,1.89];
   const make=(who,mark,form,face,lookAt,isP,contacts)=>{
@@ -764,13 +788,13 @@ function dramaParkingFrame(t,board){
   const actors=[
     make(mWho,m,DRAMA_FORMAL[2],DRAMA_FACIAL_GEOMETRY.mala,dramaHeadMark(d,1.66),false,[null,{point:hand,weight:contact}]),
     make(dWho,d,DRAMA_FORMAL[1],DRAMA_FACIAL_GEOMETRY.teera,filmVector(dramaHeadMark(m,1.58),exit,filmPhase(t,deflect.start-.21,deflect.start+.45)*.77),false,[{point:[hand[0]+.045,hand[1],hand[2]+.052],weight:contact},null]),
-    make(DRAMA_PLOEN,{...p,heading:p.moving?p.heading:.02},DRAMA_PLOEN_FORM,DRAMA_PLOEN_FACE,dramaHeadMark(d,1.63),true,null)
+    make(DRAMA_PLOEN,{...p,heading:dramaFacing(p,.02,t)},DRAMA_PLOEN_FORM,DRAMA_PLOEN_FACE,dramaHeadMark(d,1.63),true,null)
   ];
   // Workers crossing to the lift at the far edge, outside the foreground marks.
   for(const [i,model] of [['driver',{face:1,hat:'plain',palette:dramaPalette('#7b8580','#535e59','#a8a692')}],
     ['clerk',{face:2,hat:'bun',palette:dramaPalette('#9a8f7d','#655f56','#b9ac95')}]].entries()){
     const [key,style]=model,y=8.65+i*.81,speed=i?1:.84;
-    const mark=filmPathSample([[u,8.3+i*1.02,y,.004],[u+9.15/speed,1.4+i*.33,y,.004,'stop'],
+    const mark=dramaPathSample([[u,8.3+i*1.02,y,.004],[u+9.15/speed,1.4+i*.33,y,.004,'stop'],
       [scene.end,1.4+i*.33,y,.004]],t,Math.PI);
     actors.push({...mark,id:'parking-'+key,name:i?'เจ้าหน้าที่อาคาร':'พนักงานส่งเอกสาร',role:'civilian',scale:.96-i*.03,
       action:mark.moving?'walk':'idle',actionTime:mark.moving?t-mark.segmentStart:t,visible:true,lookAt:[1.48,y,1.6],
@@ -793,7 +817,7 @@ function dramaLabHallFrame(t,board){
   const {scene,subtitle}=board,u=scene.start,[story,rebuttal]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const at=(x,y,heading)=>({x,y,z:.004,heading,moving:false,segmentStart:u});
   const m=at(.0,3.34,.53),n=at(1.06,3.96,-2.64);
-  const l=filmPathSample([[u,-3.13,.31,.004],[u+1.33,-3.13,.31,.004],[u+4.26,-1.94,.37,.004,'stop'],[scene.end,-1.94,.37,.004]],t,1.04);
+  const l=dramaPathSample([[u,-3.13,.31,.004],[u+1.33,-3.13,.31,.004],[u+4.26,-1.94,.37,.004,'stop'],[scene.end,-1.94,.37,.004]],t,1.04);
   const make=(who,mark,form,face,lookAt)=>{
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.19)*(1-filmPhase(age,span-.2,span)):0;
@@ -805,7 +829,7 @@ function dramaLabHallFrame(t,board){
   const actors=[
     make(DRAMA_FUNERAL_CAST[2],m,DRAMA_FORMAL[2],DRAMA_FACIAL_GEOMETRY.mala,filmVector(dramaHeadMark(n,1.56),[-.21,6.4,1.7],filmPhase(t,rebuttal.start+.35,rebuttal.start+.95)*.72)),
     make(DRAMA_NAPHA,n,DRAMA_NAPHA_FORM,DRAMA_NAPHA_FACE,dramaHeadMark(m,1.58)),
-    make(DRAMA_FUNERAL_CAST[0],{...l,heading:l.moving?l.heading:1.01},DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,dramaHeadMark(n,1.55))
+    make(DRAMA_FUNERAL_CAST[0],{...l,heading:dramaFacing(l,1.01,t)},DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,dramaHeadMark(n,1.55))
   ];
   const shots=[
     {end:u+2.54,eye:[-.08,-1.73,2.19],to:[-.02,-1.49,2.11],target:[-.14,3.26,1.27],next:[.30,3.43,1.29],fov:50,label:'ทางเดินหลังแล็บ · มาลาเริ่มเล่าความหลัง'},
@@ -857,8 +881,8 @@ function dramaGreenhouseFrame(t,board){
   const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const isHands=shotIndex===1,z=.005;
   const start=(x,y,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
-  const l=isHands?filmPathSample([[u,-1.02,2.19,z],[u+.31,-1.02,2.19,z],[u+2.48,-.65,4.14,z,'stop'],[scene.end,-.65,4.14,z]],t,.17):start(-1.02,2.19,.16);
-  const n=isHands?filmPathSample([[u,1.02,2.48,z],[u+.62,1.02,2.48,z],[u+3.01,.60,4.24,z,'stop'],[scene.end,.60,4.24,z]],t,-2.95):start(1.02,2.48,-2.98);
+  const l=isHands?dramaPathSample([[u,-1.02,2.19,z],[u+.31,-1.02,2.19,z],[u+2.48,-.65,4.14,z,'stop'],[scene.end,-.65,4.14,z]],t,.17):start(-1.02,2.19,.16);
+  const n=isHands?dramaPathSample([[u,1.02,2.48,z],[u+.62,1.02,2.48,z],[u+3.01,.60,4.24,z,'stop'],[scene.end,.60,4.24,z]],t,-2.95):start(1.02,2.48,-2.98);
   const slide=isHands?1:filmPhase(t,u+.89,u+3.4);
   const bottle=filmVector([-.74,2.18,.895],[-.193,2.34,.858],slide);
   const contact=isHands?filmPhase(t,u+2.77,u+3.72)*(1-filmPhase(t,second.start+.12,second.start+1.35)):0;
@@ -872,7 +896,7 @@ function dramaGreenhouseFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.21)*(1-filmPhase(age,span-.22,span)):0;
     const mouth=w*.47*Math.sin(Math.PI*age*(naph?2.3:2.46))**2;
-    const a=isHands&&!mark.moving?{...mark,heading:naph?-3.04:.08}:mark;
+    const a=isHands?{...mark,heading:dramaFacing(mark,naph?-3.04:.08,t)}:mark;
     return {...who,...a,lookAt,speaking,villager:form,facialGeometry:face,featured:true,visible:true,
       action:mark.moving?'walk':speaking?'talk':'idle',actionTime:mark.moving?t-mark.segmentStart:t,
       contacts,performance:speaking?{tone:naph?'concern':'warm',weight:w,mouth,round:mouth*.18,accent:w*.16}:null};
@@ -904,7 +928,7 @@ function dramaArchiveNoticeFrame(t,board){
   const pos=(x,y,heading)=>({x,y,z:.004,heading,moving:false,segmentStart:u});
   const n=pos(1.08,2.64,-2.91);
   const l=pos(-1.10,2.38,.17);
-  const d=filmPathSample([[u,-3.73,.10,.004],[u+.78,-3.73,.10,.004],[u+3.52,-2.25,2.66,.004,'stop'],[scene.end,-2.25,2.66,.004]],t,.39);
+  const d=dramaPathSample([[u,-3.73,.10,.004],[u+.78,-3.73,.10,.004],[u+3.52,-2.25,2.66,.004,'stop'],[scene.end,-2.25,2.66,.004]],t,.39);
   const m=pos(4.91,3.43,-1.03);
   const slide=filmPhase(t,u+1.28,u+3.76),folder=[.64-.49*slide,2.39,.853];
   const tPhone=[d.x+.288,d.y+.16,.93+.19*filmPhase(t,u+3.5,u+4.88)];
@@ -923,12 +947,12 @@ function dramaArchiveNoticeFrame(t,board){
       [{point:[folder[0]+.106,folder[1]-.10,folder[2]+.07],weight:contact},null]),
     make(DRAMA_FUNERAL_CAST[0],l,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,filmVector(folder,dramaHeadMark(n,1.57),filmPhase(t,second.start-1.2,second.start+.23)),null)
   ]:[
-    make(DRAMA_FUNERAL_CAST[1],{...d,heading:d.moving?d.heading:.26},DRAMA_FORMAL[1],DRAMA_FACIAL_GEOMETRY.teera,t<first.start-.83?[.34,3.12,1.66]:tPhone,
+    make(DRAMA_FUNERAL_CAST[1],{...d,heading:dramaFacing(d,.26,t)},DRAMA_FORMAL[1],DRAMA_FACIAL_GEOMETRY.teera,t<first.start-.83?[.34,3.12,1.66]:tPhone,
       [null,{point:[tPhone[0],tPhone[1],tPhone[2]+.038],weight:filmPhase(t,u+3.48,u+4.62)}]),
     make(DRAMA_FUNERAL_CAST[2],m,DRAMA_FORMAL[2],DRAMA_FACIAL_GEOMETRY.mala,filmVector(mPhone,[4.54,1.54,1.62],filmPhase(t,second.start+.19,second.start+.65)*.71),
       [null,{point:[mPhone[0],mPhone[1],mPhone[2]+.04],weight:filmPhase(t,second.start-1.09,second.start-.19)}])
   ];
-  const aide=filmPathSample([[u,-.95,3.48,.004],[u+3.29,-2.16,5.29,.004],[u+5.0,-3.42,6.17,.004,'stop'],
+  const aide=dramaPathSample([[u,-.95,3.48,.004],[u+3.29,-2.16,5.29,.004],[u+5.0,-3.42,6.17,.004,'stop'],
     [scene.end,-3.42,6.17,.004]],t,2.43);
   const parcel=[aide.x-.21,aide.y+.18,1.015];
   if(!isArchive&&t<u+5.0)actors.push(make({id:'household-aide',name:'ผู้ช่วยในบ้าน',role:'civilian'},aide,
@@ -1008,10 +1032,10 @@ function dramaInvitationFrame(t,board){
   const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const stairs=shotIndex===3;
   const pos=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
-  const l=stairs?filmPathSample([[u,-.56,4.98,.904],[u+1.18,-.56,4.98,.904],[u+3.59,-.22,6.53,.904,'stop'],
+  const l=stairs?dramaPathSample([[u,-.56,4.98,.904],[u+1.18,-.56,4.98,.904],[u+3.59,-.22,6.53,.904,'stop'],
     [scene.end,-.22,6.53,.904]],t,.60):pos(-1.12,2.31,.004,.19);
-  const p=stairs?filmPathSample([[u,.65,4.86,.904],[u+1.47,.65,4.86,.904],[u+4.30,.95,6.95,.904,'stop'],
-    [scene.end,.95,6.95,.904]],t,1.30):pos(1.10,2.58,.004,-2.99);
+  const p=stairs?dramaPathSample([[u,.65,4.86,.904],[u+1.47,.65,4.86,.904],[u+4.30,.95,6.95,.904,'stop'],
+    [scene.end,.95,6.95,.904]],t,1.30):pos(.94,2.58,.004,-2.99);
   const door=[1.96,8.71,2.18];
   const spread=filmPhase(t,u+1.61,u+4.06);
   const shared=[.56-.63*spread,2.48,.855];
@@ -1023,7 +1047,7 @@ function dramaInvitationFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.17)*(1-filmPhase(age,span-.19,span)):0;
     const mouth=w*.49*Math.sin(Math.PI*age*2.46)**2;
-    return {...who,...a,heading:a.moving?a.heading:heading,lookAt,contacts,speaking,villager:form,facialGeometry:face,
+    return {...who,...a,heading:dramaFacing(a,heading,t),lookAt,contacts,speaking,villager:form,facialGeometry:face,
       visible:true,featured:true,action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:t,
       performance:speaking?{tone:who.id==='lada'?'firm':'warm',weight:w,mouth,round:mouth*.17,accent:w*.15}:null};
   };
@@ -1041,7 +1065,7 @@ function dramaInvitationFrame(t,board){
   ]:[
     {end:u+2.38,eye:[-2.13,-1.24,2.14],to:[-1.99,-1.06,2.08],target:[.08,2.48,1.28],next:[.06,2.49,1.32],fov:48,label:'ห้องเก็บแบบของบริษัท'},
     {end:first.start-.18,eye:[-.14,1.45,1.76],to:[-.08,1.54,1.70],target:[-.10,2.48,.98],next:[-.06,2.49,.99],fov:38,label:'เพลินวางสำเนาให้ลดาดู ไม่แก้ข้อความบนเอกสาร'},
-    {end:second.start-.16,eye:[-.29,1.38,1.73],to:[-.22,1.45,1.68],target:[1.10,2.58,1.55],next:[1.10,2.58,1.57],fov:41,label:'เพลินทักว่าเตรียมโหวตเร็วเกินไป'},
+    {end:second.start-.16,eye:[-.29,1.38,1.73],to:[-.22,1.45,1.68],target:[.94,2.58,1.55],next:[.94,2.58,1.57],fov:41,label:'เพลินทักว่าเตรียมโหวตเร็วเกินไป'},
     {end:scene.end,eye:[.19,1.38,1.71],to:[.10,1.42,1.67],target:[-1.12,2.31,1.52],next:[-1.12,2.31,1.54],fov:41,label:'ลดาจะให้กรรมการดูวันเอง ไม่เดาใจใคร'}
   ];
   const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
@@ -1095,7 +1119,7 @@ const DRAMA_FLOWER_FACE={...DRAMA_NAPHA_FACE,width:.157,jaw:.94,cheek:1.11,noseW
 
 function dramaFlowerVendorFrame(t,board){
   const {scene,subtitle}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
-  const lada=filmPathSample([[u,1.63,-.86,.004],[u+.47,1.63,-.86,.004],[u+3.63,1.01,3.34,.004,'stop'],
+  const lada=dramaPathSample([[u,1.63,-.86,.004],[u+.47,1.63,-.86,.004],[u+3.63,1.01,3.34,.004,'stop'],
     [scene.end,1.01,3.34,.004]],t,1.36);
   const vendor={x:-.56,y:3.77,z:.004,heading:-.34,moving:false,segmentStart:u};
   const flowers=[-.94,4.71,1.26];
@@ -1104,7 +1128,7 @@ function dramaFlowerVendorFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.2)*(1-filmPhase(age,span-.20,span)):0;
     const mouth=w*.45*Math.sin(Math.PI*age*2.43)**2;
-    return {...who,...mark,heading:mark.moving?mark.heading:isVendor?-.36:2.92,villager:form,facialGeometry:face,
+    return {...who,...mark,heading:dramaFacing(mark,isVendor?-.36:2.92,t),villager:form,facialGeometry:face,
       lookAt,speaking,visible:true,featured:true,action:mark.moving?'walk':speaking?'talk':'idle',actionTime:mark.moving?t-mark.segmentStart:t,
       contacts:isVendor?[{point:[-.82,4.38,1.13],weight:stroke},null]:null,
       performance:speaking?{tone:isVendor?'concern':'warm',weight:w,mouth,round:mouth*.17,accent:w*.14}:null};
@@ -1130,7 +1154,7 @@ function dramaArchiveFalloutFrame(t,board){
   const pos=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
   const left=evidence?pos(-1.11,2.37,.004,.2):office?pos(-.20,.49,.004,.87):pos(-.76,1.68,.004,.28);
   const right=evidence?pos(1.08,2.61,.004,-2.93):office?pos(.61,2.32,.004,-1.98):
-    filmPathSample([[u,1.93,.15,.004],[u+.8,1.93,.15,.004],[u+4.26,.59,1.79,.004,'stop'],
+    dramaPathSample([[u,1.93,.15,.004],[u+.8,1.93,.15,.004],[u+4.26,.59,1.79,.004,'stop'],
       [scene.end,.59,1.79,.004]],t,2.65);
   const leftWho=evidence?DRAMA_FUNERAL_CAST[0]:office?DRAMA_FUNERAL_CAST[2]:DRAMA_NAPHA;
   const rightWho=evidence?DRAMA_REGISTRAR:office?DRAMA_FUNERAL_CAST[1]:DRAMA_FUNERAL_CAST[0];
@@ -1140,7 +1164,7 @@ function dramaArchiveFalloutFrame(t,board){
   const rightFace=evidence?DRAMA_REGISTRAR_FACE:office?DRAMA_FACIAL_GEOMETRY.teera:DRAMA_FACIAL_GEOMETRY.lada;
   const put=filmPhase(t,first.end-.22,second.start-.17);
   const listen=[-.049,2.39,.845],replyPoint=[-.56,1.75,1.14];
-  const called=filmVector([-.91,1.76,1.46],replyPoint,put);
+  let called=filmVector(filmActorMark(left,.20,-.19,1.70),replyPoint,put),deviceHeading=left.heading;
   const leftLook=evidence?filmVector(listen,dramaHeadMark(right,1.58),filmPhase(t,second.start-.44,second.start+.23)):
     office?dramaHeadMark(right,1.64):filmVector([-.68,3.40,1.54],dramaHeadMark(right,1.54),put);
   const rightLook=evidence?filmVector(listen,dramaHeadMark(left,1.55),filmPhase(t,second.start-.59,second.start+.31)):
@@ -1150,13 +1174,21 @@ function dramaArchiveFalloutFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.19,span)):0;
     const mouth=w*.46*Math.sin(Math.PI*age*(who.id==='teera'?2.49:2.35))**2;
-    const a=!evidence&&!office&&!leftSide&&!p.moving?{...p,heading:3.02}:p;
+    const a=!evidence&&!office&&!leftSide?{...p,heading:dramaFacing(p,3.02,t)}:p;
     return {...who,...a,villager:form,facialGeometry:face,lookAt,speaking,visible:true,featured:true,
       action:p.moving?'walk':speaking?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       contacts:!evidence&&!office&&leftSide?[{point:[called[0]-.043,called[1]-.038,called[2]+.035],weight:filmPhase(t,u+.68,u+1.17)},null]:null,
       performance:speaking?{tone:office&&who.id==='teera'?'warm':'firm',weight:w,mouth,round:mouth*.17,accent:w*.16}:null};
   };
   const actors=[chair(leftWho,left,leftForm,leftFace,leftLook,true),chair(rightWho,right,rightForm,rightFace,rightLook,false)];
+  if(!evidence&&!office&&typeof storyActorHeadPoint==='function'){
+    const mother=actors[0],pose=storyActorPose({...mother,contacts:null},t);
+    const ear=storyActorHeadPoint(mother,pose,[-.021,-(leftFace.width+.055),-.016]);
+    called=filmVector([ear[0],ear[1],ear[2]-.0885],replyPoint,put);
+    deviceHeading=filmAngle(mother.heading+pose.headYaw,mother.heading,put);
+    const outside=[Math.sin(deviceHeading)*.037,-Math.cos(deviceHeading)*.037,.075];
+    mother.contacts=[{point:filmOffset(called,outside),weight:1},null];
+  }
   const shots=evidence?[
     {end:u+3.06,eye:[-2.20,-.82,2.11],to:[-2.02,-.69,2.06],target:[.03,2.55,1.31],next:[.04,2.53,1.34],fov:49,label:'ห้องตรวจหลักฐาน · เปิดต้นฉบับในห้องปิด'},
     {end:second.start-.14,eye:[-.26,1.34,1.66],to:[-.18,1.41,1.63],target:[-.05,2.41,.96],next:[-.05,2.39,.97],fov:39,label:'เสียงมาลาจากคลิป · ทั้งสองคนหยุดฟัง'},
@@ -1176,7 +1208,7 @@ function dramaArchiveFalloutFrame(t,board){
   const {board:unused,...frame}=board;
   return {...frame,setId:evidence?'drama-perfume-archive':office?'drama-office':'drama-family-house',mood:'solemn',camera,actors,
     props:evidence?[{id:'drama-device',name:'ต้นฉบับในห้องตรวจ',point:listen,flat:true,lit:true}]:
-      office?[]:[{id:'drama-device',name:'โทรศัพท์คุณนภา',point:called,lit:true}]};
+      office?[]:[{id:'drama-device',name:'โทรศัพท์คุณนภา',point:called,rotation:deviceHeading+Math.PI,lit:true}]};
 }
 
 function dramaShareHoldFrame(t,board){
@@ -1217,7 +1249,7 @@ function dramaWitnessLiftFrame(t,board){
   const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const lift=shotIndex===2;
   const at=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
-  const l=lift?filmPathSample([[u,-1.6,1.03,.004],[u+.51,-1.6,1.03,.004],[u+3.85,-.73,-2.58,.004,'stop'],
+  const l=lift?dramaPathSample([[u,-1.6,1.03,.004],[u+.51,-1.6,1.03,.004],[u+3.85,-.73,-2.58,.004,'stop'],
     [scene.end,-.73,-2.58,.004]],t,-1.25):at(-1.08,2.33,.004,.2);
   const r=lift?at(.87,-3.48,.004,2.6):at(1.00,2.62,.004,-2.91);
   const third=at(-.41,3.10,.004,-1.47);
@@ -1227,7 +1259,7 @@ function dramaWitnessLiftFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.21)*(1-filmPhase(age,span-.21,span)):0;
     const mouth=w*.46*Math.sin(Math.PI*age*(who.id==='teera'?2.46:2.37))**2;
-    return {...who,...p,heading:p.moving?p.heading:heading,villager:form,facialGeometry:face,lookAt,speaking,
+    return {...who,...p,heading:dramaFacing(p,heading,t),villager:form,facialGeometry:face,lookAt,speaking,
       visible:true,featured:true,action:p.moving?'walk':speaking?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       performance:speaking?{tone:lift&&who.id==='teera'?'concern':'firm',weight:w,mouth,round:mouth*.17,accent:w*.13}:null};
   };
@@ -1261,7 +1293,7 @@ function dramaSeparationFrame(t,board){
   const parking=shotIndex===3;
   const pos=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
   const left=parking?pos(.14,2.04,.004,.43):pos(1.02,2.48,.004,-2.98);
-  const right=parking?filmPathSample([[u,2.44,4.18,.004],[u+.47,2.44,4.18,.004],[u+2.90,1.02,2.41,.004,'stop'],
+  const right=parking?dramaPathSample([[u,2.44,4.18,.004],[u+.47,2.44,4.18,.004],[u+2.90,1.02,2.41,.004,'stop'],
      [scene.end,1.02,2.41,.004]],t,-2.71):pos(-1.02,2.19,.004,.16);
   const leftWho=parking?DRAMA_FUNERAL_CAST[2]:DRAMA_NAPHA,rightWho=parking?DRAMA_FUNERAL_CAST[1]:DRAMA_FUNERAL_CAST[0];
   const handWeight=filmPhase(t,u+.84,u+1.42)*(1-filmPhase(t,u+3.68,u+4.09));
@@ -1272,7 +1304,7 @@ function dramaSeparationFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.22,span)):0;
     const mouth=w*.44*Math.sin(Math.PI*age*2.39)**2;
-    const mark=parking&&!leftSide&&!a.moving?{...a,heading:-2.70}:a;
+    const mark=parking&&!leftSide?{...a,heading:dramaFacing(a,-2.70,t)}:a;
     return {...who,...mark,villager:form,facialGeometry:face,lookAt,speaking,featured:true,visible:true,
       action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:t,
       contacts:!parking&&leftSide?[{point:[photo[0]+.078,photo[1]+.013,photo[2]+.145],weight:handWeight},null]:null,
@@ -1310,7 +1342,7 @@ function dramaAccountabilityFrame(t,board){
   const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const garden=shotIndex===1,witness=shotIndex===2,hall=shotIndex===3;
   const at=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
-  const m=hall?filmPathSample([[u,-.5,5.43,.004],[u+.57,-.5,5.43,.004],[u+3.6,-.67,3.72,.004,'stop'],
+  const m=hall?dramaPathSample([[u,-.5,5.43,.004],[u+.57,-.5,5.43,.004],[u+3.6,-.67,3.72,.004,'stop'],
     [scene.end,-.67,3.72,.004]],t,-Math.PI/2):at(-1.05,2.10,.004,.20);
   const r=hall?at(.82,2.88,.004,2.67):at(1.05,2.54,.004,-2.92);
   const person=garden?DRAMA_FUNERAL_CAST[1]:witness?DRAMA_INTERVIEWER:DRAMA_FUNERAL_CAST[0];
@@ -1327,7 +1359,7 @@ function dramaAccountabilityFrame(t,board){
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.21,span)):0;
     const mouth=w*.45*Math.sin(Math.PI*age*2.43)**2;
-    const out=hall&&who.id==='mala'&&!p.moving?{...p,heading:-.53}:p;
+    const out=hall&&who.id==='mala'?{...p,heading:dramaFacing(p,-.53,t)}:p;
     return {...who,...out,villager,facialGeometry,lookAt,contacts,speaking,visible:true,featured:true,
       action:p.moving?'walk':speaking?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       performance:speaking?{tone:who.id==='mala'?'concern':garden?'warm':'firm',weight:w,mouth,round:mouth*.17,accent:w*.15}:null};
@@ -1362,7 +1394,7 @@ function dramaDecisionFrame(t,board){
   const hall=shotIndex===1;
   const mark=DRAMA_BRIEFING_MARKS;
   const pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
-  const m=hall?filmPathSample([[u,-1.04,1.22,.004],[u+.57,-1.04,1.22,.004],[u+3.21,-.68,3.08,.004,'stop'],
+  const m=hall?dramaPathSample([[u,-1.04,1.22,.004],[u+.57,-1.04,1.22,.004],[u+3.21,-.68,3.08,.004,'stop'],
     [scene.end,-.68,3.08,.004]],t,.93):pos(mark.manager,-Math.PI/2);
   const r=hall?pos([.84,3.57,.004],-2.85):pos(mark.mala,2.82);
   const left=hall?DRAMA_FUNERAL_CAST[0]:DRAMA_REGISTRAR,right=hall?DRAMA_FUNERAL_CAST[1]:DRAMA_CHAIR;
@@ -1373,7 +1405,7 @@ function dramaDecisionFrame(t,board){
   const make=(who,p,form,face,lookAt,contacts=null,isFirst=false)=>{
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.22,span)):0,lip=w*.48*Math.sin(Math.PI*age*2.46)**2;
-    const a=hall&&isFirst&&!p.moving?{...p,heading:.31}:p;
+    const a=hall&&isFirst?{...p,heading:dramaFacing(p,.31,t)}:p;
     return {...who,...a,villager:form,facialGeometry:face,lookAt,contacts,featured:true,visible:true,speaking,
       action:!hall?'sit':p.moving?'walk':speaking?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       performance:speaking?{tone:who.id==='teera'?'concern':'firm',weight:w,mouth:lip,round:lip*.16,accent:w*.14}:null};
@@ -1412,9 +1444,15 @@ function dramaNamingFrame(t,board){
   const {scene,subtitle,shotIndex}=board,u=scene.start,[first,second]=scene.moments.map(m=>m.subtitle).filter(Boolean);
   const reception=shotIndex===2,staff=shotIndex===3;
   const pos=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
-  const a=reception?filmPathSample([[u,-2.81,3.74,.004],[u+.54,-2.81,3.74,.004],[u+3.7,-.79,1.63,.004,'stop'],
+  const a=reception?dramaPathSample([[u,-2.81,3.74,.004],[u+.54,-2.81,3.74,.004],[u+3.7,-.79,1.63,.004,'stop'],
     [scene.end,-.79,1.63,.004]],t,-.69):staff?pos(.88,2.47,.004,-2.59):pos(-.09,-.97,.004,.34);
-  const b=reception?pos(.78,1.86,.004,-2.91):staff?pos(-.90,2.19,.004,.33):pos(1.84,1.01,.067,2.92);
+  // Lada pins the notice within arm's reach, releases it, then steps back
+  // to the conversational mark. A fixed distant mark left her palm .76 m
+  // short of the board even at maximum anatomical reach.
+  const staffReturn=staff?dramaPathSample([[u,-1.18,2.94,.004],[u+4.86,-1.18,2.94,.004],
+    [u+6.48,-.90,2.19,.004,'stop'],[scene.end,-.90,2.19,.004]],t,1.91):null;
+  if(staffReturn)staffReturn.heading=dramaFacing(staffReturn,t<u+6.48?1.91:.33,t);
+  const b=reception?pos(.78,1.86,.004,-2.91):staff?staffReturn:pos(1.84,1.01,.067,2.92);
   const c=staff?null:pos(-1.82,.96,.068,.19);
   const left=reception?DRAMA_NAPHA:staff?DRAMA_PLOEN:DRAMA_SECRETARY;
   const right=reception||!staff?DRAMA_FUNERAL_CAST[2]:DRAMA_FUNERAL_CAST[0];
@@ -1424,8 +1462,15 @@ function dramaNamingFrame(t,board){
   const rFace=staff?DRAMA_FACIAL_GEOMETRY.lada:DRAMA_FACIAL_GEOMETRY.mala;
   const phase=filmPhase(t,u+1.83,u+3.63);
   const note=filmVector([-1.27,3.51,1.24],[-1.46,3.563,1.10],phase);
-  const blue=[-.59,.95,.899],ochre=filmVector(filmVector([-.32,1.06,.899],[.69,.98,1.118],phase),[1.08,1.01,.903],filmPhase(t,u+3.21,u+4.32));
+  // Slide the tag on the tabletop. Accelerate while pushing, then coast with
+  // decreasing speed until the receiver catches it. No seated actor follows
+  // an object across a 2.6 m table, and it never accelerates by itself.
+  const push=filmClamp((t-u-1.83)/.47,0,1),coast=filmClamp((t-u-2.30)/1.91,0,1);
+  const tagX=t<=u+2.30?-1.05+.42*push*push:-.63+1.71*(2*coast-coast*coast);
+  const blue=[-.59,.95,.899],ochre=[tagX,filmMix(1.06,1.01,(tagX+1.05)/2.13),.899];
   const contact=filmPhase(t,u+1.26,u+2.14)*(1-filmPhase(t,u+4.05,u+4.70));
+  const sender=filmPhase(t,u+1.04,u+1.54)*(1-filmPhase(t,u+1.94,u+2.30));
+  const receiver=filmPhase(t,u+3.75,u+4.21)*(1-filmPhase(t,u+4.35,u+4.75));
   const make=(who,p,form,face,lookAt,contacts=null,sitting=false)=>{
     const speaks=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaks?filmPhase(age,0,.20)*(1-filmPhase(age,span-.21,span)):0,mouth=w*.46*Math.sin(Math.PI*age*2.41)**2;
@@ -1433,13 +1478,14 @@ function dramaNamingFrame(t,board){
       action:sitting?'sit':p.moving?'walk':speaks?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       performance:speaks?{tone:reception?'concern':'warm',weight:w,mouth,round:mouth*.16,accent:w*.15}:null};
   };
-  const actors=[make(left,reception&&!a.moving?{...a,heading:.18}:a,lForm,lFace,dramaHeadMark(b,!reception&&!staff?1.30:1.55)),
-    make(right,b,rForm,rFace,staff?filmVector(note,dramaHeadMark(a,1.59),filmPhase(t,first.start-.29,first.start+.39)):
-      dramaHeadMark(a,1.55),staff?[{point:[note[0]+.104,note[1]-.06,note[2]+.21],weight:contact},null]:null,!reception&&!staff)];
+  const actors=[make(left,reception?{...a,heading:dramaFacing(a,.18,t)}:a,lForm,lFace,dramaHeadMark(b,!reception&&!staff?1.30:1.55)),
+    make(right,b,rForm,rFace,staff?filmVector(note,dramaHeadMark(a,1.59),filmPhase(t,u+4.70,u+6.65)):
+      dramaHeadMark(a,1.55),staff?[{point:[note[0]+.104,note[1]-.06,note[2]+.21],weight:contact},null]:
+      !reception?[{point:[ochre[0]+.105,ochre[1]+.018,ochre[2]+.054],weight:receiver},null]:null,!reception&&!staff)];
   if(!reception&&!staff)actors.push(make(DRAMA_FUNERAL_CAST[0],c,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,dramaHeadMark(b,1.30),
-    [null,{point:[ochre[0]-.105,ochre[1]+.018,ochre[2]+.054],weight:contact}],true));
+    [null,{point:[ochre[0]-.105,ochre[1]+.018,ochre[2]+.054],weight:sender}],true));
   if(staff)for(const [i,startY] of [5.28,6.27].entries()){
-    const a=filmPathSample([[u,3.33+i*.82,startY,.004],[u+7.3,1.32+i*.37,startY,.004,'stop'],
+    const a=dramaPathSample([[u,3.33+i*.82,startY,.004],[u+7.3,1.32+i*.37,startY,.004,'stop'],
       [scene.end,1.32+i*.37,startY,.004]],t,Math.PI);
     actors.push(make({id:'lounge-staff-'+i,name:'พนักงาน',role:'civilian'},a,
       {...DRAMA_PLOEN_FORM,face:i,hat:i?'bun':'plain',palette:dramaPalette(i?'#788f87':'#9a967e','#66706e','#b4a88f')},
@@ -1455,10 +1501,11 @@ function dramaNamingFrame(t,board){
     {end:second.start-.15,eye:[-.16,1.26,1.74],to:[-.09,1.32,1.71],target:[.88,2.47,1.54],next:[.88,2.47,1.57],fov:41,label:'เพลินถามเรื่องคำเรียกหลังประชุม'},
     {end:scene.end,eye:[.32,1.27,1.70],to:[.22,1.33,1.68],target:[-.90,2.19,1.52],next:[-.90,2.19,1.56],fov:41,label:'ลดาขอให้เรียกชื่อจริงก่อนตำแหน่ง'}
   ]:[
-    {end:u+2.66,eye:[-2.56,-1.47,2.14],to:[-2.40,-1.37,2.08],target:[-.02,1.18,1.18],next:[.05,1.18,1.20],fov:48,label:'หน้าห้องประชุม · ทั้งสองคนมีป้ายของตัวเอง'},
-    {end:first.start-.16,eye:[.23,-.04,1.57],to:[.27,.02,1.55],target:[.50,.98,1.15],next:[.60,.98,1.16],fov:40,label:'ลดาคืนป้ายมาลา ไม่เอาไปเก็บแทน'},
-    {end:second.start-.14,eye:[-1.40,-2.17,1.70],to:[-1.28,-2.12,1.68],target:[-.09,-.97,1.53],next:[-.09,-.97,1.56],fov:41,label:'เลขาฯ เรียกทั้งสองชื่อแยกกัน'},
-    {end:scene.end,eye:[-.09,.88,1.69],to:[.00,.91,1.65],target:[1.84,1.01,1.27],next:[1.84,1.01,1.31],fov:40,label:'มาลาตอบด้วยชื่อของตัวเอง'}
+    // Observe both faces from the open side of the table. The secretary
+    // stays in the scene behind the exchange, rather than filling the
+    // foreground and hiding a twin. One gentle move preserves this sightline
+    // through the slide, both spoken names, and the final answer.
+    {end:scene.end,eye:[.28,4.70,2.32],to:[.16,4.60,2.26],target:[0,1.11,1.17],next:[.02,1.12,1.18],fov:50,label:'หน้าห้องประชุม · ลดาคืนป้ายและทั้งสองตอบด้วยชื่อของตัวเอง'}
   ];
   const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
   const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,
@@ -1474,7 +1521,7 @@ function dramaFinalBoardFrame(t,board){
   const hallway=shotIndex===2,returns=shotIndex===0;
   const marks=DRAMA_BRIEFING_MARKS;
   const pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
-  const a=hallway?filmPathSample([[u,-.61,.76,.004],[u+.53,-.61,.76,.004],[u+3.54,-.59,3.60,.004,'stop'],
+  const a=hallway?dramaPathSample([[u,-.61,.76,.004],[u+.53,-.61,.76,.004],[u+3.54,-.59,3.60,.004,'stop'],
     [scene.end,-.59,3.60,.004]],t,1.57):pos(marks.manager,-Math.PI/2);
   const b=hallway?pos([.79,2.89,.004],2.7):pos(marks.mala,2.88);
   const c=hallway?pos([-1.58,4.98,.004],-1.29):pos(marks.napha,.20);
@@ -1486,7 +1533,7 @@ function dramaFinalBoardFrame(t,board){
   const make=(who,p,form,face,lookAt,contacts=null,heading=null)=>{
     const speaks=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaks?filmPhase(age,0,.20)*(1-filmPhase(age,span-.21,span)):0,mouth=w*.47*Math.sin(Math.PI*age*2.42)**2;
-    const a=heading!==null&&!p.moving?{...p,heading}:p;
+    const a=heading!==null?{...p,heading:dramaFacing(p,heading,t)}:p;
     return {...who,...a,speaking:speaks,villager:form,facialGeometry:face,visible:true,featured:true,lookAt,contacts,
       action:!hallway?'sit':p.moving?'walk':speaks?'talk':'idle',actionTime:p.moving?t-p.segmentStart:t,
       performance:speaks?{tone:who.id==='teera'?'concern':'firm',weight:w,mouth,round:mouth*.16,accent:w*.15}:null};
@@ -1494,7 +1541,8 @@ function dramaFinalBoardFrame(t,board){
   const h=hallway?1.57:1.30,l=dramaHeadMark(a,h),r=dramaHeadMark(b,h);
   const actors=[
     make(aWho,a,aForm,aFace,filmVector(hallway?dramaHeadMark(c,1.55):docs,r,filmPhase(t,first.start-.43,first.start+.27)),
-      hallway?null:[null,{point:[docs[0]-.07,docs[1]+.078,docs[2]+.065],weight:slide}],hallway?-.53:null),
+      hallway?null:returns?[null,{point:[docs[0]-.07,docs[1]+.078,docs[2]+.065],weight:slide}]:
+        [{point:[docs[0]-.07,docs[1]+.078,docs[2]+.065],weight:slide},null],hallway?-.53:null),
     make(bWho,b,hallway?DRAMA_FORMAL[1]:DRAMA_LADA_DAY,hallway?DRAMA_FACIAL_GEOMETRY.teera:DRAMA_FACIAL_GEOMETRY.lada,l),
     make(hallway?DRAMA_INTERVIEWER:DRAMA_REGISTRAR,c,hallway?DRAMA_INTERVIEWER_FORM:DRAMA_REGISTRAR_FORM,
       hallway?DRAMA_INTERVIEWER_FACE:DRAMA_REGISTRAR_FACE,l)];
@@ -1521,10 +1569,10 @@ function dramaFinalMorningFrame(t,board){
   const lab=shotIndex===3,river=shotIndex===4,staff=shotIndex===5,temple=shotIndex===6;
   const at=(x,y,z,heading)=>({x,y,z,heading,moving:false,segmentStart:u});
   const a=lab?at(1.08,2.62,.004,-2.93):river?at(-.82,2.46,.004,.52):staff?
-    filmPathSample([[u,-1.86,.48,.004],[u+.54,-1.86,.48,.004],[u+3.45,-.38,2.49,.004,'stop'],
+    dramaPathSample([[u,-1.86,.48,.004],[u+.54,-1.86,.48,.004],[u+3.45,-.38,2.49,.004,'stop'],
       [scene.end,-.38,2.49,.004]],t,.88):at(-2.75,7.62,.026,.21);
   const b=lab?at(-1.11,2.34,.004,.18):river?at(.98,3.22,.004,-2.76):staff?at(1.33,3.25,.004,-2.60):
-    filmPathSample([[u,.73,4.22,.026],[u+.84,.73,4.22,.026],[u+4.14,-.85,7.44,.026,'stop'],
+    dramaPathSample([[u,.73,4.22,.026],[u+.84,.73,4.22,.026],[u+4.14,-.85,7.44,.026,'stop'],
       [scene.end,-.85,7.44,.026]],t,1.61);
   const left=lab?DRAMA_NAPHA:river||staff?DRAMA_FUNERAL_CAST[0]:DRAMA_FLOWER_VENDOR;
   const right=lab||temple?DRAMA_FUNERAL_CAST[0]:river?DRAMA_FUNERAL_CAST[3]:DRAMA_PLOEN;
@@ -1535,12 +1583,14 @@ function dramaFinalMorningFrame(t,board){
   const place=filmPhase(t,u+2.24,u+4.68);
   const openTag=filmVector([.60,2.41,.991],[.28,2.46,.861],place);
   const tagOther=[-.28,2.43,.861];
-  const ribbon=filmVector([b.x-.27,b.y+.14,1.147],[-1.94,8.38,1.062],filmPhase(t,u+4.20,u+5.41));
+  // Return the ribbon to the near edge of the table, inside its footprint
+  // and inside Lada's reach, rather than reaching through the far corner.
+  const ribbon=filmVector([b.x-.27,b.y+.14,1.147],[-1.65,8.22,1.062],filmPhase(t,u+4.20,u+5.41));
   const ribbonContact=1-filmPhase(t,u+5.43,u+5.81);
   const make=(who,a,form,face,lookAt,contacts=null,heading=null)=>{
     const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
     const w=speaking?filmPhase(age,0,.19)*(1-filmPhase(age,span-.20,span)):0,mouth=w*.46*Math.sin(Math.PI*age*2.41)**2;
-    const mark=heading!==null&&!a.moving?{...a,heading}:a;
+    const mark=heading!==null?{...a,heading:dramaFacing(a,heading,t)}:a;
     return {...who,...mark,speaking,villager:form,facialGeometry:face,lookAt,contacts,visible:true,featured:true,
       action:a.moving?'walk':speaking?'talk':'idle',actionTime:a.moving?t-a.segmentStart:t,
       performance:speaking?{tone:lab?'concern':'warm',weight:w,mouth,round:mouth*.16,accent:w*.14}:null};
@@ -1554,7 +1604,7 @@ function dramaFinalMorningFrame(t,board){
     weight:filmPhase(t,u+1.70,u+2.21)*(1-filmPhase(t,u+4.68,u+5.04))},null]:null,staff?.34:null),
     make(right,b,rForm,rFace,lookR,temple?[{point:[ribbon[0]+.09,ribbon[1]-.014,ribbon[2]+.057],weight:ribbonContact},null]:null,temple?2.94:null)];
   if(staff)for(const [i,y] of [5.13,6.10,5.81].entries()){
-    const q=filmPathSample([[u,-3.90+i*.28,y,.004],[u+6.15+i*.45,-.56+i*.96,y,.004,'stop'],
+    const q=dramaPathSample([[u,-3.90+i*.28,y,.004],[u+6.15+i*.45,-.56+i*.96,y,.004,'stop'],
       [scene.end,-.56+i*.96,y,.004]],t,0);
     actors.push(make({id:'final-staff-'+i,name:'พนักงาน',role:'civilian'},q,
       {...DRAMA_PLOEN_FORM,face:i,hat:i===1?'bun':'plain',palette:dramaPalette(['#7d9387','#8a8295','#87968c'][i],'#68706b','#b7ac99')},
@@ -1575,7 +1625,7 @@ function dramaFinalMorningFrame(t,board){
     {end:scene.end,eye:[-.39,2.11,1.72],to:[-.28,2.20,1.69],target:[1.33,3.25,1.52],next:[1.33,3.25,1.55],fov:41,label:'เพลินเรียกเธอว่าคุณลดา'}
   ]:[
     {end:u+3.94,eye:[-2.90,3.53,2.24],to:[-2.75,3.71,2.17],target:[-1.74,7.87,1.28],next:[-1.71,7.88,1.31],fov:48,label:'ศาลาเดิม · ไม่มีรูปตั้งอยู่'},
-    {end:first.start-.15,eye:[-.69,7.53,1.87],to:[-.76,7.63,1.82],target:[-1.92,8.40,1.10],next:[-1.92,8.40,1.11],fov:39,label:'ลดาคืนริบบิ้นและปล่อยให้โต๊ะว่าง'},
+    {end:first.start-.15,eye:[-.69,7.53,1.87],to:[-.76,7.63,1.82],target:[-1.65,8.24,1.10],next:[-1.65,8.24,1.11],fov:39,label:'ลดาคืนริบบิ้นและปล่อยให้โต๊ะว่าง'},
     {end:second.start-.15,eye:[-1.43,6.19,1.73],to:[-1.50,6.28,1.69],target:[-2.75,7.62,1.51],next:[-2.75,7.62,1.55],fov:41,label:'คนขายดอกไม้ถามว่าจะให้ตั้งรูปใครแทนไหม'},
     {end:scene.end,eye:[-2.13,6.35,1.72],to:[-2.01,6.43,1.69],target:[-.85,7.44,1.52],next:[-.85,7.44,1.56],fov:41,label:'ไม่ต้องค่ะ พวกเรายังไม่ตาย'}
   ];

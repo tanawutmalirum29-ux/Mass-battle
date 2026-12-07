@@ -51,7 +51,14 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     else for(let i=1;i<p.length-1;i++)mesh.tri(p[0],p[i],p[i+1],colour);
   }
   const count=far?6:fine?16:10;
-  const {ring,oval}=storyHeadPrimitives(face,count,far);
+  const {ring,oval:facetedOval}=storyHeadPrimitives(face,count,far);
+  function oval(centre,radii,colour,n){
+    if(!fine||!mesh.surfaceQuad||(colour!==skin&&colour!==hair))return facetedOval(centre,radii,colour,n);
+    const [x,y,z]=centre,[rx,ry,rz]=radii;
+    const rows=[[-1,.27],[-.43,.86],[.22,1],[.72,.76],[1,.31]].map(([h,r])=>
+      ring(a=>[x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r,z+rz*h],Math.max(8,n||8)));
+    softSurface(rows,true,colour);face(rows.at(-1),colour);
+  }
 
   // Each section sets chin, jaw, cheekbone, brow or cranium separately. The
   // mouth and lids sample this same surface, including the opening jaw.
@@ -75,10 +82,10 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
   const surface=sections.map(([z,w,front,back,x])=>ring(a=>{
     const c=Math.cos(a);return [x+c*(c>=0?front:back),width*w*Math.sin(a),z];
   }));
-  function softSurface(rows,closed){
+  function softSurface(rows,closed,colour=skin){
     if(!fine||!mesh.surfaceQuad){
       for(let k=1;k<rows.length;k++)for(let i=0;i<(closed?rows[k].length:rows[k].length-1);i++){
-        const j=(i+1)%rows[k].length;face([rows[k-1][i],rows[k-1][j],rows[k][j],rows[k][i]],skin);
+        const j=(i+1)%rows[k].length;face([rows[k-1][i],rows[k-1][j],rows[k][j],rows[k][i]],colour);
       }
       return;
     }
@@ -93,7 +100,7 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
     for(let k=1;k<vertices.length;k++)for(let i=0;i<(closed?vertices[k].length:vertices[k].length-1);i++){
       const j=(i+1)%vertices[k].length;
       mesh.surfaceQuad([vertices[k-1][i],vertices[k-1][j],vertices[k][j],vertices[k][i]],
-        [normals[k-1][i],normals[k-1][j],normals[k][j],normals[k][i]],skin);
+        [normals[k-1][i],normals[k-1][j],normals[k][j],normals[k][i]],colour);
     }
   }
   softSurface(surface,true);
@@ -193,18 +200,25 @@ function drawStoryHead(mesh,actor,pose,role,palette,level,worldPoint,time) {
   for(const polygon of costume.faces){
     const [a,b,c,d]=polygon.indices;
     if(d===undefined)mesh.tri(mounted[a],mounted[b],mounted[c],polygon.colour);
+    else if(fine&&polygon.normals&&mesh.surfaceQuad)mesh.surfaceQuad([mounted[a],mounted[b],mounted[c],mounted[d]],
+      polygon.normals.map(normal=>rotate(model?storyActorUnit([normal[0],normal[1],normal[2]/(model.height??1)]):normal)),polygon.colour);
     else mesh.quad(mounted[a],mounted[b],mounted[c],mounted[d],polygon.colour);
   }
   if(role==='mother'||child||resident?.hat==='braid'){
     const tie=child?'#cb6545':resident?palette.trim:palette.cloth;
     const side=child?-1:1;
     const lag=storyActorFabric(pose,time,side,1);
-    for(let i=0;i<(child?2:3);i++){
-      const u=i/2;
-      oval([-.141-.028*u+lag[0]*u*.32,side*(.112+.037*u)+lag[1]*u*.3,.036-.076*i],
-        [.069-.014*u,.066-.012*u,.070],hair,far?5:7);
-    }
-    oval([-.164,side*.135,child?.058:-.104],[.054,.060,.023],tie,6);
+    // A continuous plait tapers from the nape. Alternating raised folds read
+    // as intertwined hair instead of the previous stack of detached balls.
+    const length=child?.15:.245,start=child?.083:.064;
+    const braid=Array.from({length:far?5:9},(_,row)=>{
+      const u=row/(far?4:8),radius=(.065-.031*u)*(1-.23*Math.sin(u*Math.PI*4)**2);
+      const center=[-.149-.034*u+lag[0]*u*u*.32,side*(.108+.039*u)+lag[1]*u*u*.30,start-length*u];
+      return ring(a=>[center[0]+Math.cos(a)*radius,center[1]+Math.sin(a)*radius*.91,center[2]],far?6:10);
+    }).reverse();
+    softSurface(braid,true,hair);face(braid[0],hair);face(braid.at(-1),hair);
+    const tip=braid[1].reduce((sum,p)=>sum.map((v,i)=>v+p[i]/braid[1].length),[0,0,0]);
+    oval(tip,[.040,.041,.017],tie,6);
   }
 }
 
@@ -370,6 +384,22 @@ function storyHeadCostume(role,palette,level,width,hat){
     if(!far&&child){
       face([[.091,-.14,.186],[.174,-.078,.180],[.174,.049,.146],[.135,.116,.150],[.143,.092,.101]],hair);
     }
+  }
+  // Keep the visible haircut rounded without smoothing a crown, helmet edge
+  // or fabric seam into it. Shared scalp vertices are cached with the mesh.
+  if(level===2){
+    const accumulated=new Map();
+    for(const polygon of faces){
+      if(polygon.colour!==hair)continue;
+      const [a,b,c]=polygon.indices.map(i=>points[i]);
+      const normal=storyActorCross(b.map((v,i)=>v-a[i]),c.map((v,i)=>v-a[i]));
+      for(const i of polygon.indices){
+        const sum=accumulated.get(i)||[0,0,0];
+        accumulated.set(i,sum.map((v,j)=>v+normal[j]));
+      }
+    }
+    for(const polygon of faces)if(polygon.colour===hair&&polygon.indices.length===4)
+      polygon.normals=polygon.indices.map(i=>storyActorUnit(accumulated.get(i)));
   }
   const model={points,faces};
   if(storyHeadCostumes.size>=128)storyHeadCostumes.delete(storyHeadCostumes.keys().next().value);
