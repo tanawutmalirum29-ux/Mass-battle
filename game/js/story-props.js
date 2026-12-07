@@ -13,6 +13,9 @@ const FILM_BOWL_CHIP=filmOffset(FILM_BOWL_HOME,FILM_CHIP_OFFSET);
 // The family cart faces north at rest. The front seat stands on its plank deck.
 const FILM_CART_STOP=[0,-63],FILM_CART_SEAT={forward:1.69,side:-.28,deck:.87,top:1.15};
 const FILM_CHILD_SEAT=[FILM_CART_STOP[0]-FILM_CART_SEAT.side-.22,FILM_CART_STOP[1]+FILM_CART_SEAT.forward,FILM_CART_SEAT.deck];
+// East of the bridge, on the outer (south) shore. The workshop is the
+// direction of the answer, not a reveal of who knocks.
+const FILM_DYER_YARD=Object.freeze({x:25,y:-48,pierX:22.7,boatX:26,boatY:-40.35});
 // Physical kitchen furniture and reserve platform share the same marks with
 // the authored walking routes, cargo score and stage mesh.
 const FILM_KITCHEN={bench:{x:-15,y:12.96,z:.44,width:.86,depth:.76,height:.11},

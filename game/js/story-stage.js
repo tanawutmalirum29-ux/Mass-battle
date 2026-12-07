@@ -592,6 +592,54 @@ function drawStoryWheelRut(mesh,floors) {
     mesh.ellipsoid(x+dx,y+dy,.06,r,r*1.45,r*.62,'#917855',7);
   }
 }
+// Built into the static mesh: no new animated geometry, actor or per-frame load.
+function storyStageDyerYard(mesh) {
+  const {x,y,pierX,boatX,boatY}=FILM_DYER_YARD,wood='#735043',deck='#8e7157',beam='#58463a';
+  // Gravel track from the main road to the shed and down to the jetty.
+  storyStageFloor(mesh,14.2,-46.5,17.6,1.8,.026,'#a59776');
+  storyStageFloor(mesh,22.7,-45.55,2.2,2.2,.027,'#a59776');
+  storyStageFloor(mesh,x,y,8.35,5.25,.02,'#807656');
+  mesh.box(x,y,0,7.8,4.6,.28,'#8f8b71');
+  mesh.box(x,y-2.18,.28,7.8,.22,2.55,'#ae9676');
+  for(const dx of [-3.77,3.77]) {
+    mesh.box(x+dx,y-.72,.28,.2,3.12,2.53,'#bda382');
+    mesh.box(x+dx,y+2.16,.28,.25,.24,2.58,beam);
+  }
+  mesh.box(x,y+2.18,2.59,7.95,.22,.24,beam);
+  mesh.box(x-.15,y+2.18,.28,.18,.18,2.34,beam);
+  storyStageRoof(mesh,x,y,2.85,8.7,5.4,1.2,'#667069','#53615e');
+  for(const [dx,dy,liquid] of [[-2.8,1.45,'#476a83'],[-1.45,1.49,'#684f80'],[1.9,1.63,'#8f6a4c']])
+    storyStageBowl(mesh,x+dx,y+dy,.30,.47,.63,liquid);
+  // Racks face the camera and make the dye works read without a sign or actor.
+  const rackY=y+2.83;
+  for(const dx of [-2.9,2.7])mesh.box(x+dx,rackY,.12,.13,.13,2.34,beam);
+  mesh.cylinder([x-2.95,rackY,2.23],[x+2.75,rackY,2.23],.035,wood,5);
+  for(const [dx,width,drop,colour] of [[-2.6,1.13,1.12,'#516e9b'],[-1.24,1.04,1.47,'#7477a3'],[.04,1.14,1.04,'#886383'],[1.44,.89,1.34,'#a38665']]){
+    for(let k=0;k<5;k++){
+      const a=k/5,b=(k+1)/5;
+      const edge=(u,z)=>[x+dx+u*width,rackY+.054*Math.sin(u*Math.PI*5)+(z<2?.09:0),z];
+      mesh.quad(edge(a,2.22),edge(b,2.22),edge(b,2.22-drop),edge(a,2.22-drop),colour);
+    }
+  }
+  // Landing rests on posts, over the southern bank slope and the water.
+  mesh.box(pierX,-42.02,.08,1.64,4.74,.13,wood);
+  for(let i=0;i<16;i++)mesh.box(pierX,-39.83-i*.29,.209,1.68,.275,.055,i%3?deck:'#9c7a5c');
+  for(const sx of [-.69,.69])for(const sy of [-40.1,-42.25,-43.66])
+    mesh.box(pierX+sx,sy,-1.02,.16,.19,1.59,beam);
+  mesh.box(pierX,-44.46,.035,1.67,.25,.08,deck);
+  // Moored empty workboat; flared sides and two benches, not a floating box.
+  const outline=[[-2.03,0],[-1.3,-.57],[1.14,-.62],[2.03,0],[1.12,.60],[-1.3,.58]];
+  const ring=(q,z)=>outline.map(([xx,yy])=>[boatX+xx*q,boatY+yy*q,z]);
+  const top=ring(1,-.21),bottom=ring(.72,-.67),inner=ring(.86,-.31);
+  for(let i=0;i<top.length;i++){
+    const j=(i+1)%top.length;
+    mesh.quad(bottom[i],bottom[j],top[j],top[i],i%2?'#725047':'#875d4e');
+    mesh.quad(top[i],top[j],inner[j],inner[i],'#ac8467');
+    mesh.tri([boatX,boatY,-.49],inner[i],inner[j],'#785a49');
+  }
+  for(const dx of [-.64,.68])mesh.box(boatX+dx,boatY,-.37,.33,.87,.09,'#a4866d');
+  mesh.cylinder([boatX-2.03,boatY,-.20],[pierX+.69,-40.1,.42],.024,'#bda78a',4);
+}
 function buildStorySet(mesh,{partitionFloors=true}={}) {
   const grass='#738360',stone='#b9b49c';
   // The river bed stays below the entire landscape. All walkable surfaces are
@@ -636,6 +684,7 @@ function buildStorySet(mesh,{partitionFloors=true}={}) {
     mesh.box(side*6,-38,.25,.45,11.4,.65,'#b0b29c');
     for(const yy of [-42.5,-38,-33.5]) mesh.box(side*6,yy,.25,.65,.65,.92,'#d0c7aa');
   }
+  storyStageDyerYard(mesh);
   const {west,east,south,north}=STORY_CITY_BOUNDS;
   storyStageWall(mesh,(west-6)/2,south,-6-west);
   storyStageWall(mesh,(east+6)/2,south,east-6);
