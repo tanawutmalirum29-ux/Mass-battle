@@ -632,6 +632,9 @@ test('Still Alive episode eleven uses two separate names and keeps responsibilit
   assert.equal(r.last,5);assert.equal(r.lines.length,10);assert.equal(r.staff,2);assert.equal(r.handoff,'หนังสือขอถอนตัว');
   assert.deepEqual(Array.from(r.props,q=>q[0]),['ป้ายชื่อลดา','ป้ายชื่อมาลา']);
   assert.ok(r.props.every(x=>x[1]<.95),'both name tags rest on the table');
+  assert.match(r.lines[0].text,/คดีที่ริมน้ำจะดำเนินต่อ/);
+  assert.doesNotMatch(r.lines[0].text,/อุบัติเหตุ/);
+  assert.equal(r.lines[0].start,7.32);assert.equal(r.lines[0].end,17.22);
   assert.match(r.lines[3].text,/ไม่ได้ลบมัน/);
   assert.deepEqual(Array.from(r.sample,q=>q[1]),['registrar','board-chair','teera','lada','napha','mala','ploen','lada','board-secretary','mala']);
   for(let i=0;i<r.lines.length;i++){assert.equal(r.sample[i][0],r.lines[i].text);assert.ok(r.sample[i][2]);}
