@@ -513,7 +513,7 @@ const FILM_EARLY_WINCH_INSERT={start:108,end:114,eye:[-2,-25.6,2.30],target:[-5.
 const FILM_THUMB_INSERT={start:FILM_THUMB_CUE,end:FILM_THUMB_CUE+2.6,eye:[-22.2,-6.1,1.62],target:filmOffset(FILM_BOWL_SHOW,[.02,0,.02]),fov:34};
 const FILM_SHOTS = [
   {start:0,end:5,eye:[128,-130,108],endEye:[68,-79,73],target:[0,28,6],endTarget:[-10,8,3],fov:47,label:'ภาพเปิดอรุณนคร · ย่านเมือง พระราชวัง และกำแพงชั้นนอก'},
-  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.55,1.82],target:[-22.30,-3.60,1.12],endTarget:[-22.42,-4.05,1.42],fov:48,endFov:42,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
+  {start:5,end:13,eye:[-21.95,-7.92,2.08],endEye:[-22.12,-6.85,1.90],target:[-22.30,-3.60,1.12],endTarget:[-22.42,-4.05,1.12],fov:48,endFov:44,label:'ทางเดินตลาด · ผ้าทอ เตาขนม และแผงเครื่องปั้น'},
   {start:13,end:23,eye:[-21.74,-7.82,1.92],endEye:[-21.75,-7.46,1.80],target:[-22.54,-4.31,1.28],fov:43,
     insert:FILM_THUMB_INSERT,label:'ชามใบบิ่นของคนเรือ · ป้าแป้นกับยายอุ่น'},
   {start:23,end:35,eye:[-4.75,-56.9,2.65],endEye:[-4.2,-57.4,2.5],target:[-.79,-61.82,.81],endTarget:[-1.05,-61.7,.8],fov:41,endFov:42,
