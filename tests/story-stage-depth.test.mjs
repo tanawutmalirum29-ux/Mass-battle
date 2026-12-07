@@ -134,3 +134,23 @@ test('shot eight lowers the background mesh cost without culling the cast or dow
   assert.equal(api.filmFrameAt(49.249).camera.foregroundCast,undefined);
   assert.equal(api.filmFrameAt(54).camera.foregroundCast,undefined);
 });
+
+test('the flooded cart road has a continuous muddy shoulder and a deeper bed below the axle',()=>{
+  const local=new api.StoryMesh(),wet=[];
+  context.drawStoryWheelRut(local,wet);
+  const [opening]=wet;
+  assert.equal(wet.length,1,'avoid extra coplanar floor strips for the software painter');
+  assert.ok(opening.opening);
+  assert.ok(opening.y1-opening.y0>9.5&&opening.y1-opening.y0<10.5);
+  const points=[];
+  for(let i=0;i<local.data.length;i+=9)points.push(local.data.slice(i,i+3));
+  assert.ok(points.every(p=>p.every(Number.isFinite)));
+  const minZ=Math.min(...points.map(p=>p[2])),depth=opening.z-minZ;
+  assert.ok(depth>=.25&&depth<=.35,'measure the bed below the road, not below the water');
+  const stop=api.filmFrameAt(26.5).cart;
+  const wheelX=stop.x-1.20,wheelY=stop.y+1.15,axle=stop.z+.59-stop.sink;
+  const water=points.filter(([x,y,z])=>Math.hypot(x-wheelX,y-wheelY)<.85&&Math.abs(z-.044)<1e-6);
+  assert.ok(water.length>=4,'muddy water lies inside the actual wheel rut');
+  assert.ok(Math.abs(axle-.044)<.02,'water reaches close to the axle while it is stuck');
+  assert.ok(api.filmFrameAt(145.65).cart.sink<.001,'the rescue still raises the wheel fully');
+});

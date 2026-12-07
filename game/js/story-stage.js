@@ -572,20 +572,56 @@ function storyStageOuterDistricts(mesh) {
 function drawStoryWheelRut(mesh,floors) {
   const x=FILM_CART_STOP[0]-1.20,y=FILM_CART_STOP[1]+1.15;
   const road=.025,halfWidth=.78;
-  floors.push({x0:x-halfWidth,x1:x+halfWidth,y0:y-1.68,y1:y+2.0,z:road,opening:true});
+  // One road opening in both renderers, filled by a continuous surface
+  // below the cart. The curved mud boundary is geometry, not stacked slabs.
+  const left=-2.04,right=4.04,lo=-4.96,hi=5.02;
+  floors.push({x0:x+left,x1:x+right,y0:y+lo,y1:y+hi,z:road,opening:true});
+  const marks=[lo,-4.45,-3.72,-2.9,-2.21,-1.68,-1.1,-.6,0,.64,1.30,2,2.59,3.37,4.12,4.6,hi];
+  const bounds=a=>{
+    const width=2.80*Math.pow(Math.max(0,1-((a+.05)/5.07)**2),.62);
+    const drift=.92+.18*Math.sin(a*1.69);
+    return [Math.max(left,drift-width*.92),Math.min(right,drift+width)];
+  };
+  for(let i=1;i<marks.length;i++){
+    const from=marks[i-1],to=marks[i],mid=(from+to)/2;
+    const [al,ar]=bounds(from),[bl,br]=bounds(to);
+    const patch=(ax,bx,cx,dx,colour)=>mesh.quad([x+ax,y+from,.025],[x+bx,y+from,.025],
+      [x+cx,y+to,.025],[x+dx,y+to,.025],colour);
+    patch(left,al,bl,left,'#b6a88b');patch(ar,right,right,br,'#b6a88b');
+    const brown=i%4===0?'#82705c':i%4===1?'#84725d':'#80705b';
+    if(mid>-1.68&&mid<2){
+      patch(al,-halfWidth,-halfWidth,bl,brown);patch(halfWidth,ar,br,halfWidth,brown);
+    }else patch(al,ar,br,bl,brown);
+  }
+  // Shallow standing water on the shoulders; the axle sits in the deep cut.
+  for(const [dx,dy,rx,ry] of [[2.50,-2.3,.73,1.36],[2.34,.26,.75,1.67],
+    [-1.30,.07,.42,1.25],[1.06,2.91,.72,.56],[-.27,-3.4,.48,.60]]){
+    const ring=(a,r,z)=>[x+dx+Math.cos(a)*rx*r*(1+.05*Math.sin(3*a)),
+      y+dy+Math.sin(a)*ry*r*(1+.06*Math.cos(2*a)),z];
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,b=(i+1)*Math.PI/6;
+      mesh.quad(ring(a,1.12,.037),ring(b,1.12,.037),ring(b,1,.042),ring(a,1,.042),'#746148');
+      mesh.tri([x+dx,y+dy,.042],ring(a,1,.042),ring(b,1,.042),i%5?'#766d60':'#7d7568');
+    }
+  }
   const rows=[[-1.68,0,0],[-1.29,.40,.11],[-.62,.56,.19],[.10,.60,.18],
     [.88,.52,.14],[1.56,.32,.08],[2.0,0,0]];
-  let previous;
+  let previous,previousWater;
   for(const [along,width,bank] of rows){
     const point=(side,height)=>[x+side,y+along,height],bend=.055*Math.sin(along*3)*width;
-    const water=bank?-.095:road;
+    const bottom=bank?-.285:road;
     const row=[point(-halfWidth,road),point(bend-width*1.23,road),point(bend-width,road+bank),
-      point(bend-width*.54,water),point(bend+width*.49,water),point(bend+width*.92,road+bank*.73),
+      point(bend-width*.54,bottom),point(bend+width*.49,bottom),point(bend+width*.92,road+bank*.73),
       point(bend+width*1.21,road),point(halfWidth,road)];
     if(previous){
       const colours=['#b0a183','#8e7653','#5c4733','#463a2c','#5f4d37','#8a7354','#b0a183'];
       for(let i=0;i<colours.length;i++)mesh.quad(previous[i],previous[i+1],row[i+1],row[i],colours[i]);
     }
+    // Opaque silt water sits near the axle, while the bed remains 32 cm below the road.
+    const waterZ=bank?.044:road,w=width*.64;
+    const surface=[point(bend-w,waterZ),point(bend+w,waterZ)];
+    if(previousWater)mesh.quad(previousWater[0],previousWater[1],surface[1],surface[0],'#74685a');
+    previousWater=surface;
     previous=row;
   }
   for(const [dx,dy,r] of [[-.57,-.58,.12],[.49,-.29,.09],[-.61,.26,.085],[.53,.80,.11],[-.44,1.22,.07]]){
