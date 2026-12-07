@@ -654,3 +654,31 @@ test('the bread shot keeps the baker and the reserved pair readable, then shows 
     }
   }
 });
+
+test('Sai looks toward Rin while asking for help and the wagon stays readable in both orientations',()=>{
+  for(let tick=0;tick<130;tick++){
+    const time=120+tick/10,frame=api.filmFrameAt(time),cam=frame.camera;
+    const sai=frame.actors.find(a=>a.id==='mother'),mali=frame.actors.find(a=>a.id==='child'),rin=frame.actors.find(a=>a.id==='scout');
+    assert.equal(frame.shot.number,18);
+    if(time<129.9)assert.equal(sai.action,'inspect','preserve the authored stance beside the cart');
+    if(time>=123.22&&time<129.5){
+      assert.equal(frame.subtitle.speaker,'mother');
+      assert.equal(sai.gazeTarget[0],rin.x);
+      assert.equal(sai.gazeTarget[1],rin.y);
+    }
+    if(time>=123.25&&time<=126.55){
+      const pose=api.storyActorPose(sai,time),face=sai.heading+pose.headYaw,dx=cam.eye[0]-sai.x,dy=cam.eye[1]-sai.y;
+      assert.ok((dx*Math.cos(face)+dy*Math.sin(face))/Math.hypot(dx,dy)>.47,
+        'the voiced request starts from a readable three-quarter angle');
+    }
+    for(const aspect of [16/9,1,9/16]){
+      for(const actor of [sai,mali]){
+        const mark=landmarks(frame,actor).find(q=>q.name==='head').p,p=project(mark,cam,aspect);
+        assert.ok(p.depth>.12&&p.x>.1&&p.x<.9&&p.y>.13&&p.y<.73,`${actor.id} face stays in view at ${time}`);
+        if(time>=123.3&&time<130)assert.ok(!frame.actors.some(a=>a.id!==actor.id&&a.visible!==false&&rayHitsActor(cam.eye,mark,a)));
+      }
+    }
+  }
+  assert.equal(api.filmFrameAt(133.001).shot.number,19);
+  assert.equal(api.filmFrameAt(133.001).actors.find(a=>a.id==='mother').gazeTarget,null);
+});
