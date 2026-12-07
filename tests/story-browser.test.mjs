@@ -930,3 +930,42 @@ test('shot recording selection previews the upper-right debug badge without seek
   const at=(...drawn)=>({drawn,time:7.5});
   assert.deepEqual(result,{normal:at(),selected:at(2),hidden:at(),restored:at(2),active:at(2),cleared:at(),locked:true});
 });
+
+test('shot PNG always has exactly one reference badge with video debug on or off',{timeout:35000},async t=>{
+  const page=await open(t,{sdk:true,noGL:true});
+  for(const [selected,active,debug,reference,overlay] of [[true,false,true,false,true],[true,false,false,false,false],
+    [true,true,true,false,true],[true,true,false,false,false],[false,false,false,true,true],[false,false,true,false,false]]){
+    const file=page.waitForEvent('download');
+    const evidence=await page.evaluate(({selected,active,debug,reference,overlay})=>{
+      storyVideoEndTake();setStoryReferenceMode(false);storyVideoSetSelection(selected?'2,15':'');
+      canvas.width=360;canvas.height=640;
+      setStoryShotDebug(debug);
+      if(reference)setStoryReferenceMode(true);
+      const target=reference?storyPlayer.film.shots[storyPlayer.film.shotIndex].start+1.2:9.2;
+      seekStoryFilm(target);
+      if(active)storyVideoBeginTake();
+      const actual=drawStoryReference,draws=[];
+      try{
+        drawStoryReference=(g,...args)=>{draws.push(g.canvas===canvas?'live':'photo');return actual(g,...args);};
+        renderStoryFilm();
+        const expected=document.createElement('canvas');expected.width=canvas.width;expected.height=canvas.height;
+        const g=expected.getContext('2d',{alpha:false});g.drawImage(canvas,0,0);
+        if(!overlay)actual(g,storyPlayer.story,storyPlayer.frame);
+        window.expectedBadgePng=g.getImageData(0,0,expected.width,expected.height).data;
+        saveStorySnapshot();
+      } finally{drawStoryReference=actual;}
+      return {draws,time:storyPlayer.film.time};
+    },{selected,active,debug,reference,overlay});
+    assert.deepEqual(evidence.draws,overlay?['live']:['photo']);
+    const saved=await file;
+    const bytes=await readFile(await saved.path());
+    const exact=await page.evaluate(async encoded=>{
+      const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+encoded)).blob());
+      const image=document.createElement('canvas');image.width=bitmap.width;image.height=bitmap.height;
+      const ctx=image.getContext('2d',{alpha:false});ctx.drawImage(bitmap,0,0);bitmap.close();
+      const actual=ctx.getImageData(0,0,image.width,image.height).data;
+      return actual.every((byte,i)=>byte===expectedBadgePng[i]);
+    },bytes.toString('base64'));
+    assert.ok(exact,'downloaded pixels must match the original frame with a single badge');
+  }
+});

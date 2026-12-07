@@ -56,6 +56,10 @@ function setStoryReferenceMode(enabled) {
   refreshStudioControls();
 }
 
+function storyReferenceVisible() {
+  return storyPlayer.referenceMode||storyPlayer.shotDebug&&(storyVideo.active||storyVideo.enabled);
+}
+
 function drawStoryReference(g,story,frame) {
   const {width,height}=g.canvas;
   const font=Math.max(12,Math.round(Math.min(width,height)*.017));
@@ -98,7 +102,8 @@ function saveStorySnapshot() {
   photo.width=canvas.width;photo.height=canvas.height;
   const g=photo.getContext('2d',{alpha:false});
   g.drawImage(canvas,0,0);
-  if(!storyPlayer.referenceMode&&!storyVideo.active) drawStoryReference(g,story,frame);
+  // PNGs always have one reference badge, even when video debug is off.
+  if(!storyReferenceVisible())drawStoryReference(g,story,frame);
   const shot=String(frame.shot.number).padStart(2,'0');
   const filename=story.id+'-ep'+story.episode+'-shot'+shot+'-'+Math.floor(frame.time*1000)+'ms.png';
   const status=$('storySnapshotStatus');

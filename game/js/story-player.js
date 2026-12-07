@@ -479,7 +479,7 @@ function renderStoryFilm() {
   ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
   drawFilmPicture(frame,ctx,w,h);
   drawStoryCaptions(frame,w,h);
-  if(storyPlayer.referenceMode||storyPlayer.shotDebug&&(storyVideo.active||storyVideo.enabled))drawStoryReference(ctx,storyPlayer.story,frame);
+  if(storyReferenceVisible())drawStoryReference(ctx,storyPlayer.story,frame);
   const frozen=storyPlayer.frozenFrame;
   if(frozen.width!==w||frozen.height!==h){frozen.width=w;frozen.height=h;}
   frozen.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
