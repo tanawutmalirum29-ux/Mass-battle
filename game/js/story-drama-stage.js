@@ -1019,3 +1019,111 @@ function drawDramaLodgingPhoto(mesh,frame){
     area(u-.012,head-.003,u+.012,head+.019,'#bdb19e',.006);
   }
 }
+const DRAMA_WORKSHOP_MARKS={serm:[.90,1.26,.004],ploen:[-.88,1.19,.004],log:[.09,1.24,.851]};
+function buildDramaWorkshop(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const metal='#778782',wood='#897254',shadow='#636957',water='#668c90';
+  mesh.quad([-68,-18,-.32],[68,-18,-.32],[68,15,-.32],[-68,15,-.32],water);
+  mesh.box(0,.88,-.31,12.43,9.2,.312,'#8e9381');
+  const roof=[
+    [-5.95,-3.91,3.1],[0,-3.91,4.20],[5.95,-3.91,3.1],
+    [-5.95,5.39,3.1],[0,5.39,4.20],[5.95,5.39,3.1]
+  ];
+  mesh.quad(roof[0],roof[1],roof[4],roof[3],'#7c8d82');mesh.quad(roof[1],roof[2],roof[5],roof[4],'#788a82');
+  for(const x of [-5.57,5.57])for(const y of [-3.47,.84,4.95])box(x,y,.018,.17,.16,3.18,metal);
+  for(const x of [-5.48,5.48])box(x,.88,3.04,.19,8.52,.128,metal);
+  for(const y of [-3.13,1.1,4.66])box(0,y,3.12,11.11,.21,.135,metal);
+  box(-5.69,.94,.04,.14,8.2,2.89,'#a4a18b');
+  for(const y of [-2.81,-1.18,.41,2.10,3.70])box(-5.608,y,.04,.061,.10,2.87,wood);
+  for(const x of [-3.90,3.90])box(x,-3.55,.065,3.18,.12,2.86,'#a6a18a');
+  // Far bank is a layered horizon beyond the workshop, not an exact address.
+  buildDramaBangkokSkyline(mesh,78,false);
+  for(let n=0;n<12;n++){
+    const x=-31+n*5.55;box(x,18.72,-.16,4.51,5.0,2.81+(n%3)*.68,n%2?'#a89c84':'#959e96');
+    box(x,16.20,.79,1.81,.068,1.26,'#768d87');
+  }
+  // Parked shallow boat at the repair bay under its own stands.
+  const rim=(x,y,z)=>[x-3.66,y+1.82,z];
+  for(const side of [-1,1]){
+    mesh.quad(rim(-.30,2.43,.52),rim(side*.69,1.40,.57),rim(side*.64,-1.74,.55),rim(0,-2.26,.56),'#699082');
+    mesh.quad(rim(0,2.31,.24),rim(side*.43,1.60,.23),rim(side*.41,-1.64,.23),rim(0,-2.20,.30),'#758d7c');
+    for(const y of [1.32,-1.37])box(-3.66+side*.411,1.82+y,.013,.37,.49,.245,shadow);
+  }
+  for(const y of [.65,2.0,3.18])box(-3.66,y,.499,1.01,.17,.071,wood);
+  // Workbench and slim shelf: the story ledger has a distinct paper silhouette.
+  box(0,1.23,.794,1.18,1.04,.055,wood);
+  for(const x of [-.47,.47])for(const y of [.82,1.62])box(x,y,.017,.087,.085,.776,shadow);
+  box(0,1.22,.846,.78,.62,.012,'#a58e6b');
+  for(const x of [2.87,3.45])box(x,3.15,.029,.63,.59,.53,'#8c8f79');
+  box(3.55,3.18,.581,.60,.65,.046,'#a6a591');
+  for(const y of [2.72,3.58]){
+    mesh.cylinder([4.31,y,.04],[4.31,y,.64],.273,'#909e87',9,.30);
+    mesh.cylinder([4.31,y,.16],[4.31,y,.21],.287,'#6f8580',9);
+  }
+}
+
+function drawDramaWorkshopLedger(mesh,frame){
+  const obj=frame.props?.find(p=>p.id==='workshop-ledger');
+  if(!obj)return;
+  const [x,y,z]=obj.point;
+  mesh.box(x,y,z,.545,.346,.012,'#7d8170');
+  for(const s of [-1,1]){
+    mesh.box(x+s*.126,y,z+.012,.246,.318,.014,'#d4c3a0');
+    for(let j=0;j<6;j++)mesh.box(x+s*.118,y+.108-j*.042,z+.027,.176+(j%2)*.023,.009,.003,'#a39679');
+  }
+  mesh.box(x,y,z+.026,.018,.318,.007,'#bdab87');
+  mesh.box(x+.142,y-.014,z+.031,.172,.016,.003,'#ad8157');
+}
+
+function buildDramaRecordsHall(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const wall='#a6b9b1',band='#839f9b',grey='#c8cfc1',metal='#829290',cyan='#749291';
+  box(0,1.95,-.15,9.40,15.9,.152,'#a5b9b0');
+  box(0,1.95,3.41,9.46,15.9,.152,grey);
+  for(const x of [-4.56,4.56]){
+    box(x,1.95,.001,.183,15.79,3.43,wall);
+    box(x-Math.sign(x)*.111,1.95,.82,.061,15.66,.132,band);
+    for(const y of [-3.23,.40,4.28,8.11]){
+      box(x-Math.sign(x)*.135,y,.026,.108,1.44,2.42,'#7d9b94');
+      box(x-Math.sign(x)*.195,y,.11,.063,1.27,2.27,'#a9bfb3');
+      box(x-Math.sign(x)*.231,y+.18,1.51,.021,.27,.53,'#829d9c');
+      box(x-Math.sign(x)*.237,y+.45,1.02,.046,.085,.079,metal);
+    }
+  }
+  box(0,-5.84,.005,9.37,.20,3.43,wall);
+  box(0,9.86,.005,9.36,.20,3.43,wall);
+  // Opaque counter shutters protect the off-screen patients' records.
+  box(.86,9.69,.87,4.24,.112,1.92,cyan);
+  box(.86,9.608,1.054,4.14,.051,1.64,'#90a7a0');
+  for(const x of [-1.24,.85,2.96])box(x,9.562,1.05,.042,.059,1.67,metal);
+  box(.86,9.536,1.03,4.26,.119,.062,'#819b94');
+  box(.86,9.542,2.77,1.55,.053,.23,'#aab8aa');
+  for(let i=0;i<6;i++)box(.34+i*.188,9.511,2.84,.108,.013,.025,'#78958b');
+  for(const y of [-2.87,.9,4.5,8.07])box(0,y,3.34,2.06,.48,.065,'#dde3d4');
+  for(const i of [0,1,2]){
+    const x=-3.36+i*.57,y=5.10;
+    box(x,y,.472,.49,.49,.086,'#81968d');
+    box(x,y+.22,.537,.47,.076,.49,'#8ea59b');
+    for(const d of [-.172,.172])box(x+d,y,.016,.065,.061,.46,metal);
+  }
+  box(-.61,1.97,.011,.128,.17,1.19,metal);
+  box(-.61,1.97,1.18,.47,.07,.254,cyan);
+  box(-.61,1.927,1.236,.325,.013,.071,'#b8c4b2');
+}
+
+function drawDramaEvidenceLedger(mesh,frame){
+  const e=frame.props?.find(p=>p.id==='evidence-ledger');
+  if(!e)return;
+  const [x,y,z]=e.point;
+  mesh.box(x,y,z,.43,.32,.019,'#7a8172');
+  mesh.box(x+.013,y,z+.018,.392,.29,.022,'#cabc9e');
+  mesh.box(x,y,z+.040,.422,.31,.009,'#79897a');
+  mesh.box(x-.006,y+.033,z+.05,.23,.069,.004,'#b8b18e');
+  for(let i=0;i<5;i++)mesh.box(x-.101+i*.050,y+.028,z+.055,.035,.008,.003,'#888367');
+  const p=frame.props?.find(q=>q.id==='appointment-paper');
+  if(p){
+    const [a,b,c]=p.point;
+    mesh.box(a,b,c,.26,.341,.008,'#d9cfab',.13);
+    for(let i=0;i<5;i++)mesh.box(a+.003,b+.098-i*.025,c+.01,.176,.010,.003,'#999477',.13);
+  }
+}
