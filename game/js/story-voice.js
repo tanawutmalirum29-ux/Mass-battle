@@ -77,6 +77,9 @@ function storyVoiceStudioApply(pack){
 
 function storyVoiceLines(story) {
   if(story.scenes?.every(scene=>Array.isArray(scene.moments))) return story.scenes.flatMap(scene=>scene.moments.flatMap(beat=>{
+    if(beat.readings)return beat.readings.map(line=>({...line,name:story.narrator,actor:story.narrator,
+      speechText:storySpeechText(line.text,story.id),scene:scene.title,delivery:'warm',voice:'achernar',
+      direction:'เล่าด้วยเสียงเดียว เว้นจังหวะหลังชื่อผู้พูดให้ผู้ฟังตามทัน'}));
     const subtitle=beat.subtitle;
     if(!subtitle)return [];
     return [{...subtitle,speechText:storySpeechText(subtitle.text,story.id),name:subtitle.speaker,
@@ -133,28 +136,65 @@ class StoryVoiceTrack {
     if(request!==this.loading||!canApply())return false;
     this.stop();this.buffers=new WeakMap();this.pack=parsed;this.enabled=true;return true;
   }
+  trackFor(story){
+    if(this.pack?.episodeId===story.id)return this.pack;
+    if(typeof GATE_DYEHOUSE_AUDIO==='undefined'||GATE_DYEHOUSE_AUDIO.episodeId!==story.id)return null;
+    if(this.builtin===undefined){
+      const encoded=new Map(GATE_DYEHOUSE_AUDIO.lines);
+      const clips=storyVoiceLines(story).map(line=>{
+        const key=storyVoiceKey(line);
+        return {...line,key,mp3:encoded.get(key)};
+      });
+      // A script or timing edit must never play an older reading in its place.
+      this.builtin=clips.length===encoded.size&&clips.every(clip=>clip.mp3)?
+        {episodeId:story.id,engine:GATE_DYEHOUSE_AUDIO.engine,clips}:null;
+    }
+    return this.builtin;
+  }
+  narrationBuffer(context,clip){
+    let cache=this.buffers.get(context);
+    if(!cache){cache=new WeakMap();this.buffers.set(context,cache);}
+    if(!cache.has(clip)){
+      cache.set(clip,null);
+      const bytes=Uint8Array.from(atob(clip.mp3),character=>character.charCodeAt(0));
+      context.decodeAudioData(bytes.buffer).then(buffer=>cache.set(clip,buffer)).catch(()=>{this.decodeFailed=true;});
+    }
+    return cache.get(clip);
+  }
   status(story){
-    if(this.pack?.episodeId!==story.id)return 'ยังไม่มีเสียงพากย์ของตอนนี้ · ชมพร้อมบทสนทนาบนภาพ หรือนำเข้าชุดเสียง';
+    const track=this.trackFor(story);
+    if(track&&track===this.builtin)return this.decodeFailed?'อุปกรณ์อ่านเสียงบรรยายไม่ได้ · นำเข้าชุดเสียง AI ได้':
+      (this.enabled?'เปิด':'ปิด')+' · เสียงผู้บรรยายไทย · '+track.clips.length+' คิว';
+    if(!track)return 'ยังไม่มีเสียงพากย์ของตอนนี้ · ชมพร้อมบทสนทนาบนภาพ หรือนำเข้าชุดเสียง';
     const total=storyVoiceLines(story).length,count=this.pack.clips.length;
     return (this.enabled?'เปิด':'ปิด')+' · '+this.pack.engine+' · '+count+'/'+total+' ประโยค'+(count<total?' · บางประโยคยังไม่มีเสียง':' · ครบทั้งตอน');
   }
   tick(story,time,playing,speed,context,mix){
-    if(!playing||!this.enabled||!mix||context?.state!=='running'||this.pack?.episodeId!==story.id||!(speed>0)){
+    const track=this.trackFor(story);
+    if(!this.enabled||!mix||context?.state!=='running'||!track||!(speed>0)){
       if(this.activeKey!==null)this.stop();return;
     }
-    const clip=this.pack.clips.find(c=>time>=c.start&&time<c.end);
-    if(!clip){if(this.activeKey!==null)this.stop();return;}
-    const duration=clip.samples.length/24000;
+    const clip=track.clips.find(c=>time>=c.start&&time<c.end);
+    let buffer=null;
+    if(track===this.builtin){
+      if(clip)buffer=this.narrationBuffer(context,clip);
+      const upcoming=track.clips.find(c=>c.start>time&&c.start-time<1.5);
+      if(upcoming)this.narrationBuffer(context,upcoming);
+    }
+    if(!playing||!clip||(clip.mp3&&!buffer)){if(this.activeKey!==null)this.stop();return;}
+    const duration=buffer?buffer.duration:clip.samples.length/24000;
     const fit=Math.max(1,duration/(clip.end-clip.start)),rate=fit*speed;
     const drift=this.anchor?Math.abs(time-(this.anchor.time+(context.currentTime-this.anchor.clock)*speed)):0;
     if(this.activeKey===clip.key&&this.rate===rate&&drift<.3)return;
     this.stop();this.activeKey=clip.key;this.rate=rate;this.anchor={time,clock:context.currentTime};
     const offset=(time-clip.start)*fit;
     if(offset>=duration)return;
-    let cache=this.buffers.get(context);
-    if(!cache){cache=new WeakMap();this.buffers.set(context,cache);}
-    let buffer=cache.get(clip);
-    if(!buffer){buffer=context.createBuffer(1,clip.samples.length,24000);buffer.getChannelData(0).set(clip.samples);cache.set(clip,buffer);}
+    if(!buffer){
+      let cache=this.buffers.get(context);
+      if(!cache){cache=new WeakMap();this.buffers.set(context,cache);}
+      buffer=cache.get(clip);
+      if(!buffer){buffer=context.createBuffer(1,clip.samples.length,24000);buffer.getChannelData(0).set(clip.samples);cache.set(clip,buffer);}
+    }
     const source=context.createBufferSource(),gain=context.createGain();
     source.buffer=buffer;source.playbackRate.value=rate;
     gain.gain.value=.8*(clip.mixGain??1);

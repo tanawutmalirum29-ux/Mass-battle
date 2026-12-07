@@ -28,6 +28,7 @@ jobs:
           path: |
             dist/*.html
             dist/Gate-of-Dawn-Screenplay.th.md
+            dist/*-Narration.th.txt
 
   thai-caption:
     runs-on: ubuntu-latest
