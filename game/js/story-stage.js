@@ -1448,7 +1448,7 @@ function createStoryStage() {
         if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamicMesh,frame);
         if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'||frame.setId==='drama-family-house'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
-  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
+  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'||frame.setId==='drama-staff-lounge'))drawDramaArchiveNoticeProps(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamicMesh,frame);
         if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamicMesh,frame);
         if(typeof drawStoryActors==='function') {
@@ -1496,6 +1496,7 @@ function storyDramaSetBuilder(id){
   if(id==='drama-perfume-archive')return buildDramaPerfumeArchive;
   if(id==='drama-flower-shop')return buildDramaFlowerShop;
   if(id==='drama-rear-garden')return buildDramaRearGarden;
+  if(id==='drama-staff-lounge')return buildDramaStaffLounge;
   if(id==='drama-lift-hall')return buildDramaLiftHall;
   if(id==='drama-company-stairs')return buildDramaCompanyStairs;
   if(id==='drama-private-hall')return buildDramaPrivateHall;
@@ -1556,7 +1557,7 @@ function drawStorySoftware(ctx,frame,width,height) {
   if(!frame.portrait&&frame.setId==='drama-dressing-room')drawDramaDressingProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-greenhouse')drawDramaGreenhouseProps(dynamic,frame);
   if(!frame.portrait&&(frame.setId==='drama-perfume-archive'||frame.setId==='drama-private-hall'||frame.setId==='drama-family-house'))drawDramaArchiveNoticeProps(dynamic,frame);
-  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'))drawDramaArchiveNoticeProps(dynamic,frame);
+  if(!frame.portrait&&(frame.setId==='drama-office-hall'||frame.setId==='drama-company-stairs'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-rear-garden'||frame.setId==='drama-staff-lounge'))drawDramaArchiveNoticeProps(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-riverside-workshop')drawDramaWorkshopLedger(dynamic,frame);
   if(!frame.portrait&&frame.setId==='drama-emergency')drawDramaEmergencyCurtain(dynamic,frame);
   if(typeof drawStoryActors==='function') {
