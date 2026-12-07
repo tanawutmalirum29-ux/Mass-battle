@@ -912,3 +912,110 @@ function buildDramaOfficeHall(mesh){
   }
   for(const y of [-2.65,1.29,5.04])box(0,y,3.847,2.68,.42,.065,'#e6e3ce');
 }
+const DRAMA_CAFE_MARKS={lada:[-.83,1.12,.070],ploen:[.83,1.12,.070],report:[.05,1.14,.803]};
+function buildDramaBangkokCafe(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const c=['#a9ad9c','#aea98e','#a6a792','#b4a887'],wood='#806a53',rim='#8d998a';
+  box(0,.9,-.16,10.1,10.38,.161,'#bdad91');
+  const floor=(x,y,x1,y1,p)=>mesh.quad([x,y,.005],[x1,y,.005],[x1,y1,.005],[x,y1,.005],p);
+  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)floor(i*1.36,j*1.42-.18,i*1.36+1.34,j*1.42+1.22,c[((i+j)%4+4)%4]);
+  box(0,-4.16,0,10.05,.20,3.93,'#c0b6a4');
+  box(0,5.84,0,10.05,.20,3.93,'#c0b6a4');
+  box(-4.99,.90,0,.20,10.05,3.93,'#c1b4a0');
+  box(4.99,.90,0,.20,10.05,3.93,'#c1b4a0');
+  box(0,.9,3.84,10.18,10.25,.15,'#d4c9b6');
+  box(0,5.71,.48,8.73,.057,2.84,'#abb9b6');
+  // Shophouse silhouettes on the opposite pavement. No references to real shops.
+  for(let i=0;i<9;i++){
+    const x=-4.06+i*1.014,top=1.42+(i%3)*.34;
+    box(x,5.664,.57,.80,.032,top,['#919b8d','#ad9d88','#83969b'][i%3]);
+    box(x,5.638,.72,.41,.019,.47,'#8c9d94');
+    box(x,5.611,1.36,.68,.013,.117,['#ab8c79','#bda37e','#79938b'][i%3]);
+  }
+  for(const x of [-4.44,-2.23,0,2.23,4.44])box(x,5.56,.44,.072,.119,2.95,'#798b87');
+  for(const z of [.40,1.31,3.35])box(0,5.55,z,8.89,.14,.091,'#7f908b');
+  // Delivery counter behind the main table, pastry shelf, simple menu boards.
+  box(3.58,3.48,.031,1.88,1.33,1.10,wood);
+  box(3.58,3.48,1.129,2.01,1.44,.069,'#97836a');
+  box(3.93,3.58,1.222,1.06,.53,.39,'#798e89');
+  box(3.92,3.297,1.25,.974,.081,.302,'#879d98');
+  box(3.28,5.535,2.44,2.68,.088,.811,'#687a73');
+  for(let i=0;i<4;i++)for(let j=0;j<3;j++)box(2.36+i*.59,5.480,2.56+j*.145,.38-i*.04,.016,.019,'#cac2a2');
+  // Seating and visible pages near the lens; both cast marks remain clear.
+  box(0,1.12,.742,1.06,1.12,.062,wood);
+  for(const x of [-.43,.43])for(const y of [.68,1.55])box(x,y,.01,.086,.085,.733,wood);
+  for(const [x,y,sgn] of [[-.91,1.12,-1],[.91,1.12,1],[-2.84,3.76,-1],[2.36,-1.70,1]]){
+    box(x,y,.478,.46,.51,.068,'#829589');box(x+sgn*.231,y,.531,.065,.49,.51,'#7e8e82');
+    for(const dx of [-.16,.16])for(const dy of [-.185,.185])box(x+dx,y+dy,.02,.043,.042,.45,rim);
+  }
+  for(const [x,y] of [[-.35,1.4],[.32,.86]]){
+    mesh.cylinder([x,y,.806],[x,y,.834],.125,'#c8bda6',10);
+    mesh.cylinder([x,y,.833],[x,y,.97],.072,'#e0cba9',10,.078);
+  }
+  for(const [x,y] of [[-.34,1.6],[3.27,3.48]]){
+    mesh.cylinder([x,y,2.88],[x,y,3.894],.016,'#6c7a71',6);
+    mesh.cylinder([x,y,2.71],[x,y,2.93],.285,'#b8996d',10,.12);
+  }
+}
+
+function drawDramaCafeReport(mesh,frame){
+  const item=frame.props?.find(p=>p.id==='annual-report');
+  if(!item)return;
+  const [x,y,z]=item.point;
+  mesh.box(x,y,z,.384,.426,.023,'#7d8a80');
+  mesh.box(x+.013,y-.008,z+.023,.347,.378,.011,'#e2dcc4');
+  mesh.box(x-.003,y+.096,z+.035,.215,.061,.003,'#a1ada1');
+  for(let j=0;j<5;j++)mesh.box(x+.009,y+.019-j*.034,z+.036,.213+(j%3)*.024,.009,.002,'#98937d');
+  // Abstract bars instead of real company figures or names.
+  for(let j=0;j<3;j++)mesh.box(x-.119+j*.029,y-.05+(j%2)*.014,z+.037,.016,.075+(j%2)*.022,.003,'#8e9e92');
+}
+
+const DRAMA_LODGING_MARKS={lada:[-.81,1.01,.064],ploen:[.91,1.02,.068],photo:[-.20,1.16,.747]};
+function buildDramaLodging(mesh){
+  const box=(x,y,z,w,d,h,c)=>mesh.box(x,y,z,w,d,h,c);
+  const wall='#c0b49b',green='#879a88',wood='#92775a',pale='#c0c3a4';
+  box(0,.68,-.14,8.74,8.8,.141,'#b2aa94');
+  for(const x of [-4.25,4.25])box(x,.68,0,.19,8.61,3.54,wall);
+  for(const y of [-3.60,4.94])box(0,y,0,8.72,.19,3.54,wall);
+  box(0,.68,3.46,8.8,8.8,.15,'#c1baa7');
+  // A simple bed and frosted window: a stopgap room rather than another mansion.
+  box(-2.40,3.07,.050,1.28,2.24,.323,green);
+  box(-2.40,3.07,.371,1.25,2.21,.204,'#d0ceb5');
+  box(-2.40,2.73,.58,1.26,1.53,.076,'#9ea998');
+  box(-2.39,3.89,.584,.93,.48,.148,pale);
+  box(-2.4,4.20,.249,1.41,.105,.66,wood);
+  box(1.9,4.826,1.15,3.31,.071,1.65,'#a1b4b4');
+  for(const [x,w,h] of [[.54,.45,.43],[1.13,.51,.74],[1.92,.72,.57],[2.71,.51,.88],[3.25,.46,.65]])box(x,4.774,1.21,w,.021,h,'#849c9e');
+  for(const x of [.22,1.92,3.58])box(x,4.74,1.11,.08,.08,1.76,wood);
+  for(const z of [1.10,1.93,2.84])box(1.87,4.728,z,3.42,.105,.081,wood);
+  box(-2.89,-3.47,.06,1.46,.088,2.51,'#817d6f');
+  box(-2.89,-3.414,.126,1.29,.032,2.30,'#a59476');
+  box(-2.39,-3.382,1.02,.09,.075,.042,'#b6a987');
+  box(2.82,3.38,.018,.72,.62,.60,wood);
+  box(2.82,3.39,.618,.77,.66,.055,'#9a8470');
+  mesh.cylinder([2.83,3.42,.682],[2.83,3.42,1.03],.023,'#8a967f',7);
+  mesh.cylinder([2.83,3.42,1.00],[2.83,3.42,1.17],.201,'#d0bd96',12,.107);
+  for(const [x,y,side] of [[-.94,1.015,-1],[.99,1.03,1]]){
+    box(x,y,.462,.55,.57,.084,green);box(x+side*.25,y,.52,.075,.58,.56,green);
+    for(const dx of [-.20,.20])for(const dy of [-.22,.22])box(x+dx,y+dy,.008,.053,.050,.456,wood);
+  }
+  box(.013,1.14,.693,1.12,1.01,.053,wood);
+  for(const x of [-.443,.443])for(const y of [.75,1.53])box(x,y,.02,.077,.091,.672,wood);
+  // Closed articles stay in a separate pile so the prop in Lada's hand reads.
+  for(const [i,color] of ['#e0d4b4','#a6a23c','#c6b994'].entries())
+    box(.225+i*.008,1.42,.749+i*.009,.35,.265,.008,color,-.04);
+}
+function drawDramaLodgingPhoto(mesh,frame){
+  const p=frame.props?.find(h=>h.id==='staff-photo');
+  if(!p)return;
+  const [x,y,z]=p.point,tip=p.angle||0;
+  const point=(u,v,d=0)=>[x+u,y+v*Math.cos(tip)-d*Math.sin(tip),z+v*Math.sin(tip)+d*Math.cos(tip)];
+  const area=(u0,v0,u1,v1,col,d)=>mesh.quad(point(u0,v0,d),point(u1,v0,d),point(u1,v1,d),point(u0,v1,d),col);
+  area(-.160,-.114,.160,.114,'#dfd1aa',.003);area(-.142,-.080,.142,.099,'#919d91',.004);
+  // Abstract silhouettes sufficient to read "staff group" without real images.
+  for(let i=0;i<5;i++){
+    const u=-.11+i*.053,head=.030+((i*3)%4)*.010;
+    area(u-.020,-.053,u+.021,head-.009,i%2?'#6e8278':'#837f71',.005);
+    area(u-.012,head-.003,u+.012,head+.019,'#bdb19e',.006);
+  }
+}

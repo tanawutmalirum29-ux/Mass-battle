@@ -513,7 +513,7 @@ function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
   battleAudio.update({phase:storyPlayer.film.finished?'finished':started?'playing':'deployment',
-    story:true,hush:(frame.setId==='drama-funeral'||frame.setId==='drama-temple-road'||frame.setId==='drama-office'||frame.setId==='drama-river-bank'||frame.setId==='drama-emergency'||frame.setId==='drama-family-house'||frame.setId==='drama-pickup-cabin'||frame.setId==='drama-inheritance-office'||frame.setId==='drama-office-hall')||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
+    story:true,hush:(frame.setId==='drama-funeral'||frame.setId==='drama-temple-road'||frame.setId==='drama-office'||frame.setId==='drama-river-bank'||frame.setId==='drama-emergency'||frame.setId==='drama-family-house'||frame.setId==='drama-pickup-cabin'||frame.setId==='drama-inheritance-office'||frame.setId==='drama-office-hall'||frame.setId==='drama-bangkok-cafe'||frame.setId==='drama-lodging')||!frame.board&&frame.time>=307&&frame.time<323,running,time:storyPlayer.film.time,population:frame.actors.length,movingCount:moving,winner:0});
   storyVoice.tick(storyPlayer.story,storyPlayer.film.time,running&&!document.hidden,speed,battleAudio.context,battleAudio.mix);
   if(!running||document.hidden){stopStoryScore();storyPlayer.scoreBeat=-1;return;}
   if(!battleAudio.context||battleAudio.context.state!=='running')return;

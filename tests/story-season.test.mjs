@@ -438,10 +438,29 @@ test('the hall conversation shows a real shared hand contact and releases it bef
       if(f.subtitle)samples.push({set:f.setId,expected:f.subtitle.speaker,actual:f.actors.find(a=>a.speaking)?.name});
     }
     const response=film.sample(34.5),later=film.sample(l.end);
-    return {maxError,maxPalmGap,minActorGap,samples,next:!!later.board,letGo:response.actors[0].contacts[1].weight,
+    return {maxError,maxPalmGap,minActorGap,samples,next:later.setId==='drama-bangkok-cafe',letGo:response.actors[0].contacts[1].weight,
       start:l.start,end:l.end};
   })()`,context);
   assert.equal(out.start,21.25);assert.equal(out.end,39.25);assert.ok(out.next&&out.letGo===0);
   assert.ok(out.maxError<.05&&out.maxPalmGap>.015&&out.maxPalmGap<.09&&out.minActorGap>.96,JSON.stringify({err:out.maxError,gap:out.maxPalmGap,space:out.minActorGap}));
   assert.ok(out.samples.every(s=>s.set==='drama-office-hall'&&s.expected===s.actual));
+});
+
+test('the cafe and lodging reveal the human stakes without moving earlier cue keys',()=>{
+  const out=vm.runInContext(`(()=>{
+    const s=dramaFuneralEpisode(DRAMA_PREVIEW_EPISODES[2]),a=s.scenes[2],b=s.scenes[3],film=new CinematicStory(s,s.scenes,dramaFuneralFrame);
+    const samples=[];
+    for(let t=a.start;t<b.end;t+=.15){
+      const f=film.sample(t);samples.push({stage:f.setId,voice:f.actors.find(x=>x.speaking)?.name,sub:f.subtitle?.speaker,
+        finite:f.props.every(q=>q.point.every(Number.isFinite)),named:f.actors.slice(0,2).map(a=>a.id).join('/')});
+    }
+    const p1=film.sample(a.start+.2).props[0].point[0],p2=film.sample(a.start+5.1).props[0].point[0];
+    const h1=film.sample(b.start+.2).props[0].point[2],h2=film.sample(b.start+5.2).props[0].point[2],h3=film.sample(b.end-.02).props[0].point[2];
+    const cues=s.scenes.flatMap(scene=>scene.moments.map(m=>m.subtitle?.start).filter(Boolean));
+    return {samples,p1,p2,h1,h2,h3,end:s.duration,cues};
+  })()`,context);
+  assert.deepEqual(Array.from(out.cues),[6.32,16.32,27.57,32.82,46.57,53.57,65.57,72.82]);assert.equal(out.end,76.75);
+  assert.ok(out.p1-out.p2>.24&&out.h2-out.h1>.28&&out.h1===out.h3);
+  assert.ok(out.samples.some(f=>f.stage==='drama-bangkok-cafe')&&out.samples.some(f=>f.stage==='drama-lodging'));
+  for(const f of out.samples){assert.ok(f.finite);assert.equal(f.voice,f.sub);assert.equal(f.named,'lada/ploen');}
 });

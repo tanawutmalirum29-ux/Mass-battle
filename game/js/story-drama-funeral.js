@@ -32,7 +32,7 @@ const DRAMA_FORMAL=[
 function dramaFuneralEpisode(story){
   if(story.id==='still-alive-ep01')return {...story,illustratedShots:5,cast:DRAMA_FUNERAL_CAST};
   if(story.id==='still-alive-ep02')return {...story,illustratedShots:4,cast:[...DRAMA_FUNERAL_CAST,DRAMA_NURSE,DRAMA_NAPHA]};
-  if(story.id==='still-alive-ep03')return {...story,illustratedShots:2,cast:[DRAMA_NAPHA,DRAMA_FUNERAL_CAST[1],DRAMA_FUNERAL_CAST[2],DRAMA_REGISTRAR]};
+  if(story.id==='still-alive-ep03')return {...story,illustratedShots:4,cast:[DRAMA_NAPHA,...DRAMA_FUNERAL_CAST.slice(0,3),DRAMA_REGISTRAR,DRAMA_PLOEN]};
   return story;
 }
 function dramaFuneralCamera(t,scene){
@@ -104,7 +104,7 @@ function dramaTemplePerformance(t,subtitle,actor,scene){
 function dramaFuneralFrame(t,story){
   const board=plannedEpisodeFrame(t,story);
   if(story.id==='still-alive-ep03'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
-    return board.shotIndex===0?dramaBriefingFrame(t,board):dramaOfficeHallFrame(t,board);
+    return board.shotIndex===0?dramaBriefingFrame(t,board):board.shotIndex===1?dramaOfficeHallFrame(t,board):board.shotIndex===2?dramaCafeFrame(t,board):dramaLodgingFrame(t,board);
   if(story.id==='still-alive-ep02'&&story.illustratedShots&&board.shotIndex<story.illustratedShots)
     return board.shotIndex===0?dramaRiverBankFrame(t,board):board.shotIndex===1?dramaEmergencyFrame(t,board):board.shotIndex===2?dramaFamilyHouseFrame(t,board):dramaPickupCabinFrame(t,board);
   if(!story.illustratedShots||board.shotIndex>=story.illustratedShots||story.id!=='still-alive-ep01')return board;
@@ -504,4 +504,80 @@ function dramaOfficeHallFrame(t,board){
   const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['teera','mala']};
   const {board:unused,...frame}=board;
   return {...frame,setId:'drama-office-hall',mood:'solemn',camera,actors,props:[]};
+}
+
+const DRAMA_PLOEN={id:'ploen',name:'เพลิน',role:'civilian',description:'คนที่ช่วยลดาคลี่เรื่องหุ้นของพ่อ'};
+const DRAMA_PLOEN_FACE={width:.162,height:1.016,jaw:.895,chin:.87,chinForward:.01,cheek:1.084,zygoma:.015,
+  nose:.050,noseWidth:1.02,bridge:.91,tipRise:.004,eyeSpacing:.975,eyeHeight:1.08,eyeWidth:1.01,browArch:.012,mouthWidth:1.03};
+const DRAMA_PLOEN_FORM={face:2,garment:'plain',hat:'bun',build:.91,age:'adult',trade:'guest',
+  palette:dramaPalette('#9b875b','#665b4d','#d1be96','#cb9776','#343037')};
+const DRAMA_LADA_DAY={...DRAMA_FORMAL[0],garment:'plain',
+  palette:dramaPalette('#8a9ea9','#536c80','#b5bac0')};
+function dramaCafeFrame(t,board){
+  const {scene,subtitle}=board,u=scene.start,[explain,answer]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const mark=DRAMA_CAFE_MARKS,pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
+  const lada=pos(mark.lada,.08),ploen=pos(mark.ploen,Math.PI-.035);
+  const slide=filmPhase(t,u+1.78,u+4.58),point=[.238-.285*slide,1.142,.804];
+  const markHand=[point[0]+.152,point[1]+.071,.862],readHand=[point[0]-.169,point[1]+.054,.857];
+  const palm=filmPhase(t,u+.89,u+1.47)*(1-filmPhase(t,u+4.52,u+5.39));
+  const receive=filmPhase(t,u+3.92,u+4.71)*(1-filmPhase(t,answer.start-.36,answer.start+.52));
+  const gazeP=filmVector(point,dramaHeadMark(lada,1.26),filmPhase(t,u+4.82,explain.start+.83));
+  const gazeL=filmVector(point,dramaHeadMark(ploen,1.32),filmPhase(t,explain.start+2.22,answer.start-.52));
+  const actor=(who,p,lookAt,form,facialGeometry,scale,side,contact)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.17)*(1-filmPhase(age,span-.24,span)):0;
+    const mouth=w*.47*Math.sin(Math.PI*age*2.45)**2;
+    return {...who,...p,featured:true,visible:true,speaking,villager:form,facialGeometry,scale,lookAt,action:'sit',actionTime:t,
+      costume:who.id==='lada'?'day-clothes':'day-business',contacts:side===0?[contact,null]:[null,contact],
+      performance:speaking?{tone:who.id==='ploen'?'firm':'concern',weight:w,mouth,round:mouth*.18,accent:w*.12}:null};
+  };
+  const actors=[actor(DRAMA_FUNERAL_CAST[0],lada,gazeL,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,.98,1,{point:readHand,weight:receive}),
+    actor(DRAMA_PLOEN,ploen,gazeP,DRAMA_PLOEN_FORM,DRAMA_PLOEN_FACE,.98,0,{point:markHand,weight:palm})];
+  for(const [i,x,y,axis] of [[0,-2.94,3.74,.18],[1,2.48,-1.72,2.98]]){
+    actors.push({id:'cafe-guest-'+i,name:'ลูกค้าร้านกาแฟ',role:'civilian',x,y,z:.054,heading:axis,scale:.95,
+      lookAt:[x+Math.cos(axis),y+Math.sin(axis),1.06],action:'sit',actionTime:t,detail:0,visible:true,
+      villager:{...DRAMA_PLOEN_FORM,face:i,hat:i?'bun':'plain',palette:dramaPalette(i?'#878b7d':'#7f8d91','#646859','#afa88e','#b78972')}});
+  }
+  const shots=[
+    {end:u+1.99,eye:[-1.80,-1.43,1.99],to:[-1.70,-1.25,1.94],target:[-.01,1.28,1.18],next:[-.03,1.30,1.21],fov:47,label:'ร้านกาแฟริมถนน'},
+    {end:explain.start-.19,eye:[-.12,.17,1.73],to:[-.11,.25,1.69],target:[.12,1.13,.88],next:[-.01,1.15,.89],fov:38,label:'เพลินเลื่อนรายงานให้ลดา'},
+    {end:answer.start-.16,eye:[-.81,.22,1.61],to:[-.69,.26,1.57],target:[.82,1.13,1.26],next:[.81,1.12,1.29],fov:41,label:'เพลินอธิบายว่าหุ้นเปลี่ยนคนคุมบริษัทได้'},
+    {end:scene.end,eye:[.81,.24,1.58],to:[.72,.25,1.56],target:[-.82,1.11,1.27],next:[-.83,1.11,1.29],fov:40,label:'ลดามองเห็นผลที่ตามมาจากชื่อที่ถูกเอาไป'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['lada','ploen']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-bangkok-cafe',mood:'solemn',camera,actors,props:[{id:'annual-report',name:'รายงานประจำปี',point}]};
+}
+
+function dramaLodgingFrame(t,board){
+  const {scene,subtitle}=board,u=scene.start,[vow,answer]=scene.moments.map(m=>m.subtitle).filter(Boolean);
+  const mark=DRAMA_LODGING_MARKS,pos=(p,heading)=>({x:p[0],y:p[1],z:p[2],heading,moving:false,segmentStart:u});
+  const lada=pos(mark.lada,.08),ploen=pos(mark.ploen,Math.PI-.035);
+  const lift=filmPhase(t,u+2.02,u+4.22),put=filmPhase(t,vow.start+.19,vow.start+1.42);
+  const grip=filmPhase(t,u+1.22,u+1.90)*(1-filmPhase(t,vow.start+1.49,vow.start+1.92));
+  const display=lift*(1-put),point=filmVector(mark.photo,[-.475,1.15,1.073],display),angle=.77*display;
+  const markHand=[point[0]-.101,point[1]+.051*Math.cos(angle),point[2]+.051*Math.sin(angle)+.034];
+  const gazeL=filmVector(point,dramaHeadMark(ploen,1.29),filmPhase(t,vow.start-.52,vow.start+.46));
+  const gazeP=filmVector(point,dramaHeadMark(lada,1.25),filmPhase(t,u+5.45,vow.start+.17));
+  const actor=(who,p,lookAt,form,facialGeometry,contacts)=>{
+    const speaking=subtitle?.speaker===who.name,age=t-(subtitle?.start||0),span=(subtitle?.end||0)-(subtitle?.start||0);
+    const w=speaking?filmPhase(age,0,.20)*(1-filmPhase(age,span-.23,span)):0;
+    const mouth=w*.52*Math.sin(Math.PI*age*(who.id==='lada'?2.43:2.56))**2;
+    return {...who,...p,featured:true,visible:true,speaking,villager:form,facialGeometry,scale:.98,lookAt,
+      action:'sit',actionTime:t,costume:who.id==='lada'?'day-clothes':'day-business',contacts,
+      performance:speaking?{tone:who.id==='lada'?'firm':'warm',weight:w,mouth,round:mouth*.14,accent:w*.17}:null};
+  };
+  const actors=[actor(DRAMA_FUNERAL_CAST[0],lada,gazeL,DRAMA_LADA_DAY,DRAMA_FACIAL_GEOMETRY.lada,[null,{point:markHand,weight:grip}]),
+    actor(DRAMA_PLOEN,ploen,gazeP,DRAMA_PLOEN_FORM,DRAMA_PLOEN_FACE,null)];
+  const shots=[
+    {end:u+2.13,eye:[-1.91,-1.52,1.92],to:[-1.74,-1.42,1.84],target:[-.13,1.47,1.17],next:[-.1,1.49,1.19],fov:48,label:'ห้องพักเล็กหลังร้านกาแฟ'},
+    {end:vow.start-.19,eye:[-.08,-.19,1.55],to:[.03,-.01,1.53],target:[-.29,1.14,1.01],next:[-.43,1.15,1.06],fov:39,label:'ลดาหยิบรูปพนักงานเก่าขึ้นมา'},
+    {end:answer.start-.17,eye:[.78,.20,1.55],to:[.65,.24,1.52],target:[-.81,1.01,1.26],next:[-.81,1.02,1.28],fov:39,label:'ลดาตัดสินใจเพราะคนที่ได้รับผล ไม่ใช่เพื่อชื่อ'},
+    {end:scene.end,eye:[-.89,.19,1.58],to:[-.77,.24,1.56],target:[.90,1.01,1.25],next:[.91,1.02,1.29],fov:40,label:'เพลินชวนตามหาคนที่ยังไม่ได้พูด'}
+  ];
+  const i=Math.max(0,shots.findIndex((s,n)=>t<s.end||n===shots.length-1)),s=shots[i],q=filmPhase(t,i?shots[i-1].end:u,s.end);
+  const camera={eye:filmVector(s.eye,s.to,q),target:filmVector(s.target,s.next,q),fov:s.fov,label:s.label,foregroundCast:['lada','ploen']};
+  const {board:unused,...frame}=board;
+  return {...frame,setId:'drama-lodging',mood:'solemn',camera,actors,props:[{id:'staff-photo',name:'รูปพนักงานเก่า',point,angle}]};
 }
