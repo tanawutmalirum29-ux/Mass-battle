@@ -642,3 +642,14 @@ test('the market kitchen keeps the cross street open and still receives supplies
     assert.ok(Math.hypot(q.x-a.x,q.y-a.y)>1.15,'the queen clears the guard and his handoff');
   }
 });
+
+
+test('cart rut sends a brief wet splash from the sunken wheel instead of dry dust',()=>{
+  const first=context.filmFrameAt(144.5).effects;
+  const water=first.find(e=>e.type==='mudSplash');
+  assert.ok(water);assert.equal(water.x,-1.2);assert.equal(water.y,-61.85);
+  assert.equal(water.z,.025);assert.ok(water.duration<=1);
+  assert.ok(!first.some(e=>e.type==='dust'));
+  assert.ok(!context.filmFrameAt(146).effects.some(e=>e.type==='mudSplash'));
+  assert.ok(context.filmFrameAt(178).effects.some(e=>e.type==='dust'),'dry gate dust unchanged');
+});
