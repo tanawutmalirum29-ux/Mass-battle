@@ -1401,6 +1401,7 @@ function createStoryStage() {
   const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,depth:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
   if(!gl)return {ready:false,canvas,render(){return false;},status:'WebGL2 ไม่พร้อม'};
   let lost=false;
+  const unavailable=()=>lost||gl.isContextLost();
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
   // A restored context needs new GPU objects. Report unavailable so the owner
   // can create a fresh renderer, retaining the exact same screenplay time.
@@ -1490,8 +1491,8 @@ function createStoryStage() {
   let lastVP=null,dynamicData=new Float32Array(65536),dynamicKey=null,dynamicTime=-1,dynamicCameraKey='';
   const stage={
     canvas,
-    get ready(){return !lost;},
-    get status(){return lost?'กราฟิก 3D หยุดทำงาน':'ฉากภาพยนตร์ 3D พร้อม';},
+    get ready(){return !unavailable();},
+    get status(){return unavailable()?'กราฟิก 3D หยุดทำงาน':'ฉากภาพยนตร์ 3D พร้อม';},
     get metrics(){return {staticVertices,dynamicVertices:dynamicBuffer.count,width:canvas.width,height:canvas.height};},
     project(x,y,z=0){
       if(!lastVP)return null;
@@ -1501,7 +1502,7 @@ function createStoryStage() {
         y:(.5-(p[1]*x+p[5]*y+p[9]*z+p[13])/w*.5)*canvas.height,depth:w};
     },
     render(frame,width,height,quality='high') {
-      if(lost||!frame?.camera)return false;
+      if(unavailable()||!frame?.camera)return false;
       if(typeof storyTreatmentFrame==='function')frame=storyTreatmentFrame(frame);
       const eye=frame.camera.eye,target=frame.camera.target;
       if(!eye?.every(Number.isFinite)||!target?.every(Number.isFinite)||width<1||height<1)return false;
@@ -1560,7 +1561,9 @@ function createStoryStage() {
       }
       gl.bindVertexArray(dynamicBuffer.vao);gl.drawArrays(gl.TRIANGLES,0,dynamicBuffer.count);
       gl.bindVertexArray(null);gl.flush();
-      return true;
+      // The native context can become invalid before the async DOM event.
+      // Never tell the capture canvas to copy a cleared drawing buffer.
+      return !unavailable();
     },
     dispose(){
       lost=true;

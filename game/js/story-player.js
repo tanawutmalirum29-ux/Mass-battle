@@ -492,7 +492,7 @@ function drawFilmPicture(frame,target,w,h) {
   let drawn=false;
   try { drawn=storyPlayer.stage.render(frame,w,h,low?'low':'high'); }
   catch(error){storyPlayer.fallback=true;storyToast('กราฟิกสามมิติหยุดทำงาน · กำลังใช้ภาพสำรอง');}
-  if(drawn){target.drawImage(storyPlayer.stage.canvas,0,0,w,h);storyPlayer.fallback=false;}
+  if(drawn&&storyPlayer.stage.ready!==false){target.drawImage(storyPlayer.stage.canvas,0,0,w,h);storyPlayer.fallback=false;}
   else {drawStoryFallback(target,frame,w,h);storyPlayer.fallback=true;}
 }
 
