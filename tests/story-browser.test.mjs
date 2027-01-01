@@ -1040,3 +1040,21 @@ test('episode two plays its bundled Thai narrator with the original speaker in t
   assert.equal(report.decoded,50);assert.match(report.caption,/^มะลิ · แม่ผูกหลวม/);
   assert.match(report.spoken,/^มะลิกระซิบบอกแม่ว่า/);assert.deepEqual(report.voices,['ผู้บรรยาย']);
 });
+
+test('WebGL context loss before its event paints Canvas immediately instead of a black recording frame',{timeout:35000},async t=>{
+  const page=await open(t);
+  const result=await page.evaluate(()=>{
+    seekStoryFilm(52);
+    const stage=storyPlayer.stage,gl=stage?.canvas?.getContext('webgl2'),ext=gl?.getExtension('WEBGL_lose_context');
+    if(!ext||storyPlayer.fallback)return {supported:false};
+    ext.loseContext();
+    // Same JavaScript turn: webglcontextlost has not been dispatched yet.
+    const lost=gl.isContextLost(),ready=stage.ready;
+    renderStoryFilm();
+    const pixels=ctx.getImageData(Math.floor(canvas.width*.2),Math.floor(canvas.height*.2),Math.floor(canvas.width*.6),Math.floor(canvas.height*.55)).data;
+    let painted=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>60)painted++;
+    return {supported:true,lost,ready,fallback:storyPlayer.fallback,painted:painted/(pixels.length/4),time:storyPlayer.film.time};
+  });
+  if(!result.supported){t.skip('WebGL2 context loss unavailable on this browser');return;}
+  assert.equal(result.lost,true);assert.equal(result.ready,false);assert.equal(result.fallback,true);assert.ok(result.painted>.6,JSON.stringify(result));assert.equal(result.time,52);
+});
