@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const source=readFileSync(new URL('../game/js/story-stage.js',import.meta.url),'utf8');
 const context=vm.createContext({});
-vm.runInContext(source+'\nglobalThis.stageTest={StoryMesh,drawStorySetMotion,storyStageBannerPoint,storyStageAwningPoint,drawStoryTreeCrown};',context);
-const {StoryMesh,drawStorySetMotion,storyStageBannerPoint,storyStageAwningPoint,drawStoryTreeCrown}=context.stageTest;
+vm.runInContext(source+'\nglobalThis.stageTest={StoryMesh,drawStorySetMotion,storyStageBannerPoint,storyStageAwningPoint,drawStoryTreeCrown,drawStoryMudSplash};',context);
+const {StoryMesh,drawStorySetMotion,storyStageBannerPoint,storyStageAwningPoint,drawStoryTreeCrown,drawStoryMudSplash}=context.stageTest;
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 
 test('cloth edges and tree branch roots remain attached while their free surfaces move',()=>{
@@ -57,4 +57,22 @@ test('software inspection draws exact subframes and refreshes edited props at th
   assert.equal(rendered,3,'seeking backward must not reuse the later subframe');
   c.paintFrame(output,{...frame,gateOpen:.5},160,170);
   assert.equal(rendered,4,'editing a prop at a frozen time must invalidate its cached image');
+});
+
+
+test('mud droplets remain small, low, localized, deterministic and expire before the cut',()=>{
+  const base={x:-1.2,y:-61.85,z:.025,duration:.95,type:'mudSplash'};
+  const render=age=>{const calls=[];drawStoryMudSplash({ellipsoid(...args){calls.push(args)}},{...base,age});return calls;};
+  for(const age of [0,.10,.30,.48,.70,.90]){
+    const rows=render(age);assert.ok(rows.length<=8);
+    for(const [x,y,z,rx,ry,rz] of rows){
+      assert.ok([x,y,z,rx,ry,rz].every(Number.isFinite));
+      assert.ok(Math.hypot(x-base.x,y-base.y)<.41);
+      assert.ok(z>=base.z && z+rz<.34);
+      assert.ok(Math.max(rx,ry,rz)<.06);
+    }
+    render(.70);assert.deepEqual(render(age),rows);
+  }
+  assert.equal(render(-.01).length,0);
+  assert.equal(render(.95).length,0);
 });

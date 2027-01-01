@@ -1270,6 +1270,26 @@ function drawStoryProp(mesh,prop){
       mesh.cylinder([x,y-.067,z],[x,y-.064,z],.021,'#a39478',6);break;
   }
 }
+// The front wheel leaves a water-filled rut, not dry ground. Keep these
+// short, small drops at the actual rut contact; nothing floats through the
+// actors or the wheel spokes as a growing solid dust cloud.
+function drawStoryMudSplash(mesh,effect) {
+  const duration=Number.isFinite(effect.duration)?effect.duration:0;
+  const age=Number.isFinite(effect.age)?effect.age:-1;
+  if(!Number.isFinite(effect.x)||!Number.isFinite(effect.y)||duration<=0||age<0||age>=duration)return;
+  const q=age/duration,ground=Number.isFinite(effect.z)?effect.z:.025;
+  for(let k=0;k<8;k++){
+    const lag=(k%3)*.10;
+    if(q<lag)continue;
+    const t=(q-lag)/(1-lag),a=k*2.39996323;
+    const reach=(.19+(k%4)*.07)*t,arc=(.12+(k%3)*.045)*4*t*(1-t);
+    const radius=(.028+(k%3)*.008)*(1-t);
+    if(radius<.004)continue;
+    mesh.ellipsoid(effect.x+Math.cos(a)*reach,effect.y+Math.sin(a)*reach,
+      ground+arc+radius,radius,radius*.8,radius*1.22,k%2?'#82705c':'#748e87',5);
+  }
+}
+
 function drawStorySetMotion(mesh,frame) {
   const time=frame.time||0,open=Math.min(1,Math.max(0,frame.gateOpen??1));
   const lift=open*7.3;
@@ -1309,6 +1329,7 @@ function drawStorySetMotion(mesh,frame) {
   for(const effect of frame.effects||[]) {
     if(!Number.isFinite(effect.x)||!Number.isFinite(effect.y))continue;
     const age=Number.isFinite(effect.age)?effect.age:time%1;
+    if(effect.type==='mudSplash'||effect.kind==='mudSplash')drawStoryMudSplash(mesh,effect);
     if(effect.type==='dust'||effect.kind==='dust')for(let k=0;k<5;k++) {
       const a=k*2.4;
       mesh.ellipsoid(effect.x+Math.cos(a)*age,effect.y+Math.sin(a)*age,(effect.z||0)+.2+age*.25,.15+age*.2,.1+age*.12,.1,'#b4a78c',5);

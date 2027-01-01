@@ -608,7 +608,7 @@ const FILM_SHOTS = [
 const FILM_BOWL_KNOCKS = [309,309.55,314.1];
 const FILM_ANSWER_KNOCKS = [319.1,319.65,321.6];
 const FILM_EFFECT_CUES = [
-  {at:144,duration:4,type:'dust',x:0,y:-63,z:.15,intensity:1.2},
+  {at:144.35,duration:.95,type:'mudSplash',x:FILM_CART_STOP[0]-1.20,y:FILM_CART_STOP[1]+1.15,z:.025,intensity:1},
   {at:177,duration:2.5,type:'dust',x:0,y:-29,z:.3,intensity:.6},
   {at:183,duration:1,type:'spark',x:2,y:-27,z:1.2,intensity:1},
   {at:188,duration:1,type:'spark',x:-2,y:-27,z:1.1,intensity:.9},
