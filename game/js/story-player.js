@@ -13,7 +13,7 @@ const storyPlayer = {
   story:STORY_FILM, film: new CinematicStory(), stage:null, frame:null, captions:true,
   frozenFrame:document.createElement('canvas'), frozenReady:false,
   score:true, camera:'scripted', actor:'queen', tab:0, panelOpen:false, referenceMode:false, shotDebug:true,
-  cues:[], scoreNodes:new Set(), scoreBeat:-1, lastAudioTime:0,
+  cues:[], scoreNodes:new Set(), scoreBeat:-1, lastAudioTime:0, knockSchedule:null,
   lastPaint:NaN, lastUpdate:-Infinity, fps:60, rendered:0, elapsed:0,
   fallback:false, forcePaint:true, lastSubtitle:'', lastScene:-1, footContacts:new Map(), footSet:null
 };
@@ -520,8 +520,9 @@ function renderStoryFilm(base) {
 function stopStoryScore() {
   for(const node of storyPlayer.scoreNodes)try{node.stop();}catch{}
   storyPlayer.scoreNodes.clear();
+  storyPlayer.knockSchedule=null;
 }
-function storyTone(frequency,seconds,level,delay=0,wave='sine',pan=0) {
+function storyTone(frequency,seconds,level,delay=0,wave='sine',pan=0,collection=null) {
   const context=battleAudio.context;
   if(!context||context.state!=='running'||!battleAudio.mix||document.hidden)return;
   const osc=context.createOscillator(),gain=context.createGain(),at=context.currentTime+delay;
@@ -532,14 +533,56 @@ function storyTone(frequency,seconds,level,delay=0,wave='sine',pan=0) {
   const panner=pan&&context.createStereoPanner?context.createStereoPanner():null;
   if(panner){panner.pan.value=pan;gain.connect(panner);panner.connect(battleAudio.mix);}
   else gain.connect(battleAudio.mix);
-  storyPlayer.scoreNodes.add(osc);
-  osc.onended=()=>{storyPlayer.scoreNodes.delete(osc);osc.disconnect();gain.disconnect();panner?.disconnect();};
+  storyPlayer.scoreNodes.add(osc);collection?.add(osc);
+  osc.onended=()=>{storyPlayer.scoreNodes.delete(osc);collection?.delete(osc);osc.disconnect();gain.disconnect();panner?.disconnect();};
   osc.start(at);osc.stop(at+seconds+.02);
 }
 const STORY_SOUND_CUES=[
   {at:36,type:'bell'},{at:174,type:'clash'},{at:181,type:'clash'},{at:202,type:'clash'},{at:FILM_GATE_LATCH,type:'gate'},
   ...FILM_BOWL_KNOCKS.map(at=>({at,type:'bowl'})),...FILM_ANSWER_KNOCKS.map(at=>({at,type:'answer'}))
 ];
+// A render frame may arrive after two closely spaced authored knocks.
+// Schedule short, cancellable Web Audio starts against the playback clock
+// rather than triggering both when the expensive Canvas paint finishes.
+function playStoryKnock(cue,delay=0,nodes=null) {
+  const near=cue.type==='bowl',pan=near?0:.46;
+  storyTone(near?876:296,.22,near?.075:.043,delay,'triangle',pan,nodes);
+  storyTone(near?1416:424,.32,near?.022:.012,delay+.012,'sine',pan,nodes);
+  if(!near)storyTone(253,.26,.009,delay+.095,'triangle',.22,nodes);
+}
+function storyKnockLimit() {
+  const film=storyPlayer.film;
+  if(storyVideo.active){
+    const chosen=storyVideoIndices(),position=chosen.indexOf(film.shotIndex);
+    if(position<0)return film.time;
+    let last=position;
+    while(last+1<chosen.length&&chosen[last+1]===chosen[last]+1)last++;
+    return film.shots[chosen[last]].end;
+  }
+  if(storyPlayer.referenceMode)return film.shots[film.shotIndex].end;
+  return storyPlayer.story.duration;
+}
+function scheduleStoryKnocks(cues,before,t) {
+  const context=battleAudio.context;
+  if(!Number.isFinite(context?.currentTime)||!Number.isFinite(speed)||speed<=0)return false;
+  let clock=storyPlayer.knockSchedule;
+  if(!clock||clock.rate!==speed||clock.story!==storyPlayer.story||t<clock.last){
+    // A speed change or seek invalidates pending future starts. Do not
+    // trigger already-past contacts a second time.
+    if(clock)for(const node of clock.nodes)try{node.stop();}catch{}
+    clock={story:storyPlayer.story,rate:speed,film:t,audio:context.currentTime,
+      from:clock?t:Math.min(before,t),last:t,scheduled:new Set(),nodes:new Set()};
+    storyPlayer.knockSchedule=clock;
+  }
+  clock.last=t;
+  const limit=storyKnockLimit(),horizon=t+2*speed;
+  for(const cue of cues){
+    if((cue.type!=='bowl'&&cue.type!=='answer')||cue.at<=clock.from||cue.at>=limit||cue.at>horizon||clock.scheduled.has(cue))continue;
+    const delay=Math.max(0,clock.audio+(cue.at-clock.film)/clock.rate-context.currentTime);
+    playStoryKnock(cue,delay,clock.nodes);clock.scheduled.add(cue);
+  }
+  return true;
+}
 function updateStoryAudio() {
   const frame=storyPlayer.frame||storyPlayer.film.sample();
   const moving=frame.actors.filter(a=>['walk','run','carry','pull'].includes(a.action)).length;
@@ -581,16 +624,12 @@ function updateStoryAudio() {
       });
     }
   }
-  for(const cue of (premiere?STORY_SOUND_CUES:(storyPlayer.story.soundCues||[]))) {
+  const cues=premiere?STORY_SOUND_CUES:(storyPlayer.story.soundCues||[]);
+  const scheduled=scheduleStoryKnocks(cues,before,t);
+  for(const cue of cues) {
     if(before<cue.at&&t>=cue.at){
       if(cue.type==='bell'){storyTone(523.25,2,.04);storyTone(783.99,1.9,.016);}
-      else if(cue.type==='bowl'||cue.type==='answer'){
-        const near=cue.type==='bowl';
-        const pan=near?0:.46;
-        storyTone(near?876:296,.22,near?.075:.043,0,'triangle',pan);
-        storyTone(near?1416:424,.32,near?.022:.012,.012,'sine',pan);
-        if(!near)storyTone(253,.26,.009,.095,'triangle',.22);
-      }
+      else if(cue.type==='bowl'||cue.type==='answer'){if(!scheduled)playStoryKnock(cue);}
       else {storyTone(cue.type==='gate'?55:155,.5,.06,0,'triangle');storyTone(370,.22,.025);}
     }
   }

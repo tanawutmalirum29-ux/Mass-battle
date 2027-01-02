@@ -110,3 +110,49 @@ test('Gate footsteps use the rendered sole contacts when actors have no explicit
   `);
   assert.equal(run('steps.length'),0,'an authored planted foot track takes priority over the fallback pose');
 });
+
+test('authored knocks use the audio clock through late paints without duplicates',()=>{
+ const {run}=audioReview();
+ run(`
+   battleAudio.context.currentTime=10;
+   storyPlayer.story=STORY_FILM;storyPlayer.film=new CinematicStory();
+   storyPlayer.film.seek(318);storyPlayer.frame=storyPlayer.film.sample();storyPlayer.lastAudioTime=318;
+   let stopped=0;
+   storyTone=(frequency,seconds,level,delay=0,wave,pan,nodes)=>{
+     tones.push({frequency,at:battleAudio.context.currentTime+delay});
+     const node={stop(){stopped++;}};nodes?.add(node);storyPlayer.scoreNodes.add(node);
+   };
+   updateStoryAudio();
+ `);
+ const peaks=()=>Array.from(run('tones.filter(t=>t.frequency===296).map(t=>t.at)'));
+ const round=xs=>xs.map(x=>Math.round(x*1000)/1000);
+ assert.deepEqual(round(peaks()),[11.1,11.65]);
+ // Both first knocks already have independent starts even if the next
+ // rendering callback crosses them together. The final knock uses the
+ // same origin rather than shifting with the late frame.
+ run('battleAudio.context.currentTime=11.85;storyPlayer.film.seek(319.85);storyPlayer.frame=storyPlayer.film.sample();updateStoryAudio();updateStoryAudio()');
+ assert.deepEqual(round(peaks()),[11.1,11.65,13.6]);
+ run('running=false;updateStoryAudio()');
+ assert.equal(run('storyPlayer.knockSchedule'),null);
+ assert.equal(run('stopped'),9,'stop includes future scheduled sounds');
+ run('tones.length=0;running=true;storyPlayer.film.seek(319.85);storyPlayer.lastAudioTime=319.85;battleAudio.context.currentTime=20;updateStoryAudio()');
+ assert.deepEqual(round(peaks()),[21.75],'resume never repeats previous knocks');
+});
+
+test('knock scheduling respects recording cuts and playback speed',()=>{
+ const {run}=audioReview();
+ run(`
+   battleAudio.context.currentTime=10;
+   storyPlayer.story=STORY_FILM;storyPlayer.film=new CinematicStory();
+   storyPlayer.film.seek(317.9);storyPlayer.frame=storyPlayer.film.sample();storyPlayer.lastAudioTime=317.9;
+   storyVideo.active=true;const storyVideoIndices=()=>[33,35];
+   storyTone=(f,s,l,delay=0)=>tones.push({f,at:battleAudio.context.currentTime+delay});
+   updateStoryAudio();
+ `);
+ assert.equal(run('tones.length'),0,'selected shot 34 may not schedule a knock from excluded shot 35');
+ run('storyVideo.active=false;stopStoryScore();storyPlayer.film.seek(318);storyPlayer.frame=storyPlayer.film.sample();storyPlayer.lastAudioTime=318;speed=2;updateStoryAudio()');
+ const peaks=()=>Array.from(run('tones.filter(t=>t.f===296).map(t=>Math.round(t.at*1000)/1000)'));
+ assert.deepEqual(peaks(),[10.55,10.825,11.8]);
+ run('stopStoryScore();tones.length=0;speed=.5;storyPlayer.film.seek(318);storyPlayer.lastAudioTime=318;updateStoryAudio();battleAudio.context.currentTime=12;storyPlayer.film.seek(319);storyPlayer.frame=storyPlayer.film.sample();updateStoryAudio();battleAudio.context.currentTime=15;storyPlayer.film.seek(320.5);storyPlayer.frame=storyPlayer.film.sample();updateStoryAudio();battleAudio.context.currentTime=16;storyPlayer.film.seek(321);storyPlayer.frame=storyPlayer.film.sample();updateStoryAudio()');
+ assert.deepEqual(peaks(),[12.2,13.3,17.2]);
+});
